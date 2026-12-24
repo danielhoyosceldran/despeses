@@ -111,4 +111,42 @@ void main() {
     expect(amountFocused(), isFalse);
     await close(tester);
   });
+
+  testWidgets('saving with required fields empty names them and opens the first', (tester) async {
+    await openEntry(tester);
+    await typeAmountAndDescription(tester);
+    // Income has its own categories; coming back restores the expense one.
+    await tapText(tester, 'Groceries');
+    await tapText(tester, 'Income');
+    expect(inScreen('Groceries'), findsNothing);
+    await tapText(tester, 'Save');
+    expect(inScreen('Missing: Category, Payment method'), findsOneWidget);
+    expect(inScreen('Salary'), findsOneWidget, reason: 'the category picker opens');
+    expect(await db.select(db.expenses).get(), isEmpty);
+
+    await tapText(tester, 'Expense');
+    expect(inScreen('Salary'), findsNothing, reason: 'the open picker follows the type');
+    expect(inScreen('Groceries'), findsWidgets);
+    expect(inScreen('Missing: Payment method'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a picked event can be removed', (tester) async {
+    await openEntry(tester);
+    await tapText(tester, 'Event');
+    expect(inScreen('None'), findsNothing);
+    await tapText(tester, 'Road trip');
+    await tapText(tester, 'Road trip');
+    await tapText(tester, 'None');
+    expect(inScreen('Road trip'), findsNothing);
+    expect(inScreen('Event'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('an empty picker says where to create its items', (tester) async {
+    await openEntry(tester);
+    await tapText(tester, 'Project');
+    expect(inScreen('Nothing to pick yet. Create it in Manage.'), findsOneWidget);
+    await close(tester);
+  });
 }

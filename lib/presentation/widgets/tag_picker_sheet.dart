@@ -4,6 +4,7 @@ import '../../core/i18n/display_name.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
+import 'empty_state.dart';
 
 /// Grouped multi-select tag picker (plan §3.1): chips grouped by tag group,
 /// with an explicit "Next" button — unlike other fields, tag selection does
@@ -44,6 +45,7 @@ class TagPickerContent extends StatefulWidget {
     required this.translations,
     required this.onDone,
     this.onChanged,
+    this.emptyMessage,
   });
 
   final List<TagGroup> groups;
@@ -57,6 +59,9 @@ class TagPickerContent extends StatefulWidget {
   /// selection is lost when the panel is dismissed or the form is saved without
   /// pressing "Next".
   final ValueChanged<List<String>>? onChanged;
+
+  /// Shown instead of a blank panel when there are no tags.
+  final String? emptyMessage;
 
   @override
   State<TagPickerContent> createState() => TagPickerContentState();
@@ -73,6 +78,10 @@ class TagPickerContentState extends State<TagPickerContent> {
 
   @override
   Widget build(BuildContext context) {
+    final emptyMessage = widget.emptyMessage;
+    if (widget.tags.isEmpty && emptyMessage != null) {
+      return EmptyState(emptyMessage);
+    }
     return Column(
       children: [
         Expanded(

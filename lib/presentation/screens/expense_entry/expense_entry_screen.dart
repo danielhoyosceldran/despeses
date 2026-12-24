@@ -104,6 +104,10 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   int _amountCents = 0;
   DateTime? _date = DateTime.now();
   String? _categoryId;
+
+  /// Category picked under each type, so switching the type by mistake and back
+  /// doesn't lose it (category trees differ per type).
+  final Map<String, String?> _categoryByType = {};
   String? _paymentMethodId;
   String? _eventId;
   String? _projectId;
@@ -356,6 +360,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         setState(() {
           _openPanel = 'category';
           _panelContent = CategoryPickerContent(
+            key: ValueKey(_type),
             repository: ref.read(categoryRepositoryProvider),
             translations: translations,
             type: _type,
@@ -377,6 +382,8 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             title: translations.t('expenses.payment_method'),
             items: methods,
             labelOf: (m) => displayNameFor(translations, name: m.name, isDefault: m.isDefault),
+            isSelected: (m) => m.id == _paymentMethodId,
+            emptyMessage: translations.t('expenses.picker_empty'),
             onSelected: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _paymentMethodId = selected.id);
@@ -399,6 +406,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             tags: tags,
             initialSelectedIds: _tagIds,
             translations: translations,
+            emptyMessage: translations.t('expenses.picker_empty'),
             onChanged: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _tagIds = selected);
@@ -416,6 +424,17 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             title: translations.t('expenses.event'),
             items: events,
             labelOf: (e) => e.name,
+            isSelected: (e) => e.id == _eventId,
+            emptyMessage: translations.t('expenses.picker_empty'),
+            clearLabel: translations.t('expenses.none'),
+            onCleared: _eventId == null
+                ? null
+                : () {
+                    ref.read(hapticsProvider).selection();
+                    setState(() => _eventId = null);
+                    _refreshLabels();
+                    _closePanel();
+                  },
             onSelected: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _eventId = selected.id);
@@ -449,6 +468,17 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             title: translations.t('expenses.project'),
             items: projects,
             labelOf: (p) => p.name,
+            isSelected: (p) => p.id == _projectId,
+            emptyMessage: translations.t('expenses.picker_empty'),
+            clearLabel: translations.t('expenses.none'),
+            onCleared: _projectId == null
+                ? null
+                : () {
+                    ref.read(hapticsProvider).selection();
+                    setState(() => _projectId = null);
+                    _refreshLabels();
+                    _closePanel();
+                  },
             onSelected: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _projectId = selected.id);
@@ -474,17 +504,40 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     return candidates;
   }
 
-  bool get _canSave =>
-      _amountCents > 0 &&
-      _date != null &&
-      _categoryId != null &&
-      _paymentMethodId != null &&
-      _descriptionController.text.trim().isNotEmpty;
+  /// Required fields still empty, in filling order.
+  List<String> get _missingFields => [
+        if (_amountCents <= 0) 'amount',
+        if (_descriptionController.text.trim().isEmpty) 'description',
+        if (_categoryId == null) 'category',
+        if (_paymentMethodId == null) 'paymentMethod',
+      ];
+
+  /// Set once a save was attempted with fields missing: they are listed above
+  /// the button until filled.
+  bool _showMissing = false;
+
+  void _goToField(String field) {
+    switch (field) {
+      case 'amount':
+        _openAmountPanel();
+      case 'description':
+        _descriptionFocus.requestFocus();
+      default:
+        _openStep(field);
+    }
+  }
 
   bool _saving = false;
 
   Future<void> _save() async {
-    if (!_canSave || _saving) return;
+    if (_saving) return;
+    final missing = _missingFields;
+    if (missing.isNotEmpty) {
+      ref.read(hapticsProvider).medium();
+      setState(() => _showMissing = true);
+      _goToField(missing.first);
+      return;
+    }
     setState(() => _saving = true);
     try {
       await _doSave();
@@ -631,6 +684,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         body: Column(
           children: [
             Expanded(child: _buildFieldsView(translations, colors, semantic, currency)),
+            _missingHint(translations, semantic),
             if (_openPanel != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
@@ -678,18 +732,43 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     );
   }
 
-  /// Save button whose enabled state tracks the description field directly (via
+  /// Always enabled: pressing it with required fields empty lists them and
+  /// opens the first one. The list tracks the description field directly (via
   /// [ValueListenableBuilder]) instead of rebuilding the whole screen on every
-  /// keystroke (R4). Amount/category/method/date already trigger `setState`.
-  Widget _saveButton(Translations? translations) {
+  /// keystroke (R4). Amount/category/method already trigger `setState`.
+  Widget _saveButton(Translations? translations) => FilledButton(
+        onPressed: _saving ? null : _save,
+        child: Text(translations?.t('common.save') ?? 'Save'),
+      );
+
+  Widget _missingHint(Translations? translations, AppSemanticColors semantic) {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _descriptionController,
-      builder: (context, _, _) => FilledButton(
-        onPressed: (_canSave && !_saving) ? _save : null,
-        child: Text(translations?.t('common.save') ?? 'Save'),
-      ),
+      builder: (context, _, _) {
+        final missing = _missingFields;
+        if (!_showMissing || missing.isEmpty) return const SizedBox.shrink();
+        final names = missing.map((field) => _requiredFieldLabel(translations, field)).join(', ');
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              (translations?.t('expenses.missing_fields') ?? 'Missing: {{fields}}').replaceAll('{{fields}}', names),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: semantic.expense),
+            ),
+          ),
+        );
+      },
     );
   }
+
+  String _requiredFieldLabel(Translations? translations, String field) => switch (field) {
+        'amount' => translations?.t('expenses.amount') ?? 'Amount',
+        'description' => translations?.t('common.description') ?? 'Description',
+        'category' => translations?.t('expenses.category') ?? 'Category',
+        _ => translations?.t('expenses.payment_method') ?? 'Payment method',
+      };
 
   Widget _buildFieldsView(
     Translations? translations,
@@ -880,12 +959,20 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   void _selectType(String newType) {
     if (newType == _type) return;
     setState(() {
+      // Category trees differ per type, so the selection can't carry over; the
+      // one made under each type is kept in case the user comes back to it.
+      _categoryByType[_type] = _categoryId;
       _type = newType;
-      // Category trees differ per type — the previous selection is invalid.
-      _categoryId = null;
+      _categoryId = _categoryByType[newType];
       // Only refunds carry links to expenses (BL-071).
       if (newType != 'refund') _linkedExpenseIds = [];
     });
+    // An open picker still lists what belonged to the previous type.
+    if (_openPanel == 'category') {
+      _openStep('category');
+    } else if (_openPanel == 'refundLinks') {
+      _closePanel();
+    }
     _refreshLabels();
   }
 

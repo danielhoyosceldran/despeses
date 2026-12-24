@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | 1 | jobs-to-be-done | done | CUSTOMER.md | 2026-12-24 |
 | 2 | ux-heuristics | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
-| 3 | design-everyday-things | pending | DESIGN.md, EXPERIMENTS.md | |
+| 3 | design-everyday-things | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 4 | refactoring-ui | pending | DESIGN.md, EXPERIMENTS.md | |
 | 5 | microinteractions | pending | DESIGN.md, EXPERIMENTS.md | |
 | 6 | made-to-stick | pending | POSITIONING.md, EXPERIMENTS.md | |
@@ -41,9 +41,10 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | 1 | Desarrollar en `main`, sin push, un commit por fase | Petición del usuario |
 | 2026-12-24 | 2 | Arreglar los hallazgos de severidad 3 y los de severidad 2 sin coste de diseño | Elegido por Claude con el «adelante» del usuario |
 | 2026-12-24 | 2 | La descripción sigue siendo obligatoria | Cambia cómo se leen los movimientos en las listas; lo decide el usuario |
+| 2026-12-24 | 3 | «Guardar» siempre activo, con mensaje y salto al campo que falta | Un botón desactivado no explica nada; elegido por Claude |
+| 2026-12-24 | 3 | Mantener la confirmación al descartar | Patrón común de todas las pantallas de alta |
 
 ## Next Actions
 
-- [ ] Llevar a las fases 2-3: «Guardar» se desactiva sin decir qué falta (Claude)
 - [ ] Medir EXP-001 en el móvil: 10 altas antes y 10 después (Daniel)
 - [ ] Decidir si la descripción pasa a opcional (Daniel)

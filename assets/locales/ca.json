@@ -368,6 +368,8 @@
     "project": "Projecte",
     "select": "Seleccionar",
     "selected_count": "{{count}} seleccionades",
+    "missing_fields": "Falta: {{fields}}",
+    "picker_empty": "Encara no hi ha res per triar. Crea-ho a Gestió.",
     "filters": "Filtres",
     "all_types": "Tots els tipus",
     "all": "Tots",

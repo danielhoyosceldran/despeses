@@ -30,6 +30,14 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 | La fila de etiquetas decía «2 seleccionadas», no cuáles | Reconocer antes que recordar | 2 | La fila muestra los nombres | hecho (fase 2) |
 | El botón «Siguiente» de etiquetas no llevaba a ningún paso siguiente | Correspondencia con el mundo real | 2 | Se llama «Hecho» | hecho (fase 2) |
 | Pulsar una fila de un selector no mostraba respuesta: se pintaba tras el fondo del panel | Visibilidad del estado | 2 | `Material` transparente dentro del panel | hecho (fase 2) |
+| «Guardar» se desactivaba sin decir qué faltaba | Norman: golfo de evaluación | 3 | Siempre activo; al pulsarlo nombra lo que falta y abre el primer campo | hecho (fase 3) |
+| Un evento o proyecto elegido no se podía quitar | Norman: recuperación del error | 3 | Fila «Ninguno» al principio del selector | hecho (fase 3) |
+| Cambiar de tipo por error borraba la categoría | Norman: desliz | 2 | Se recuerda la categoría de cada tipo | hecho (fase 3) |
+| Con el selector de categoría abierto, cambiar de tipo dejaba las categorías del tipo anterior y permitía guardarlas | Norman: restricciones | 3 | El selector se recarga con el tipo nuevo | hecho (fase 3) |
+| El selector no indicaba qué estaba elegido | Norman: golfo de evaluación | 2 | Marca en el elemento actual | hecho (fase 3) |
+| Sin eventos, proyectos o etiquetas, el panel salía en blanco | Norman: golfo de ejecución | 2 | Mensaje que dice dónde crearlos | hecho (fase 3) |
+| Descartar cambios pide confirmación en vez de permitir deshacer | Norman: deshacer antes que confirmar | 1 | Se mantiene: es el patrón común de todas las pantallas de alta y solo aparece si hay cambios | aceptado |
+| Borrar movimientos no se puede deshacer | Norman: recuperación del error | 3 | Ya recogido como BL-022 en el backlog | pendiente, fuera del alta |
 | La descripción es obligatoria en la pantalla, aunque los datos permiten omitirla | Flexibilidad y eficiencia | 2 | Decidir si pasa a opcional | pendiente: decide Daniel |
 | Elegir categoría obliga a bajar por el árbol en cada alta, sin recientes | Flexibilidad y eficiencia | 2 | Fila de categorías recientes | pendiente |
 

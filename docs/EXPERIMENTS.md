@@ -19,5 +19,7 @@ Un solo usuario: no hay A/B posible. Cada cambio se valida comparando altas prop
 |---|---|---|
 | Etiquetas dentro de la cadena y campos opcionales que no saltan | 9/9/8 | implementado; medir con EXP-001 |
 | Nombres de etiquetas en la fila. Métrica: 0 reaperturas del selector solo para comprobar | 4/8/9 | implementado |
+| «Guardar» activo que nombra lo que falta. Métrica: 0 veces buscando a mano el campo pendiente en 10 altas | 7/8/8 | implementado |
+| Quitar evento o proyecto. Métrica: 0 altas descartadas por no poder quitarlo | 5/9/8 | implementado |
 | Categorías recientes en el selector. Métrica: toques hasta elegir categoría | 8/6/5 | pendiente |
 | Descripción opcional. Métrica: segundos por alta | 6/5/9 | pendiente de decisión |

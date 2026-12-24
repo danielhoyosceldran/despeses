@@ -368,6 +368,8 @@
     "project": "Progetto",
     "select": "Seleziona",
     "selected_count": "{{count}} selezionate",
+    "missing_fields": "Manca: {{fields}}",
+    "picker_empty": "Ancora niente da scegliere. Crealo in Gestione.",
     "filters": "Filtri",
     "all_types": "Tutti i tipi",
     "all": "Tutti",
