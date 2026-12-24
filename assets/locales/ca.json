@@ -258,6 +258,7 @@
     "delete_title": "Elimina pressupostos",
     "delete_message": "Vols eliminar {{count}} pressupost(os)?",
     "select_value": "Seleccionar valor",
+    "whole_category": "Tot a «{{name}}»",
     "empty": "No hi ha pressupostos actius.",
     "no_expired": "No hi ha pressupostos expirats.",
     "delete_warning": "Aquest pressupost s'eliminarà permanentment.",

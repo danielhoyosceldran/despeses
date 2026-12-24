@@ -198,6 +198,8 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
             translations: translations,
             // Budgets track spend, so they scope over the expense category tree.
             type: 'expense',
+            // A budget on a parent category covers its whole subtree.
+            allowBranches: true,
             onSelected: (selected) {
               setState(() {
                 _dimensionValueId = selected.id;

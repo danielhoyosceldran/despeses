@@ -258,6 +258,7 @@
     "delete_title": "Delete budgets",
     "delete_message": "Delete {{count}} budget(s)?",
     "select_value": "Select value",
+    "whole_category": "All of {{name}}",
     "empty": "No active budgets.",
     "no_expired": "No expired budgets.",
     "delete_warning": "This budget will be permanently deleted.",

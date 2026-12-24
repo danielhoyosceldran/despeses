@@ -22,7 +22,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `BottomActionPanel` | In-screen animated bottom panel (not modal). Height 0→content, rounded top. Hosts pickers. |
 | `AmountInputField` | Centered amount hero as an editable text field using the device's numeric keyboard, with the currency symbol after it. Keyboard action key = "Next". Used as the amount hero on the expense/budget/goal/recurring entry screens. |
 | `ExpenseFilterSheet` | Modal sheet. "Filters" title; scrolling body of collapsible multi-select sections (title + summary of the selection, or "Any"): Type (chips: expense, income, refund, savings), Category, Tags, Payment method, Event and Project (chips; Event/Project only when any exist); then a Min/Max amount Row and a From/To date Row. Pinned "Clear"/"Apply" Row. Within a section any selected value matches; sections combine. The Category section is a checkbox tree grouped by transaction type: an uppercase type header, then each root category followed by its subcategories, indented by depth; checking a parent filters its whole subtree. An inverted From/To or Min/Max range is swapped on Apply with a warning toast. |
-| `CategoryPickerSheet` / `...Content` | Drill-down picker (modal 70% or embedded). Optional breadcrumb back-row + ListView of grid rows (64px ancestor cells + wide candidate cell). Leaf selects; branch descends. |
+| `CategoryPickerSheet` / `...Content` | Drill-down picker (modal 70% or embedded). Optional breadcrumb back-row + ListView of grid rows (64px ancestor cells + wide candidate cell). Leaf selects; branch descends. With `allowBranches` (budget entry only), each entered branch lists an "All of X" row first, which selects the branch itself. |
 | `SimplePickerSheet` / `...Content` | Single-select (modal 60% or embedded). Title + ListView of ListTiles; tap selects & closes. |
 | `TagPickerSheet` / `...Content` | Grouped multi-select (modal 70% or embedded). Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
 | `EntityListTile` | CRUD row. Dismissible (swipe-right edit, swipe-left delete-confirm): leading avatar, title + optional subtitle, optional trailing chevron, optional inset hairline. |
@@ -120,7 +120,7 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
          - **Range**: `AppCard` with From + Until field rows (both required, divider between).
        - **Project/Event** dimension — no picker; period is fixed to the entity's own duration. Read-only `AppCard` (From/Until months) + caption when the entity has dates, else a warning that the event/project needs start/end dates.
   2. Inline "Save" above panel when open.
-  3. `BottomActionPanel`: `MonthPickerContent`, `CategoryPickerContent`, or `SimplePickerContent`.
+  3. `BottomActionPanel`: `MonthPickerContent`, `CategoryPickerContent` (with `allowBranches`: a parent category can be budgeted as a whole), or `SimplePickerContent`.
   4. No panel: bottom SafeArea full-width "Save" button.
 - New budget: amount field is focused first; the keyboard's "Next" auto-advances amount → name, then stops (dimension, value, period chosen manually). Pops `true` on save.
 

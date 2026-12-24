@@ -41,6 +41,7 @@ class CategoryPickerContent extends StatefulWidget {
     required this.translations,
     required this.type,
     required this.onSelected,
+    this.allowBranches = false,
   });
 
   final CategoryRepository repository;
@@ -49,6 +50,11 @@ class CategoryPickerContent extends StatefulWidget {
   /// Transaction type whose category forest to show (expense/income/refund/ahorro).
   final String type;
   final ValueChanged<Category> onSelected;
+
+  /// Adds an "All of X" row on top of every branch's children, selecting the
+  /// branch itself. Only for scopes that cover a whole subtree (budgets);
+  /// transactions must keep the leaf-only rule.
+  final bool allowBranches;
 
   @override
   State<CategoryPickerContent> createState() => _CategoryPickerContentState();
@@ -78,8 +84,8 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
     });
   }
 
-  /// Navigate back to an already-entered ancestor (branches are never
-  /// selectable — leaf-only rule).
+  /// Navigate back to an already-entered ancestor. Never selects it: branches
+  /// are only selectable through the "All of X" row.
   void _navigateTo(int breadcrumbIndex) {
     setState(() => _breadcrumb.removeRange(breadcrumbIndex + 1, _breadcrumb.length));
     _load();
@@ -100,6 +106,8 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final showBranchRow = widget.allowBranches && _breadcrumb.isNotEmpty;
+    final leadingRows = showBranchRow ? 1 : 0;
     return Column(
       children: [
         if (_breadcrumb.isNotEmpty)
@@ -116,9 +124,19 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : ListView.builder(
-                  itemCount: _children.length,
+                  itemCount: _children.length + leadingRows,
                   itemBuilder: (context, index) {
-                    final category = _children[index];
+                    if (index < leadingRows) {
+                      final branch = _breadcrumb.last;
+                      return _BreadcrumbRow(
+                        breadcrumbLabels: _breadcrumb.map(_label).toList(),
+                        childLabel: widget.translations.t('budgets.whole_category').replaceAll('{{name}}', _label(branch)),
+                        colors: colors,
+                        onBreadcrumbTap: _navigateTo,
+                        onChildTap: () => widget.onSelected(branch),
+                      );
+                    }
+                    final category = _children[index - leadingRows];
                     return _BreadcrumbRow(
                       breadcrumbLabels: _breadcrumb.map(_label).toList(),
                       childLabel: _label(category),

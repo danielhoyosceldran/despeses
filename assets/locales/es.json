@@ -258,6 +258,7 @@
     "delete_title": "Eliminar presupuestos",
     "delete_message": "¿Eliminar {{count}} presupuesto(s)?",
     "select_value": "Seleccionar valor",
+    "whole_category": "Todo en «{{name}}»",
     "empty": "No hay presupuestos activos.",
     "no_expired": "No hay presupuestos expirados.",
     "delete_warning": "Este presupuesto se eliminará permanentemente.",

@@ -258,6 +258,7 @@
     "delete_title": "Supprimer les budgets",
     "delete_message": "Supprimer {{count}} budget(s) ?",
     "select_value": "Sélectionner une valeur",
+    "whole_category": "Tout « {{name}} »",
     "empty": "Aucun budget actif.",
     "no_expired": "Aucun budget expiré.",
     "delete_warning": "Ce budget sera définitivement supprimé.",
