@@ -18,7 +18,7 @@
 | Phase | Skill | Status | Artifact | Date |
 |---|---|---|---|---|
 | 1 | jobs-to-be-done | done | CUSTOMER.md | 2026-12-24 |
-| 2 | ux-heuristics | pending | DESIGN.md, EXPERIMENTS.md | |
+| 2 | ux-heuristics | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 3 | design-everyday-things | pending | DESIGN.md, EXPERIMENTS.md | |
 | 4 | refactoring-ui | pending | DESIGN.md, EXPERIMENTS.md | |
 | 5 | microinteractions | pending | DESIGN.md, EXPERIMENTS.md | |
@@ -39,9 +39,11 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | Intake | Las etiquetas son un paso habitual del alta, no un extra | El usuario quiere ponerlas siempre; hoy quedan fuera de la cadena de pasos |
 | 2026-12-24 | 1 | Trabajo confirmado; peor dimensión: funcional; fallo de tipo Little Hire | Aprobado por el usuario |
 | 2026-12-24 | 1 | Desarrollar en `main`, sin push, un commit por fase | Petición del usuario |
+| 2026-12-24 | 2 | Arreglar los hallazgos de severidad 3 y los de severidad 2 sin coste de diseño | Elegido por Claude con el «adelante» del usuario |
+| 2026-12-24 | 2 | La descripción sigue siendo obligatoria | Cambia cómo se leen los movimientos en las listas; lo decide el usuario |
 
 ## Next Actions
 
-- [ ] Llevar a las fases 2-3: elegir evento o proyecto, o confirmar etiquetas con «Siguiente», devuelve el foco al importe y reabre el teclado. `_openNextStep` busca el paso en `_fieldStepOrder`, no lo encuentra (−1) y empieza desde el principio. Visto en el código, sin reproducir en dispositivo (Claude)
-- [ ] Llevar a las fases 2-3: las etiquetas no están en `_fieldStepOrder`, así que la cadena nunca llega a ellas (Claude)
 - [ ] Llevar a las fases 2-3: «Guardar» se desactiva sin decir qué falta (Claude)
+- [ ] Medir EXP-001 en el móvil: 10 altas antes y 10 después (Daniel)
+- [ ] Decidir si la descripción pasa a opcional (Daniel)

@@ -30,9 +30,8 @@ import '../../widgets/unsaved_changes_guard.dart';
 
 /// The rich transaction entry flow (plan §3): full-screen, amount field on
 /// the system numeric keyboard, field rows opening embedded bottom panels,
-/// auto-advancing steps
-/// (skipping tags/event/project when the user hasn't created any), category
-/// drill-down, fixed save bar.
+/// auto-advancing steps (see [_fieldStepOrder]), category drill-down, fixed save
+/// bar.
 /// Initial values to pre-fill a *new* transaction with — used by the recurring
 /// "edit & confirm" flow (feature 3.13), which opens this screen seeded from a
 /// pending occurrence so the user can tweak (e.g. the amount of a variable
@@ -88,14 +87,16 @@ class ExpenseEntryScreen extends ConsumerStatefulWidget {
 }
 
 // Auto-advance chain on "Next": amount → description → category → payment
-// method, then stop. The payment method step is skipped when one is already
-// picked (e.g. the preselected favorite). Remaining fields (tags, event,
-// project, notes) are filled manually by the user.
+// method → tags, then stop. The payment method step is skipped when one is
+// already picked (e.g. the preselected favorite); tags only follow on a blank
+// new entry without any. The remaining fields (event, project, notes) are
+// optional, filled manually, and never advance anywhere.
 const _fieldStepOrder = [
   'amount',
   'description',
   'category',
   'paymentMethod',
+  'tags',
 ];
 
 class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
@@ -127,7 +128,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   List<Object?>? _initialSnapshot;
   bool _confirmingClose = false;
 
-  /// Resolved display labels for the picked category/method/event/project.
+  /// Resolved display labels for the picked category/method/event/project/tags.
   /// Resolved once when a selection changes (not inside `build`) so typing in
   /// the description no longer re-runs the lookup and flickers the tiles (R4).
   _FieldLabels _labels = const _FieldLabels();
@@ -264,7 +265,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   /// Recomputes [_labels] off [build]. Call after any dimension selection
-  /// changes (category/method/event/project) or after loading an existing row.
+  /// changes (category/method/event/project/tags) or after loading an existing row.
   Future<void> _refreshLabels() async {
     final labels = await _resolveLabels();
     if (mounted) setState(() => _labels = labels);
@@ -311,46 +312,39 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     });
   }
 
+  /// Opens the step that follows [afterStep], or just closes the panel when
+  /// there is none left (including for fields outside [_fieldStepOrder]).
   Future<void> _openNextStep(String afterStep) async {
-    final cache = ref.read(referenceDataCacheProvider);
-    final categories = await cache.categories();
-    final paymentMethods = await cache.paymentMethods();
-    final tags = await cache.tags();
-    final events = await cache.events();
-    final projects = await cache.projects();
-
-    final available = <String>{
-      'amount',
-      'description',
-      'notes',
-      if (categories.isNotEmpty) 'category',
-      if (paymentMethods.isNotEmpty) 'paymentMethod',
-      if (tags.isNotEmpty) 'tags',
-      if (events.isNotEmpty) 'event',
-      if (projects.isNotEmpty) 'project',
-    };
-
-    final startIndex = _fieldStepOrder.indexOf(afterStep) + 1;
-    for (var i = startIndex; i < _fieldStepOrder.length; i++) {
-      final step = _fieldStepOrder[i];
-      if (!available.contains(step)) continue;
-      if (step == 'paymentMethod' && _paymentMethodId != null) continue;
-      if (!mounted) return;
-      switch (step) {
-        case 'amount':
-          _openAmountPanel();
-        case 'description':
+    final afterIndex = _fieldStepOrder.indexOf(afterStep);
+    if (afterIndex != -1) {
+      for (final step in _fieldStepOrder.skip(afterIndex + 1)) {
+        if (!await _shouldVisit(step)) continue;
+        if (!mounted) return;
+        if (step == 'description') {
           _closePanel();
           _descriptionFocus.requestFocus();
-        case 'notes':
-          _closePanel();
-          _notesFocus.requestFocus();
-        default:
+        } else {
           await _openStep(step);
+        }
+        return;
       }
-      return;
     }
-    _closePanel();
+    if (mounted) _closePanel();
+  }
+
+  Future<bool> _shouldVisit(String step) async {
+    final cache = ref.read(referenceDataCacheProvider);
+    return switch (step) {
+      'category' => (await cache.categories()).isNotEmpty,
+      'paymentMethod' => _paymentMethodId == null && (await cache.paymentMethods()).isNotEmpty,
+      // Changing the category of an existing or seeded entry must not drag the
+      // user into its tags.
+      'tags' => widget.expenseId == null &&
+          widget.seed == null &&
+          _tagIds.isEmpty &&
+          (await cache.tags()).isNotEmpty,
+      _ => true,
+    };
   }
 
   Future<void> _openStep(String step) async {
@@ -405,13 +399,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             tags: tags,
             initialSelectedIds: _tagIds,
             translations: translations,
-            onChanged: (selected) => setState(() => _tagIds = selected),
-            onDone: (selected) {
+            onChanged: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _tagIds = selected);
-              _closePanel();
-              _openNextStep('tags');
+              _refreshLabels();
             },
+            onDone: (_) => _closePanel(),
           );
         });
       case 'event':
@@ -655,7 +648,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
                                   _tagPickerKey?.currentState?.confirm();
                                 }
                               },
-                              child: Text(translations?.t('common.next') ?? 'Next'),
+                              child: Text(translations?.t('common.done') ?? 'Done'),
                             ),
                           ),
                         ],
@@ -748,10 +741,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
                   _fieldTile(labels.paymentMethod ?? (translations?.t('expenses.payment_method') ?? 'Payment method'), () => _openStep('paymentMethod')),
                   Divider(height: 1, color: colors.divider),
                   _fieldTile(
-                    _tagIds.isEmpty
-                        ? (translations?.t('expenses.tags') ?? 'Tags')
-                        : (translations?.t('expenses.selected_count').replaceAll('{{count}}', '${_tagIds.length}') ??
-                            '${_tagIds.length} selected'),
+                    labels.tags ?? (translations?.t('expenses.tags') ?? 'Tags'),
                     () => _openStep('tags'),
                   ),
                   Divider(height: 1, color: colors.divider),
@@ -941,20 +931,31 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       if (match.isNotEmpty) projectLabel = match.first.name;
     }
 
+    String? tagsLabel;
+    if (_tagIds.isNotEmpty) {
+      final selected = _tagIds.toSet();
+      final names = (await cache.tags())
+          .where((t) => selected.contains(t.id))
+          .map((t) => displayNameFor(translations, name: t.name, isDefault: t.isDefault));
+      if (names.isNotEmpty) tagsLabel = names.join(', ');
+    }
+
     return _FieldLabels(
       category: categoryLabel,
       paymentMethod: paymentMethodLabel,
       event: eventLabel,
       project: projectLabel,
+      tags: tagsLabel,
     );
   }
 }
 
 class _FieldLabels {
-  const _FieldLabels({this.category, this.paymentMethod, this.event, this.project});
+  const _FieldLabels({this.category, this.paymentMethod, this.event, this.project, this.tags});
 
   final String? category;
   final String? paymentMethod;
   final String? event;
   final String? project;
+  final String? tags;
 }

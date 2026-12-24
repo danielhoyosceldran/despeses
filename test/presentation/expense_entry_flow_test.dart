@@ -1,0 +1,114 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'package:despeses/core/providers/app_providers.dart';
+import 'package:despeses/data/database.dart';
+import 'package:despeses/domain/repositories/category_repository.dart';
+import 'package:despeses/domain/repositories/event_project_repository.dart';
+import 'package:despeses/main.dart';
+import 'package:despeses/presentation/screens/expense_entry/expense_entry_screen.dart';
+import 'package:despeses/presentation/widgets/amount_input_field.dart';
+import 'package:despeses/presentation/widgets/tag_picker_sheet.dart';
+
+/// Adding a transaction end to end, opened from the Dashboard's add button.
+void main() {
+  late AppDatabase db;
+
+  setUp(() async {
+    // Asset futures cached by a previous test never complete in this one.
+    rootBundle.clear();
+    db = AppDatabase(NativeDatabase.memory());
+    // One leaf category per type, so picking it takes a single tap.
+    await db.delete(db.categories).go();
+    final categories = CategoryRepository(db);
+    await categories.create(name: 'Groceries', type: 'expense');
+    await categories.create(name: 'Salary', type: 'income');
+    await EventRepository(db).create(name: 'Road trip');
+  });
+
+  tearDown(() async => db.close());
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  final screen = find.byType(ExpenseEntryScreen);
+  Finder inScreen(String text) => find.descendant(of: screen, matching: find.text(text));
+  final amountField = find.descendant(of: find.byType(AmountInputField), matching: find.byType(TextField));
+
+  Future<void> openEntry(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db)],
+      child: const DespesesApp(),
+    ));
+    await settle(tester);
+    await tester.tap(find.byIcon(LucideIcons.plus300).first);
+    await settle(tester);
+    expect(screen, findsOneWidget);
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(inScreen(text).last);
+    await settle(tester);
+  }
+
+  /// Amount → description through the keyboard's action key.
+  Future<void> typeAmountAndDescription(WidgetTester tester) async {
+    await tester.enterText(amountField, '12.5');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    tester.testTextInput.enterText('Weekly shop');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  }
+
+  testWidgets('the steps lead from the amount to the tags and save', (tester) async {
+    await openEntry(tester);
+    await typeAmountAndDescription(tester);
+    await tapText(tester, 'Groceries');
+    await tapText(tester, 'Cash');
+    expect(find.byType(TagPickerContent), findsOneWidget, reason: 'tags follow the payment method');
+    await tapText(tester, 'Alone');
+    await tapText(tester, 'Save');
+
+    expect(screen, findsNothing);
+    final saved = await db.select(db.expenses).getSingle();
+    expect(saved.amount, 1250);
+    expect(saved.description, 'Weekly shop');
+    expect(await db.select(db.expenseTags).get(), hasLength(1));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('finishing an optional field does not jump back to the amount', (tester) async {
+    await openEntry(tester);
+    bool amountFocused() => tester.widget<TextField>(amountField).focusNode!.hasFocus;
+    expect(amountFocused(), isTrue);
+
+    await tapText(tester, 'Event');
+    await tapText(tester, 'Road trip');
+    expect(inScreen('Road trip'), findsWidgets);
+    expect(amountFocused(), isFalse);
+
+    await tapText(tester, 'Tags');
+    await tapText(tester, 'Alone');
+    await tapText(tester, 'Done');
+    expect(inScreen('Alone'), findsOneWidget, reason: 'the row names the picked tags');
+    expect(amountFocused(), isFalse);
+    await close(tester);
+  });
+}

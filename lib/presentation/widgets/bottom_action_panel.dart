@@ -37,7 +37,12 @@ class BottomActionPanel extends StatelessWidget {
         opacity: isOpen ? 1 : 0,
         child: SafeArea(
           top: false,
-          child: child ?? const SizedBox.shrink(),
+          // Rows paint their pressed state on the nearest Material; without this
+          // one it would end up hidden behind the panel's own background.
+          child: Material(
+            type: MaterialType.transparency,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
