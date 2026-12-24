@@ -53,6 +53,7 @@ Fase 1, por separado:
 - [x] Convertir solo las filas que coinciden al buscar, TD-03 (Claude, 2026-12-25)
 - [x] Que la caché de referencia se actualice sola, TD-06 (Claude, 2026-12-25)
 - [x] Romper la dependencia circular entre la base de datos y los backups, TD-07 (Claude, 2026-12-25)
+- [x] Que el desplegable de eventos no apunte a un evento borrado, TD-08 (Claude, 2026-12-25)
 - [ ] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)

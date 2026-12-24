@@ -160,7 +160,7 @@ class _EventsSectionState extends ConsumerState<EventsSection> {
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.fabClearance),
               children: [
                 DropdownButtonFormField<String>(
-                  initialValue: _selectedEventId,
+                  initialValue: selected.id,
                   decoration: InputDecoration(labelText: t?.t('analytics.event_label') ?? 'Event'),
                   items: [for (final e in events) DropdownMenuItem(value: e.id, child: Text(e.name))],
                   onChanged: (v) => setState(() => _selectedEventId = v),

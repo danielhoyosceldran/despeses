@@ -112,8 +112,7 @@ void main() {
     await open(tester, '/analytics');
     expect(inSection('Beach'), findsOneWidget);
     expect(inSection('Road trip'), findsNothing);
-    // TD-08: for one frame the dropdown still points at the deleted event.
-    expect(tester.takeException(), isAssertionError);
+    expect(tester.takeException(), isNull);
     await unmount(tester);
   });
 }
