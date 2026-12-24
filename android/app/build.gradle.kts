@@ -43,6 +43,15 @@ android {
     }
 
     buildTypes {
+        // Sign debug and profile builds with the release key when available.
+        // Android refuses to update an app signed with a different key, so
+        // `flutter run` would uninstall the existing app and wipe its data.
+        // Without key.properties they keep the default debug key.
+        if (hasKeystoreProperties) {
+            val releaseSigning = signingConfigs.getByName("release")
+            debug { signingConfig = releaseSigning }
+            getByName("profile") { signingConfig = releaseSigning }
+        }
         release {
             // A release build MUST be signed with the real keystore. Falling back
             // to debug signing here used to produce a debug-signed AAB with no
