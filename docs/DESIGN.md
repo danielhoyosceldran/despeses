@@ -20,7 +20,7 @@ Ver STYLE.md §1 y §3. La fase 4 no añade tokens: usa la escala `AppSpacing` y
 |---|---|---|
 | Fila de campo del alta | Nombre atenuado a la izquierda y valor a la derecha; el nombre no desaparece al rellenar | hecho (fase 4) |
 | Evento y Proyecto | Una fila cada uno, para que quepan nombre y valor | hecho (fase 4) |
-| Botonera con panel abierto | «Guardar» único botón relleno; «Hecho» con contorno | hecho (fase 4) |
+| Botonera con panel abierto | «Guardar» único botón relleno; «Siguiente» con contorno | hecho (fase 4) |
 | Selector de tipo | Misma apariencia, zona táctil más alta | hecho (fase 4) |
 | Chips y avisos | Heredan Inter; antes caían en la fuente del sistema | hecho (fase 4), en toda la app |
 
@@ -33,7 +33,7 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 | Elegir evento o proyecto, o cerrar etiquetas, devolvía el foco al importe y reabría el teclado | Control y libertad | 3 | Los campos opcionales cierran su panel y no avanzan | hecho (fase 2) |
 | Las etiquetas no formaban parte de la cadena, aunque se ponen siempre | Flexibilidad y eficiencia | 3 | Paso de etiquetas tras el método de pago, solo en altas nuevas | hecho (fase 2) |
 | La fila de etiquetas decía «2 seleccionadas», no cuáles | Reconocer antes que recordar | 2 | La fila muestra los nombres | hecho (fase 2) |
-| El botón «Siguiente» de etiquetas no llevaba a ningún paso siguiente | Correspondencia con el mundo real | 2 | Se llama «Hecho» | hecho (fase 2) |
+| El botón «Siguiente» de etiquetas no llevaba a ningún paso siguiente | Correspondencia con el mundo real | 2 | Vuelve a llamarse «Siguiente» y ahora sí abre el paso siguiente: evento, proyecto, gastos asociados y notas | hecho (2026-12-24, pedido por Daniel) |
 | Las filas de los selectores pintaban su fondo tras el del panel (error interno de Flutter en depuración, sin efecto visible para el usuario) | Visibilidad del estado | 1 | `Material` transparente dentro del panel | hecho (fase 2) |
 | «Guardar» se desactivaba sin decir qué faltaba | Norman: golfo de evaluación | 3 | Siempre activo; al pulsarlo nombra lo que falta y abre el primer campo | hecho (fase 3) |
 | Un evento o proyecto elegido no se podía quitar | Norman: recuperación del error | 3 | Fila «Ninguno» al principio del selector | hecho (fase 3) |

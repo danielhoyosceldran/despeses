@@ -109,9 +109,37 @@ void main() {
 
     await tapText(tester, 'Tags');
     await tapText(tester, 'Alone');
-    await tapText(tester, 'Done');
-    expect(inScreen('Alone'), findsOneWidget, reason: 'the row names the picked tags');
+    expect(inScreen('Alone'), findsWidgets, reason: 'the row names the picked tags');
     expect(amountFocused(), isFalse);
+    await close(tester);
+  });
+
+  testWidgets('"Next" leads through the optional fields, picking or not', (tester) async {
+    await ProjectRepository(db).create(name: 'New kitchen');
+    await openEntry(tester);
+    await typeAmountAndDescription(tester);
+    await tapText(tester, 'Groceries');
+    await tapText(tester, 'Cash');
+    expect(inScreen('Done'), findsNothing);
+    await tapText(tester, 'Next');
+    expect(find.byType(TagPickerContent), findsNothing);
+    await tapText(tester, 'Road trip');
+    expect(inScreen('New kitchen'), findsOneWidget, reason: 'the project follows a picked event');
+    await tapText(tester, 'Next');
+    expect(inScreen('New kitchen'), findsNothing, reason: 'a project can be passed over');
+    expect(inScreen('Next'), findsNothing);
+    final notes = find.descendant(of: screen, matching: find.widgetWithText(TextField, 'Notes'));
+    expect(tester.widget<TextField>(notes).focusNode!.hasFocus, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('"Next" skips the fields with nothing to pick', (tester) async {
+    await db.delete(db.events).go();
+    await openEntry(tester);
+    await tapText(tester, 'Tags');
+    await tapText(tester, 'Next');
+    final notes = find.descendant(of: screen, matching: find.widgetWithText(TextField, 'Notes'));
+    expect(tester.widget<TextField>(notes).focusNode!.hasFocus, isTrue);
     await close(tester);
   });
 

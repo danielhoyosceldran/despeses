@@ -90,14 +90,18 @@ class ExpenseEntryScreen extends ConsumerStatefulWidget {
 // Auto-advance chain on "Next": amount → description → category → payment
 // method → tags, then stop. The payment method step is skipped when one is
 // already picked (e.g. the preselected favorite); tags only follow on a blank
-// new entry without any. The remaining fields (event, project, notes) are
-// optional, filled manually, and never advance anywhere.
+// new entry without any. The optional fields after the tags are only reached by
+// asking for them with the panel's "Next" button.
 const _fieldStepOrder = [
   'amount',
   'description',
   'category',
   'paymentMethod',
   'tags',
+  'event',
+  'project',
+  'refundLinks',
+  'notes',
 ];
 
 class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
@@ -338,16 +342,17 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   /// Opens the step that follows [afterStep], or just closes the panel when
-  /// there is none left (including for fields outside [_fieldStepOrder]).
-  Future<void> _openNextStep(String afterStep) async {
+  /// there is none left. [requested] is a press on the "Next" button: it also
+  /// leads to steps that are optional or already filled.
+  Future<void> _openNextStep(String afterStep, {bool requested = false}) async {
     final afterIndex = _fieldStepOrder.indexOf(afterStep);
     if (afterIndex != -1) {
       for (final step in _fieldStepOrder.skip(afterIndex + 1)) {
-        if (!await _shouldVisit(step)) continue;
+        if (!await _shouldVisit(step, afterStep: afterStep, requested: requested)) continue;
         if (!mounted) return;
-        if (step == 'description') {
+        if (step == 'description' || step == 'notes') {
           _closePanel();
-          _descriptionFocus.requestFocus();
+          (step == 'notes' ? _notesFocus : _descriptionFocus).requestFocus();
         } else {
           await _openStep(step);
         }
@@ -357,17 +362,20 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     if (mounted) _closePanel();
   }
 
-  Future<bool> _shouldVisit(String step) async {
+  Future<bool> _shouldVisit(String step, {required String afterStep, required bool requested}) async {
     final cache = ref.read(referenceDataCacheProvider);
+    // Changing a field of an existing or seeded entry must not drag the user
+    // into the optional ones.
+    final isBlankEntry = widget.expenseId == null && widget.seed == null;
     return switch (step) {
       'category' => (await cache.categories()).isNotEmpty,
       'paymentMethod' => _paymentMethodId == null && (await cache.paymentMethods()).isNotEmpty,
-      // Changing the category of an existing or seeded entry must not drag the
-      // user into its tags.
-      'tags' => widget.expenseId == null &&
-          widget.seed == null &&
-          _tagIds.isEmpty &&
-          (await cache.tags()).isNotEmpty,
+      'tags' => isBlankEntry && _tagIds.isEmpty && (await cache.tags()).isNotEmpty,
+      'event' => requested && (await cache.events()).isNotEmpty,
+      'project' => (requested || (afterStep == 'event' && isBlankEntry && _projectId == null)) &&
+          (await cache.projects()).isNotEmpty,
+      'refundLinks' => requested && _canLinkExpenses && (await _refundLinkCandidates()).isNotEmpty,
+      'notes' => requested,
       _ => true,
     };
   }
@@ -443,7 +451,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               setState(() => _tagIds = selected);
               _refreshLabels();
             },
-            onDone: (_) => _closePanel(),
+            onDone: (_) => _openNextStep('tags', requested: true),
           );
         });
       case 'event':
@@ -520,6 +528,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         });
     }
   }
+
+  /// Recurring confirmations can't carry links (BL-071).
+  bool get _canLinkExpenses => _type == 'refund' && widget.seed?.occurrence == null;
 
   /// The expenses of the refund's month, plus any already-linked expense from
   /// another month (its date changed) so the user can uncheck it.
@@ -736,10 +747,10 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
                     duration: AppDimens.animFast,
                     curve: AppDimens.animCurve,
                     alignment: Alignment.centerLeft,
-                    child: _openPanel == 'tags' || _openPanel == 'refundLinks'
+                    child: _stepsWithNextButton.contains(_openPanel)
                         ? Padding(
                             padding: const EdgeInsets.only(left: AppSpacing.sm),
-                            child: _doneButton(translations, colors),
+                            child: _nextButton(translations, colors),
                           )
                         : const SizedBox(height: AppDimens.buttonHeight),
                   ),
@@ -776,8 +787,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         child: Text(translations?.t('common.save') ?? 'Save'),
       );
 
-  /// Closes a multi-select panel. Secondary: "Save" stays the main action.
-  Widget _doneButton(Translations? translations, AppColors colors) => OutlinedButton(
+  /// Steps that picking an item doesn't always lead out of: the multi-select
+  /// ones, and the optional ones that can be passed over.
+  static const _stepsWithNextButton = {'tags', 'event', 'project', 'refundLinks'};
+
+  /// Opens the next field. Secondary: "Save" stays the main action.
+  Widget _nextButton(Translations? translations, AppColors colors) => OutlinedButton(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.text,
           minimumSize: const Size(AppSpacing.xxl * 2, AppDimens.buttonHeight),
@@ -785,8 +800,11 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
           textStyle: Theme.of(context).textTheme.titleMedium,
         ),
-        onPressed: () => _openPanel == 'tags' ? _tagPickerKey?.currentState?.confirm() : _closePanel(),
-        child: Text(translations?.t('common.done') ?? 'Done'),
+        onPressed: () {
+          final step = _openPanel;
+          if (step != null) _openNextStep(step, requested: true);
+        },
+        child: Text(translations?.t('common.next') ?? 'Next'),
       );
 
   Widget _missingHint(Translations? translations, AppSemanticColors semantic) {
@@ -868,8 +886,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
                   _fieldTile('event', translations?.t('expenses.event') ?? 'Event', labels.event),
                   Divider(height: 1, color: colors.divider),
                   _fieldTile('project', translations?.t('expenses.project') ?? 'Project', labels.project),
-                  // Recurring confirmations can't carry links (BL-071).
-                  if (_type == 'refund' && widget.seed?.occurrence == null) ...[
+                  if (_canLinkExpenses) ...[
                     Divider(height: 1, color: colors.divider),
                     _fieldTile(
                       'refundLinks',

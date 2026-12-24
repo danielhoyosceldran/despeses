@@ -230,7 +230,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
   `md`/`sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to
   the end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px
   `divider`. The row whose panel is open fades to `mutedFill(0.8)`.
-- **Entry secondary button** ("Done" beside "Save") — outlined, hairline
+- **Entry secondary button** ("Next" beside "Save") — outlined, hairline
   `border`, `text` label in `titleMedium`, height 56, radius 16, at least
   96 wide; "Save" takes the rest and keeps the only `accent` fill.
 - **Entry type selector** — Inter w600 text, selected in its type color, the
@@ -365,7 +365,7 @@ tinted `accent`.
   for reduced motion.
 - **Category drill-down** — levels cross-fade in 200ms; the old rows stay until
   the next ones are loaded (no spinner).
-- **Entry "Done" button** — makes room beside "Save" with `AnimatedSize`, 200ms
+- **Entry "Next" button** — makes room beside "Save" with `AnimatedSize`, 200ms
   `easeOutCubic`.
 - **Transaction saved** — `light` haptic + success toast.
 - **FAB press** — `PressableScale` (see §5).
