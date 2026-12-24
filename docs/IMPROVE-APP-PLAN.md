@@ -1,0 +1,47 @@
+# Improve App Plan
+
+## Context
+
+- **Inicio:** 2026-12-24.
+- **App:** gastos y ahorros mensuales, Flutter nativa, moneda única. No refleja el saldo del banco (ver CLAUDE.md, *App philosophy*).
+- **Trabajo (elegido en el intake):** «Cuando gasto a lo largo del mes, quiero apuntarlo al momento, para saber en qué se me va el dinero sin tener que reconstruirlo».
+- **Lo más tosco:** añadir un movimiento (`lib/presentation/screens/expense_entry/expense_entry_screen.dart`).
+- **Roce señalado por el usuario:** saltos entre teclado y paneles. Además: «Me gustaría poner etiquetas siempre y que sea una transición fina».
+- **Evidencia:** solo el uso diario del propio usuario. Sin analítica, tickets ni reseñas.
+- **Superficies de venta:** ninguna.
+- **Fuentes de verdad:** [STYLE.md](../STYLE.md) (estilo) y [LAYOUT.md](../LAYOUT.md) (estructura). `docs/DESIGN.md` recogerá hallazgos y decisiones y enlazará a ellas, sin duplicarlas. Todo cambio de UI actualiza el documento que corresponda en el mismo cambio.
+- **Alcance:** fases 1-6 y 9, centradas en el alta de un movimiento.
+- **Adaptación de la fase 4:** tokens y widgets Flutter (`AppSpacing`, `AppDimens`, `AppColors`, `TextTheme`) en lugar de CSS.
+
+## Phase Status
+
+| Phase | Skill | Status | Artifact | Date |
+|---|---|---|---|---|
+| 1 | jobs-to-be-done | done | CUSTOMER.md | 2026-12-24 |
+| 2 | ux-heuristics | pending | DESIGN.md, EXPERIMENTS.md | |
+| 3 | design-everyday-things | pending | DESIGN.md, EXPERIMENTS.md | |
+| 4 | refactoring-ui | pending | DESIGN.md, EXPERIMENTS.md | |
+| 5 | microinteractions | pending | DESIGN.md, EXPERIMENTS.md | |
+| 6 | made-to-stick | pending | POSITIONING.md, EXPERIMENTS.md | |
+| 7 | influence-psychology | skipped: la app no tiene superficies de venta | — | 2026-12-24 |
+| 8 | high-perf-browser | skipped: app nativa, sin navegador | — | 2026-12-24 |
+| 9 | steve-jobs-design-review | pending | PRODUCT.md, DESIGN.md, EXPERIMENTS.md | |
+
+Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reason> · skipped: <reason>
+
+## Key Decisions
+
+| Date | Phase | Decision | Rationale |
+|---|---|---|---|
+| 2026-12-24 | Intake | Centrar el journey en añadir un movimiento | Es lo más tosco según el usuario |
+| 2026-12-24 | Intake | Saltar la fase 7 | No hay paywall ni ventas en la app |
+| 2026-12-24 | Intake | Saltar la fase 8 | App nativa; petición del usuario |
+| 2026-12-24 | Intake | Las etiquetas son un paso habitual del alta, no un extra | El usuario quiere ponerlas siempre; hoy quedan fuera de la cadena de pasos |
+| 2026-12-24 | 1 | Trabajo confirmado; peor dimensión: funcional; fallo de tipo Little Hire | Aprobado por el usuario |
+| 2026-12-24 | 1 | Desarrollar en `main`, sin push, un commit por fase | Petición del usuario |
+
+## Next Actions
+
+- [ ] Llevar a las fases 2-3: elegir evento o proyecto, o confirmar etiquetas con «Siguiente», devuelve el foco al importe y reabre el teclado. `_openNextStep` busca el paso en `_fieldStepOrder`, no lo encuentra (−1) y empieza desde el principio. Visto en el código, sin reproducir en dispositivo (Claude)
+- [ ] Llevar a las fases 2-3: las etiquetas no están en `_fieldStepOrder`, así que la cadena nunca llega a ellas (Claude)
+- [ ] Llevar a las fases 2-3: «Guardar» se desactiva sin decir qué falta (Claude)
