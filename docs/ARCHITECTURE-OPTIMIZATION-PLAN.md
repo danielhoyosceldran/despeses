@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, performance.md | 2026-12-24 |
 | 2 | clean-architecture | in-progress (TD-06, TD-07 y TD-09 hechos) | ARCHITECTURE.md | |
-| 3 | software-design-philosophy | pending (solo TD-05) | TECH-DEBT.md | |
+| 3 | software-design-philosophy | in-progress (TD-05 hecho) | TECH-DEBT.md | |
 | 4 | refactoring-patterns | pending (solo la lista de Movimientos) | TECH-DEBT.md, TESTING.md | |
 | 5 | system-design | in-progress (TD-02, TD-03 y TD-04 hechos; falta medir TD-03 en el S24) | performance.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, performance.md | |
@@ -57,4 +57,4 @@ Fase 1, por separado:
 - [x] Que `descendantMap` vea el árbol recién escrito, TD-09 (Claude, 2026-12-25)
 - [ ] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
-- [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)
+- [x] Borrar el analytics sin pantalla, TD-05: autorizado por Daniel (Claude, 2026-12-25)

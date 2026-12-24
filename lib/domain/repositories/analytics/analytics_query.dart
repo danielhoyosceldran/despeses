@@ -192,10 +192,3 @@ Future<List<AmountGroup>> aggregateExpenses(
       ),
   ];
 }
-
-/// Start of every day of [month] (local time), for per-day [aggregateExpenses]
-/// buckets: bucket `i` is day `i + 1`.
-List<DateTime> daysOf(DateTime month) {
-  final lastDay = DateTime(month.year, month.month + 1, 0).day;
-  return [for (var d = 1; d <= lastDay; d++) DateTime(month.year, month.month, d)];
-}

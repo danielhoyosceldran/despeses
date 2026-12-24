@@ -34,9 +34,7 @@ reflejo fiel de la cuenta bancaria ni del patrimonio real del usuario.
 - Tabla `PaymentMethods` (`tables.dart:83`): entidad real (id, nombre, icono,
   posición), sin ningún campo de saldo.
 - No existe ningún concepto de saldo, cuenta, saldo inicial o arrastre entre
-  meses. Lo más parecido es `cumulativeBalance` en
-  `lib/domain/repositories/analytics/analytics_cashflow.dart:64`, que es una
-  suma acumulada solo para un gráfico, no persistida y no por método de pago.
+  meses.
 - La vista mensual (`_Totals.of`, `dashboard_screen.dart:534`) recalcula los
   totales de cada mes de forma independiente, sin arrastre.
 
@@ -68,11 +66,12 @@ La idea es que sea **aditivo**, no un cambio de modelo:
    `PaymentMethods`): saldo inicial + fecha de referencia por método.
 2. Nueva query de saldo acumulado = saldo inicial + suma histórica de todas
    las transacciones de ese método hasta una fecha X. A diferencia de las
-   queries actuales (`expensesInRange`, `PaymentAnalytics.byMethod`), esta no
+   queries actuales (`expensesInRange`, `aggregateExpenses`), esta no
    estaría acotada a un rango/mes.
-3. Nueva pantalla/tab "cuentas" con el saldo por método, reutilizando el
-   patrón de agregación ya existente en
-   `lib/domain/repositories/analytics/analytics_payment.dart`.
+3. Nueva pantalla/tab "cuentas" con el saldo por método, reutilizando la
+   agregación en SQL de `aggregateExpenses`
+   (`lib/domain/repositories/analytics/analytics_query.dart`), a la que habría
+   que añadir el método de pago como dimensión.
 4. La vista mensual actual no se toca: sigue sumando solo transacciones del
    mes, exactamente igual que ahora. El arrastre entre meses sería una vista
    alternativa/opcional sobre los mismos datos, no un reemplazo.

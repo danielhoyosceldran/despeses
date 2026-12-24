@@ -4,15 +4,10 @@ import '../../data/database.dart';
 import '../../domain/backup/auto_backup_service.dart';
 import '../../domain/backup/backup_folder.dart';
 import '../../domain/backup/backup_service.dart';
-import '../../domain/repositories/analytics/analytics_behavior.dart';
 import '../../domain/repositories/analytics/analytics_budgets.dart';
-import '../../domain/repositories/analytics/analytics_cashflow.dart';
 import '../../domain/repositories/analytics/analytics_category.dart';
-import '../../domain/repositories/analytics/analytics_dashboard.dart';
 import '../../domain/repositories/analytics/analytics_events.dart';
-import '../../domain/repositories/analytics/analytics_payment.dart';
 import '../../domain/repositories/analytics/analytics_tags.dart';
-import '../../domain/repositories/analytics/analytics_timeseries.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/category_repository.dart';
 import '../../domain/repositories/event_project_repository.dart';
@@ -120,18 +115,6 @@ final currentTabIndexProvider = StateProvider<int>((ref) => 0);
 final categoryAnalyticsProvider = Provider<CategoryAnalytics>(
   (ref) => CategoryAnalytics(ref.watch(databaseProvider), ref.watch(categoryRepositoryProvider)),
 );
-final cashflowAnalyticsProvider = Provider<CashflowAnalytics>(
-  (ref) => CashflowAnalytics(ref.watch(databaseProvider)),
-);
-final timeseriesAnalyticsProvider = Provider<TimeseriesAnalytics>(
-  (ref) => TimeseriesAnalytics(ref.watch(databaseProvider)),
-);
-final behaviorAnalyticsProvider = Provider<BehaviorAnalytics>(
-  (ref) => BehaviorAnalytics(ref.watch(databaseProvider)),
-);
-final paymentAnalyticsProvider = Provider<PaymentAnalytics>(
-  (ref) => PaymentAnalytics(ref.watch(databaseProvider)),
-);
 final tagAnalyticsProvider = Provider<TagAnalytics>(
   (ref) => TagAnalytics(ref.watch(databaseProvider)),
 );
@@ -140,14 +123,6 @@ final eventAnalyticsProvider = Provider<EventAnalytics>(
 );
 final budgetAnalyticsProvider = Provider<BudgetAnalytics>(
   (ref) => BudgetAnalytics(ref.watch(budgetRepositoryProvider)),
-);
-final dashboardAnalyticsProvider = Provider<DashboardAnalytics>(
-  (ref) => DashboardAnalytics(
-    ref.watch(databaseProvider),
-    ref.watch(categoryAnalyticsProvider),
-    ref.watch(budgetAnalyticsProvider),
-    ref.watch(budgetRepositoryProvider),
-  ),
 );
 
 const budgetProgressKeepAlive = Duration(seconds: 30);

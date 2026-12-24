@@ -3,6 +3,7 @@
 > App: **despeses** (finanzas personales, uso individual) · Flutter · Riverpod · Drift · go_router · Material 3
 > Última actualización: 2026-10-02 · Alcance: `lib/` completo + `test/` + configuración.
 > Criterio: solo se listan problemas reales cuyo beneficio de arreglo supera al coste.
+> Nota (2026-12-25): `analytics_{cashflow,timeseries,behavior,payment,dashboard}.dart`, citados abajo, se borraron por no usarse (TD-05 de [TECH-DEBT.md](TECH-DEBT.md)).
 
 ---
 

@@ -4,13 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 import 'package:despeses/data/database.dart';
 import 'package:despeses/dev/perf_seed.dart';
-import 'package:despeses/domain/repositories/analytics/analytics_budgets.dart';
 import 'package:despeses/domain/repositories/analytics/analytics_category.dart';
-import 'package:despeses/domain/repositories/analytics/analytics_dashboard.dart';
 import 'package:despeses/domain/repositories/analytics/analytics_math.dart';
 import 'package:despeses/domain/repositories/analytics/analytics_query.dart';
 import 'package:despeses/domain/repositories/analytics/analytics_tags.dart';
-import 'package:despeses/domain/repositories/analytics/analytics_timeseries.dart';
 import 'package:despeses/domain/repositories/budget_repository.dart';
 import 'package:despeses/domain/repositories/category_repository.dart';
 
@@ -37,31 +34,31 @@ void main() {
 
   Future<List<Expense>> rows(DateRange range) => expensesInRange(db, range, currency);
 
-  test('monthly spent totals match the row-based outflow', () async {
-    final range = DateRange.trailingMonths(month, 12);
-    final totals = await TimeseriesAnalytics(db).monthlyTotals(range, currency);
-    final all = await rows(range);
-    expect(totals, hasLength(12));
-    for (final (m, cents) in totals) {
-      final inMonth = all.where((e) => e.date.year == m.year && e.date.month == m.month);
-      expect(cents, expenseOutflow(inMonth), reason: '$m');
-    }
-    expect(totals.map((t) => t.$2).reduce((a, b) => a + b), expenseOutflow(all));
-  });
+  /// The last [count] whole months, the current one included.
+  DateRange lastMonths(int count) =>
+      DateRange(DateTime(month.year, month.month - (count - 1)), DateRange.month(month).to);
 
-  test('per-day heat matches the row-based sum', () async {
-    final previous = DateTime(month.year, month.month - 1);
-    final heat = await TimeseriesAnalytics(db).calendarHeat(previous, currency);
-    final all = (await rows(DateRange.month(previous))).where((e) => spendTypes.contains(e.type));
-    final expected = <int, int>{};
-    for (final e in all) {
-      expected[e.date.day] = (expected[e.date.day] ?? 0) + signedAmountOf(e);
+  test('monthly totals match the row-based ones', () async {
+    final range = lastMonths(12);
+    final months = monthsIn(range);
+    final groups = await aggregateInRange(db, range, currency, buckets: months);
+    final all = await rows(range);
+    expect(months, hasLength(12));
+    for (var i = 0; i < months.length; i++) {
+      final m = months[i];
+      final group = groups.where((g) => g.bucket == i);
+      final inMonth = all.where((e) => e.date.year == m.year && e.date.month == m.month);
+      expect(group.spent, expenseOutflow(inMonth), reason: '$m');
+      expect(group.savings, savingsSetAside(inMonth), reason: '$m');
+      expect(group.ofType('income'), sumOfType(inMonth, 'income'), reason: '$m');
+      expect(group.count, inMonth.length, reason: '$m');
     }
-    expect(heat, expected);
+    expect(groups.spent, expenseOutflow(all));
+    expect([groups.spent, groups.savings, groups.ofType('income')], everyElement(greaterThan(0)));
   });
 
   test('category breakdown matches the row-based roll-up', () async {
-    final range = DateRange.trailingMonths(month, 6);
+    final range = lastMonths(6);
     final slices = await CategoryAnalytics(db, categories).breakdown(range, type: 'expense', currency: currency);
     final expenses = (await rows(range)).where((e) => e.type == 'expense').toList();
     final descendants = await categories.descendantMap();
@@ -75,7 +72,7 @@ void main() {
   });
 
   test('tag slices match the row-based tag grouping', () async {
-    final range = DateRange.trailingMonths(month, 6);
+    final range = lastMonths(6);
     final slices = await TagAnalytics(db).byTag(range, currency);
     final all = await rows(range);
     final byId = {for (final e in all) e.id: e};
@@ -100,7 +97,7 @@ void main() {
     final eventId = const Uuid().v4();
     await db.into(db.projects).insert(ProjectsCompanion.insert(id: projectId, name: 'P'));
     await db.into(db.events).insert(EventsCompanion.insert(id: eventId, name: 'E'));
-    final some = (await rows(DateRange.trailingMonths(month, 3))).take(40).toList();
+    final some = (await rows(lastMonths(3))).take(40).toList();
     for (var i = 0; i < some.length; i++) {
       await (db.update(db.expenses)..where((e) => e.id.equals(some[i].id))).write(
         i.isEven ? ExpensesCompanion(projectId: Value(projectId)) : ExpensesCompanion(eventId: Value(eventId)),
@@ -191,27 +188,5 @@ void main() {
     await sub.cancel();
     expect(emissions.last.spent[category.id], before + 1000);
     expect(emissions.length, lessThanOrEqualTo(10));
-  });
-
-  test('summary KPIs match the per-metric calculators', () async {
-    final budgetAnalytics = BudgetAnalytics(budgets);
-    final category = CategoryAnalytics(db, categories);
-    final health = await DashboardAnalytics(db, category, budgetAnalytics, budgets).summary(month, currency);
-    final timeseries = TimeseriesAnalytics(db);
-
-    final trailing = await timeseries.monthlyTotals(DateRange.trailingMonths(month, 3), currency);
-    expect(health.spendThisMonth, trailing.last.$2);
-    expect(health.averageSpend3M, mean(trailing.map((t) => t.$2)));
-    final ranking = await category.ranking(DateRange.month(month), type: 'expense', currency: currency);
-    expect(health.topCategoryId, ranking.isEmpty ? null : ranking.first.categoryId);
-    expect(health.projectedSpend, await timeseries.endOfMonthProjection(month, currency));
-
-    final active = (await budgets.listAll()).where((b) => budgets.isActiveForMonth(b, monthKeyOf(month)));
-    var atRisk = 0;
-    for (final b in active) {
-      final pace = await budgetAnalytics.pace(b);
-      if (pace.overPace || pace.spentFraction > 1) atRisk++;
-    }
-    expect(health.budgetsAtRisk, atRisk);
   });
 }
