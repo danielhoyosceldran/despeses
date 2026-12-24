@@ -219,10 +219,14 @@ class DragUpFab extends StatelessWidget {
     required this.pageBuilder,
     required this.child,
     this.onResult,
+    this.tooltip,
   });
 
   final SheetPageBuilder pageBuilder;
   final Widget child;
+
+  /// Names the button for screen readers and on long press.
+  final String? tooltip;
   final ValueChanged<Object?>? onResult;
 
   @override
@@ -232,6 +236,7 @@ class DragUpFab extends StatelessWidget {
       onResult: onResult,
       builder: (context, armed, onTap) => FloatingActionButton(
         onPressed: onTap,
+        tooltip: tooltip,
         elevation: armed ? 12 : null,
         // No hero: several tab FABs stay mounted at once (StatefulShell), so a
         // shared default hero tag collides. We animate the sheet ourselves.

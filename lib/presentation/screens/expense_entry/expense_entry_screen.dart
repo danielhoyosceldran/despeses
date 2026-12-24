@@ -371,6 +371,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     };
   }
 
+  /// Points to the Manage section ([section] of `settings_nav`) that creates
+  /// what the picker would list.
+  String _emptyPickerMessage(Translations translations, String section) => translations
+      .t('expenses.picker_empty')
+      .replaceAll('{{path}}', '${translations.t('nav.settings')} › ${translations.t('settings_nav.$section')}');
+
   Future<void> _openStep(String step) async {
     await _showStepPanel(step);
     // Already open from the previous step: it won't report opening again.
@@ -408,7 +414,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             items: methods,
             labelOf: (m) => displayNameFor(translations, name: m.name, isDefault: m.isDefault),
             isSelected: (m) => m.id == _paymentMethodId,
-            emptyMessage: translations.t('expenses.picker_empty'),
+            emptyMessage: _emptyPickerMessage(translations, 'payment_methods'),
             onSelected: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _paymentMethodId = selected.id);
@@ -430,7 +436,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             tags: tags,
             initialSelectedIds: _tagIds,
             translations: translations,
-            emptyMessage: translations.t('expenses.picker_empty'),
+            emptyMessage: _emptyPickerMessage(translations, 'tags'),
             onChanged: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _tagIds = selected);
@@ -449,7 +455,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             items: events,
             labelOf: (e) => e.name,
             isSelected: (e) => e.id == _eventId,
-            emptyMessage: translations.t('expenses.picker_empty'),
+            emptyMessage: _emptyPickerMessage(translations, 'events'),
             clearLabel: translations.t('expenses.none'),
             onCleared: _eventId == null
                 ? null
@@ -492,7 +498,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             items: projects,
             labelOf: (p) => p.name,
             isSelected: (p) => p.id == _projectId,
-            emptyMessage: translations.t('expenses.picker_empty'),
+            emptyMessage: _emptyPickerMessage(translations, 'projects'),
             clearLabel: translations.t('expenses.none'),
             onCleared: _projectId == null
                 ? null
@@ -653,7 +659,11 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   void _announceSaved() {
     ref.read(hapticsProvider).light();
     final t = ref.read(translationsProvider).asData?.value;
-    showAppToast(context, t?.t('common.saved') ?? 'Saved.', variant: ToastVariant.success);
+    final currency = ref.read(profileStreamProvider).asData?.value.currency ?? 'EUR';
+    final message = (t?.t('expenses.saved_summary') ?? 'Saved: {{amount}} · {{category}}')
+        .replaceAll('{{amount}}', formatMoney(_amountCents, currency))
+        .replaceAll('{{category}}', _labels.categoryName ?? '');
+    showAppToast(context, message, variant: ToastVariant.success);
   }
 
   /// Close the screen, routing through [ExpenseEntryScreen.onClose] when hosted
@@ -1043,6 +1053,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     final cache = ref.read(referenceDataCacheProvider);
 
     String? categoryLabel;
+    String? categoryName;
     if (_categoryId != null) {
       final categories = await cache.categories();
       final byId = {for (final c in categories) c.id: c};
@@ -1053,6 +1064,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         current = current.parentId == null ? null : byId[current.parentId];
       }
       if (chain.isNotEmpty) {
+        categoryName = displayNameFor(translations, name: chain.last.name, isDefault: chain.last.isDefault);
         categoryLabel = chain.map((c) => displayNameFor(translations, name: c.name, isDefault: c.isDefault)).join(' > ');
       }
     }
@@ -1091,6 +1103,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
 
     return _FieldLabels(
       category: categoryLabel,
+      categoryName: categoryName,
       paymentMethod: paymentMethodLabel,
       event: eventLabel,
       project: projectLabel,
@@ -1100,9 +1113,13 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
 }
 
 class _FieldLabels {
-  const _FieldLabels({this.category, this.paymentMethod, this.event, this.project, this.tags});
+  const _FieldLabels({this.category, this.categoryName, this.paymentMethod, this.event, this.project, this.tags});
 
+  /// Full path ("Food > Groceries").
   final String? category;
+
+  /// The picked category alone ("Groceries").
+  final String? categoryName;
   final String? paymentMethod;
   final String? event;
   final String? project;

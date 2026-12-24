@@ -233,6 +233,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
     return Scaffold(
       floatingActionButton: DragUpFab(
+        tooltip: t?.t('expenses.add') ?? 'Add transaction',
         pageBuilder: (_, close) => ExpenseEntryScreen(onClose: close),
         child: const Icon(LucideIcons.plus300),
       ),

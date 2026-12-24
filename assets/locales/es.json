@@ -94,7 +94,7 @@
     "ends_at": "Fecha de fin",
     "loading": "Cargando…",
     "error_load": "Error al cargar los datos.",
-    "error_save": "Error al guardar.",
+    "error_save": "No se pudo guardar. Tus datos siguen aquí: inténtalo de nuevo.",
     "error_delete": "Error al eliminar.",
     "saved": "Guardado.",
     "deleted": "Eliminado.",
@@ -344,7 +344,7 @@
     "missing_columns": "A la copia le faltan columnas que no se pueden añadir automáticamente, así que no se ha restaurado: {{columns}}."
   },
   "expenses": {
-    "add": "Añadir gasto",
+    "add": "Añadir movimiento",
     "edit": "Editar gasto",
     "scheduled": "Programado",
     "not_found": "Movimiento no encontrado.",
@@ -369,7 +369,8 @@
     "select": "Seleccionar",
     "selected_count": "{{count}} seleccionadas",
     "missing_fields": "Falta: {{fields}}",
-    "picker_empty": "Aún no hay nada que elegir. Créalo en Gestión.",
+    "picker_empty": "Aquí aún no hay nada. Se crea en {{path}}.",
+    "saved_summary": "Guardado: {{amount}} · {{category}}",
     "filters": "Filtros",
     "all_types": "Todos los tipos",
     "all": "Todos",

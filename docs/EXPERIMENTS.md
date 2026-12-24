@@ -24,5 +24,6 @@ Un solo usuario: no hay A/B posible. Cada cambio se valida comparando altas prop
 | Filas nombre/valor. Métrica: 0 movimientos corregidos después por un campo mal puesto, en 10 altas | 7/8/8 | implementado |
 | Transición teclado → selector sin rebote. Métrica: el formulario nunca crece mientras se abre el panel (test automático) | 8/8/5 | implementado; test en verde |
 | Aviso al guardar. Métrica: 0 comprobaciones en la lista tras guardar, en 10 altas | 5/7/9 | implementado |
+| Textos concretos en avisos y vacíos. Métrica: 0 dudas anotadas sobre qué se guardó o dónde se crea algo, en 10 altas | 4/7/9 | implementado |
 | Categorías recientes en el selector. Métrica: toques hasta elegir categoría | 8/6/5 | pendiente |
 | Descripción opcional. Métrica: segundos por alta | 6/5/9 | pendiente de decisión |

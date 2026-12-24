@@ -104,8 +104,9 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
 - Refund links (BL-071): a refund can link to several expenses, all from its own month. A save that breaks the same-month rule, or changes the type of an expense with linked refunds, is blocked with a warning toast.
 - "Save" is always enabled; with required fields (amount, description, category, payment method) empty it opens the first one instead of saving.
 - Event and Project are optional: once picked, their picker starts with a "None" row that clears them.
+- A picker with nothing to list says which Manage section creates its items.
 - A blank new transaction starts with the favorite payment method preselected (not when editing or when seeded from a recurring).
-- Tapping a field row opens its panel; the row stays marked and is scrolled into view while the panel is open. Moving on to the next step swaps the panel's content without closing it. Saving closes the screen with a confirmation toast. "Next" auto-advances through amount → description → category → payment method (skipped when one is already picked) → tags (blank new entries only, while none is picked), then stops; the remaining fields (event, project, notes) are filled manually and picking one just closes its panel. Skips empty ref types. Pops `true` on save.
+- Tapping a field row opens its panel; the row stays marked and is scrolled into view while the panel is open. Moving on to the next step swaps the panel's content without closing it. Saving closes the screen with a toast naming the amount and the category. "Next" auto-advances through amount → description → category → payment method (skipped when one is already picked) → tags (blank new entries only, while none is picked), then stops; the remaining fields (event, project, notes) are filled manually and picking one just closes its panel. Skips empty ref types. Pops `true` on save.
 - Can be opened pre-filled from a `ExpenseSeed` (recurring "edit & confirm" flow): all fields hydrated, amount field is not auto-focused.
 
 ### Budget entry (`budget_entry/budget_entry_screen.dart`)

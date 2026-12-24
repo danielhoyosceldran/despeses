@@ -94,7 +94,7 @@
     "ends_at": "Date de fin",
     "loading": "Chargement…",
     "error_load": "Échec du chargement des données.",
-    "error_save": "Échec de l'enregistrement.",
+    "error_save": "Échec de l'enregistrement. Vos données sont toujours là : réessayez.",
     "error_delete": "Échec de la suppression.",
     "saved": "Enregistré.",
     "deleted": "Supprimé.",
@@ -344,7 +344,7 @@
     "missing_columns": "Il manque à la sauvegarde des colonnes impossibles à ajouter automatiquement ; elle n'a pas été restaurée : {{columns}}."
   },
   "expenses": {
-    "add": "Ajouter une dépense",
+    "add": "Ajouter une transaction",
     "edit": "Modifier la dépense",
     "scheduled": "Programmé",
     "not_found": "Transaction introuvable.",
@@ -369,7 +369,8 @@
     "select": "Sélectionner",
     "selected_count": "{{count}} sélectionnées",
     "missing_fields": "Il manque : {{fields}}",
-    "picker_empty": "Rien à choisir pour l'instant. Créez-le dans Gestion.",
+    "picker_empty": "Rien ici pour l'instant. À créer dans {{path}}.",
+    "saved_summary": "Enregistré : {{amount}} · {{category}}",
     "filters": "Filtres",
     "all_types": "Tous les types",
     "all": "Tous",

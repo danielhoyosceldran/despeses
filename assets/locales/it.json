@@ -94,7 +94,7 @@
     "ends_at": "Data di fine",
     "loading": "Caricamento…",
     "error_load": "Impossibile caricare i dati.",
-    "error_save": "Impossibile salvare.",
+    "error_save": "Impossibile salvare. I tuoi dati sono ancora qui: riprova.",
     "error_delete": "Impossibile eliminare.",
     "saved": "Salvato.",
     "deleted": "Eliminato.",
@@ -344,7 +344,7 @@
     "missing_columns": "Al backup mancano colonne che non si possono aggiungere automaticamente, quindi non è stato ripristinato: {{columns}}."
   },
   "expenses": {
-    "add": "Aggiungi spesa",
+    "add": "Aggiungi transazione",
     "edit": "Modifica spesa",
     "scheduled": "Programmato",
     "not_found": "Transazione non trovata.",
@@ -369,7 +369,8 @@
     "select": "Seleziona",
     "selected_count": "{{count}} selezionate",
     "missing_fields": "Manca: {{fields}}",
-    "picker_empty": "Ancora niente da scegliere. Crealo in Gestione.",
+    "picker_empty": "Qui non c'è ancora niente. Si crea in {{path}}.",
+    "saved_summary": "Salvato: {{amount}} · {{category}}",
     "filters": "Filtri",
     "all_types": "Tutti i tipi",
     "all": "Tutti",

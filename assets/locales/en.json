@@ -94,7 +94,7 @@
     "ends_at": "End date",
     "loading": "Loading…",
     "error_load": "Failed to load data.",
-    "error_save": "Failed to save.",
+    "error_save": "Couldn't save. Your data is still here: try again.",
     "error_delete": "Failed to delete.",
     "saved": "Saved.",
     "deleted": "Deleted.",
@@ -344,7 +344,7 @@
     "missing_columns": "The backup is missing columns that cannot be added automatically, so it was not restored: {{columns}}."
   },
   "expenses": {
-    "add": "Add expense",
+    "add": "Add transaction",
     "edit": "Edit expense",
     "scheduled": "Scheduled",
     "not_found": "Transaction not found.",
@@ -369,7 +369,8 @@
     "select": "Select",
     "selected_count": "{{count}} selected",
     "missing_fields": "Missing: {{fields}}",
-    "picker_empty": "Nothing to pick yet. Create it in Manage.",
+    "picker_empty": "Nothing here yet. Create it in {{path}}.",
+    "saved_summary": "Saved: {{amount}} · {{category}}",
     "filters": "Filters",
     "all_types": "All types",
     "all": "All",

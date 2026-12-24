@@ -94,7 +94,7 @@
     "ends_at": "Data de fi",
     "loading": "Carregant…",
     "error_load": "Error en carregar les dades.",
-    "error_save": "Error en desar.",
+    "error_save": "No s'ha pogut desar. Les teves dades encara són aquí: torna-ho a provar.",
     "error_delete": "Error en eliminar.",
     "saved": "Desat.",
     "deleted": "Eliminat.",
@@ -344,7 +344,7 @@
     "missing_columns": "A la còpia li falten columnes que no es poden afegir automàticament, així que no s'ha restaurat: {{columns}}."
   },
   "expenses": {
-    "add": "Afegir despesa",
+    "add": "Afegir moviment",
     "edit": "Editar despesa",
     "scheduled": "Programat",
     "not_found": "No s'ha trobat el moviment.",
@@ -369,7 +369,8 @@
     "select": "Seleccionar",
     "selected_count": "{{count}} seleccionades",
     "missing_fields": "Falta: {{fields}}",
-    "picker_empty": "Encara no hi ha res per triar. Crea-ho a Gestió.",
+    "picker_empty": "Aquí encara no hi ha res. Es crea a {{path}}.",
+    "saved_summary": "Desat: {{amount}} · {{category}}",
     "filters": "Filtres",
     "all_types": "Tots els tipus",
     "all": "Tots",

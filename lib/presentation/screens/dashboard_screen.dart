@@ -195,9 +195,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         pageBuilder: (_, close) => ExpenseEntryScreen(onClose: close),
         builder: (context, armed, onTap) => Semantics(
           button: true,
-          label: translations?.t('expenses.add') ?? 'Add expense',
+          label: translations?.t('expenses.add') ?? 'Add transaction',
           child: Tooltip(
-            message: translations?.t('expenses.add') ?? 'Add expense',
+            message: translations?.t('expenses.add') ?? 'Add transaction',
             child: PressableScale(
               onTap: onTap,
               child: Container(

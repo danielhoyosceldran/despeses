@@ -22,7 +22,7 @@
 | 3 | design-everyday-things | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 4 | refactoring-ui | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 5 | microinteractions | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
-| 6 | made-to-stick | pending | POSITIONING.md, EXPERIMENTS.md | |
+| 6 | made-to-stick | done | POSITIONING.md, EXPERIMENTS.md | 2026-12-24 |
 | 7 | influence-psychology | skipped: la app no tiene superficies de venta | — | 2026-12-24 |
 | 8 | high-perf-browser | skipped: app nativa, sin navegador | — | 2026-12-24 |
 | 9 | steve-jobs-design-review | pending | PRODUCT.md, DESIGN.md, EXPERIMENTS.md | |
@@ -46,9 +46,13 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | 4 | Mejorar dentro del sistema actual, sin tokens nuevos | STYLE.md es la fuente de verdad |
 | 2026-12-24 | 5 | Momento firma: el paso del teclado a los selectores | Es lo que el usuario pidió («una transición fina») |
 | 2026-12-24 | 5 | El panel nuevo se aplica a las cuatro pantallas de alta | Es un widget compartido |
+| 2026-12-24 | 6 | El aviso al guardar dice importe y categoría | Es lo único que hay que confirmar tras un alta |
+| 2026-12-24 | 6 | «Movimiento» como término para cualquier tipo | Es el que ya usan los avisos en castellano |
 
 ## Next Actions
 
 - [ ] Medir EXP-001 en el móvil: 10 altas antes y 10 después (Daniel)
 - [ ] Decidir si la descripción pasa a opcional (Daniel)
 - [ ] Probar en el móvil la transición teclado → selector, también en presupuestos, objetivos y recurrentes (Daniel)
+- [ ] Decidir si la pestaña «Transacciones» pasa a «Movimientos» (Daniel)
+- [ ] Repasar los textos nuevos en catalán, francés e italiano: no los ha revisado un hablante nativo (Daniel)
