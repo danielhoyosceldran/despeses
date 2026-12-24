@@ -6,9 +6,10 @@ import '../../core/i18n/translations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/category_repository.dart';
+import 'empty_state.dart';
 
 /// Drill-down category picker (plan §3.1): a leaf (no children) selects and
-/// closes immediately; a branch descends into its children with a breadcrumb.
+/// closes immediately; a branch descends into its children, named in the header.
 Future<Category?> showCategoryPickerSheet(
   BuildContext context, {
   required CategoryRepository repository,
@@ -41,6 +42,7 @@ class CategoryPickerContent extends StatefulWidget {
     required this.translations,
     required this.type,
     required this.onSelected,
+    this.selectedId,
     this.allowBranches = false,
   });
 
@@ -50,6 +52,9 @@ class CategoryPickerContent extends StatefulWidget {
   /// Transaction type whose category forest to show (expense/income/refund/ahorro).
   final String type;
   final ValueChanged<Category> onSelected;
+
+  /// Current selection: checked, as are the branches that lead to it.
+  final String? selectedId;
 
   /// Adds an "All of X" row on top of every branch's children, selecting the
   /// branch itself. Only for scopes that cover a whole subtree (budgets);
@@ -61,87 +66,102 @@ class CategoryPickerContent extends StatefulWidget {
 }
 
 class _CategoryPickerContentState extends State<CategoryPickerContent> {
-  List<Category> _breadcrumb = [];
-  List<Category> _children = [];
+  /// Every category by parent id (null = roots of the type), loaded once so
+  /// that changing level is instant. Null until loaded.
+  Map<String?, List<Category>>? _byParent;
+
+  /// Branches entered so far, outermost first.
+  List<Category> _path = const [];
+
+  /// The selection and its ancestors.
+  Set<String> _selectedPath = const {};
 
   @override
   void initState() {
     super.initState();
-    _showLevel(const []);
+    _load();
   }
 
-  /// Shows the children of [breadcrumb]'s last entry. The level changes only
-  /// once they are loaded, so the old rows stay instead of a spinner flash.
-  Future<void> _showLevel(List<Category> breadcrumb) async {
-    final children = await widget.repository.listChildren(
-      breadcrumb.isEmpty ? null : breadcrumb.last.id,
-      type: widget.type,
-    );
+  Future<void> _load() async {
+    final categories = await widget.repository.listAll();
     if (!mounted) return;
+    final byParent = <String?, List<Category>>{};
+    for (final c in categories) {
+      if (c.parentId == null && c.type != widget.type) continue;
+      (byParent[c.parentId] ??= []).add(c);
+    }
+    final byId = {for (final c in categories) c.id: c};
+    final selectedPath = <String>{};
+    for (var c = byId[widget.selectedId]; c != null && selectedPath.add(c.id);) {
+      c = byId[c.parentId];
+    }
     setState(() {
-      _breadcrumb = breadcrumb;
-      _children = children;
+      _byParent = byParent;
+      _selectedPath = selectedPath;
     });
   }
 
-  /// Navigate back to an already-entered ancestor. Never selects it: branches
-  /// are only selectable through the "All of X" row.
-  void _navigateTo(int breadcrumbIndex) => _showLevel(_breadcrumb.sublist(0, breadcrumbIndex + 1));
+  List<Category> _childrenOf(Category? category) => _byParent?[category?.id] ?? const [];
 
   String _label(Category c) => displayNameFor(widget.translations, name: c.name, isDefault: c.isDefault);
 
-  Future<void> _tap(Category category) async {
-    final children = await widget.repository.listChildren(category.id);
-    if (children.isEmpty) {
+  void _tap(Category category) {
+    if (_childrenOf(category).isEmpty) {
       widget.onSelected(category);
-      return;
+    } else {
+      setState(() => _path = [..._path, category]);
     }
-    if (mounted) await _showLevel([..._breadcrumb, category]);
   }
+
+  void _goBack() => setState(() => _path = _path.sublist(0, _path.length - 1));
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final showBranchRow = widget.allowBranches && _breadcrumb.isNotEmpty;
-    final leadingRows = showBranchRow ? 1 : 0;
+    if (_byParent == null) return const SizedBox.shrink();
+    final t = widget.translations;
+    final branch = _path.lastOrNull;
+    final children = _childrenOf(branch);
+    final rows = [
+      if (widget.allowBranches && branch != null)
+        _CategoryRow(
+          label: t.t('budgets.whole_category').replaceAll('{{name}}', _label(branch)),
+          selected: branch.id == widget.selectedId,
+          onTap: () => widget.onSelected(branch),
+        ),
+      for (final category in children)
+        _CategoryRow(
+          label: _label(category),
+          selected: _selectedPath.contains(category.id),
+          isBranch: _childrenOf(category).isNotEmpty,
+          onTap: () => _tap(category),
+        ),
+    ];
     return Column(
       children: [
-        if (_breadcrumb.isNotEmpty)
-          ListTile(
-            dense: true,
-            leading: Icon(LucideIcons.arrowLeft300, color: colors.text),
-            title: Text(_breadcrumb.map(_label).join(' > ')),
-            onTap: () => _showLevel(_breadcrumb.sublist(0, _breadcrumb.length - 1)),
-          ),
+        _LevelHeader(
+          ancestors: [for (final c in _path.take(_path.isEmpty ? 0 : _path.length - 1)) _label(c)],
+          title: branch == null ? t.t('expenses.category') : _label(branch),
+          onBack: branch == null ? null : _goBack,
+        ),
         Expanded(
           child: AnimatedSwitcher(
             duration: AppDimens.animFast,
-            child: ListView.builder(
-              key: ValueKey(_breadcrumb.isEmpty ? null : _breadcrumb.last.id),
-              // Keeps the first row clear of the panel's rounded corners.
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd, vertical: AppSpacing.md),
-              itemCount: _children.length + leadingRows,
-              itemBuilder: (context, index) {
-                if (index < leadingRows) {
-                  final branch = _breadcrumb.last;
-                  return _BreadcrumbRow(
-                    breadcrumbLabels: _breadcrumb.map(_label).toList(),
-                    childLabel: widget.translations.t('budgets.whole_category').replaceAll('{{name}}', _label(branch)),
-                    colors: colors,
-                    onBreadcrumbTap: _navigateTo,
-                    onChildTap: () => widget.onSelected(branch),
-                  );
-                }
-                final category = _children[index - leadingRows];
-                return _BreadcrumbRow(
-                  breadcrumbLabels: _breadcrumb.map(_label).toList(),
-                  childLabel: _label(category),
-                  colors: colors,
-                  onBreadcrumbTap: _navigateTo,
-                  onChildTap: () => _tap(category),
-                );
-              },
-            ),
+            child: rows.isEmpty
+                ? EmptyState(t
+                    .t('expenses.picker_empty')
+                    .replaceAll('{{path}}', '${t.t('nav.settings')} › ${t.t('settings_nav.categories')}'))
+                : ListView.separated(
+                    key: ValueKey(branch?.id),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    itemCount: rows.length,
+                    separatorBuilder: (context, _) => Divider(
+                      height: 1,
+                      indent: AppSpacing.md,
+                      endIndent: AppSpacing.md,
+                      color: context.appColors.divider,
+                    ),
+                    itemBuilder: (context, index) => rows[index],
+                  ),
           ),
         ),
       ],
@@ -149,78 +169,102 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
   }
 }
 
-/// One selectable row of the drill-down grid: a narrow column per already
-/// chosen ancestor (breadcrumb), the most recent one highlighted, plus a wide
-/// column for the current level's candidate.
-class _BreadcrumbRow extends StatelessWidget {
-  const _BreadcrumbRow({
-    required this.breadcrumbLabels,
-    required this.childLabel,
-    required this.colors,
-    required this.onBreadcrumbTap,
-    required this.onChildTap,
-  });
+/// Names the level being listed, once for all its rows. Inside a branch the
+/// whole header goes back one level.
+class _LevelHeader extends StatelessWidget {
+  const _LevelHeader({required this.ancestors, required this.title, required this.onBack});
 
-  final List<String> breadcrumbLabels;
-  final String childLabel;
-  final AppColors colors;
-  final ValueChanged<int> onBreadcrumbTap;
-  final VoidCallback onChildTap;
+  final List<String> ancestors;
+  final String title;
+
+  /// Null at the root.
+  final VoidCallback? onBack;
+
+  static const double _height = 56;
 
   @override
   Widget build(BuildContext context) {
-    final lastIndex = breadcrumbLabels.length - 1;
-    return SizedBox(
-      height: 48,
+    final colors = context.appColors;
+    final header = SizedBox(
+      height: _height,
       child: Row(
         children: [
-          for (var i = 0; i < breadcrumbLabels.length; i++)
-            SizedBox(
-              width: 64,
-              child: _Cell(
-                label: breadcrumbLabels[i],
-                highlighted: i == lastIndex,
-                colors: colors,
-                onTap: () => onBreadcrumbTap(i),
-              ),
-            ),
-          Expanded(
-            child: _Cell(label: childLabel, highlighted: false, colors: colors, onTap: onChildTap),
+          SizedBox(
+            width: _height,
+            child: onBack == null ? null : Icon(LucideIcons.arrowLeft300, size: 20, color: colors.text),
           ),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                for (final ancestor in ancestors)
+                  TextSpan(text: '$ancestor › ', style: TextStyle(color: colors.textMuted)),
+                TextSpan(text: title),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          // Keeps the title centered.
+          const SizedBox(width: _height),
         ],
       ),
+    );
+    if (onBack == null) return Semantics(header: true, child: header);
+    return Semantics(
+      button: true,
+      hint: MaterialLocalizations.of(context).backButtonTooltip,
+      child: InkWell(onTap: onBack, child: header),
     );
   }
 }
 
-class _Cell extends StatelessWidget {
-  const _Cell({required this.label, required this.highlighted, required this.colors, required this.onTap});
+/// One category: a check on the current selection, a chevron when it opens
+/// another level.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.isBranch = false,
+  });
 
   final String label;
-  final bool highlighted;
-  final AppColors colors;
+  final bool selected;
+  final bool isBranch;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: highlighted ? colors.accent : colors.surfaceAlt,
-        borderRadius: BorderRadius.circular(AppSpacing.smMd),
-      ),
-      clipBehavior: Clip.antiAlias,
+    final colors = context.appColors;
+    return Semantics(
+      button: true,
+      selected: selected,
       child: InkWell(
         onTap: onTap,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: highlighted ? colors.onAccent : colors.text),
-            ),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(LucideIcons.check300, size: 18, color: colors.accent),
+              ],
+              if (isBranch) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
+              ],
+            ],
           ),
         ),
       ),

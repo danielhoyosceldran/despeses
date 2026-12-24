@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:despeses/core/i18n/translations.dart';
 import 'package:despeses/core/theme/app_theme.dart';
@@ -30,7 +31,7 @@ void main() {
 
   tearDown(() async => db.close());
 
-  Future<void> pumpPicker(WidgetTester tester, {required bool allowBranches}) async {
+  Future<void> pumpPicker(WidgetTester tester, {required bool allowBranches, String? selectedId}) async {
     final json = jsonDecode(File('assets/locales/en.json').readAsStringSync()) as Map<String, dynamic>;
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(extensions: const [AppColors.light]),
@@ -40,6 +41,7 @@ void main() {
           translations: Translations(json),
           type: 'expense',
           allowBranches: allowBranches,
+          selectedId: selectedId,
           onSelected: (c) => selected = c,
         ),
       ),
@@ -76,5 +78,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Car'), findsOneWidget);
     expect(find.textContaining('All of'), findsNothing);
+  });
+
+  testWidgets('a branch is named once, and its header goes back', (tester) async {
+    await pumpPicker(tester, allowBranches: false);
+    expect(find.byIcon(LucideIcons.chevronRight300), findsOneWidget);
+    await tester.tap(find.text('Commute'));
+    await tester.pumpAndSettle();
+    expect(find.text('Commute'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.chevronRight300), findsNothing);
+
+    await tester.tap(find.text('Commute'));
+    await tester.pumpAndSettle();
+    expect(find.text('Car'), findsNothing);
+    expect(find.text('Category'), findsOneWidget);
+    expect(selected, isNull);
+  });
+
+  testWidgets('the current selection is checked at every level', (tester) async {
+    final all = await categories.listAll();
+    await pumpPicker(tester, allowBranches: false, selectedId: all.firstWhere((c) => c.name == 'Car').id);
+    expect(find.byIcon(LucideIcons.check300), findsOneWidget);
+    await tester.tap(find.text('Commute'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(LucideIcons.check300), findsOneWidget);
   });
 }

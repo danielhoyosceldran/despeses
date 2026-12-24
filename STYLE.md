@@ -230,6 +230,10 @@ All use `colors.shadow` (pre-baked opacity per theme).
   `md`/`sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to
   the end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px
   `divider`. The row whose panel is open fades to `mutedFill(0.8)`.
+- **Category picker** (`CategoryPickerContent`) — header 56 high, centered
+  `titleMedium`, ancestors `textMuted`, back arrow 20. Rows min height 48,
+  padding `md`/`sm`, name `bodyLarge`, check 18 `accent`, chevron 16
+  `textMuted`; split by 1px `divider` inset `md`.
 - **Entry secondary button** ("Next" beside "Save") — outlined, hairline
   `border`, `text` label in `titleMedium`, height 56, radius 16, at least
   96 wide; "Save" takes the rest and keeps the only `accent` fill.
@@ -363,8 +367,8 @@ tinted `accent`.
   never grows back mid-way. Content is laid out at full height and uncovered,
   not squeezed; swapping it cross-fades in 200ms. Instant when the system asks
   for reduced motion.
-- **Category drill-down** — levels cross-fade in 200ms; the old rows stay until
-  the next ones are loaded (no spinner).
+- **Category drill-down** — levels cross-fade in 200ms. The tree is loaded once, so
+  changing level never waits.
 - **Entry "Next" button** — makes room beside "Save" with `AnimatedSize`, 200ms
   `easeOutCubic`.
 - **Transaction saved** — `light` haptic + success toast.

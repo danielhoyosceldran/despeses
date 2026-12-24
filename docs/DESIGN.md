@@ -21,6 +21,7 @@ Ver STYLE.md §1 y §3. La fase 4 no añade tokens: usa la escala `AppSpacing` y
 | Fila de campo del alta | Nombre atenuado a la izquierda y valor a la derecha; el nombre no desaparece al rellenar | hecho (fase 4) |
 | Evento y Proyecto | Una fila cada uno, para que quepan nombre y valor | hecho (fase 4) |
 | Botonera con panel abierto | «Guardar» único botón relleno; «Siguiente» con contorno | hecho (fase 4) |
+| Selector de categorías | La categoría abierta se nombra una vez, en la cabecera; filas a la izquierda con marca en la elegida y flecha si hay subcategorías | hecho (2026-12-24) |
 | Selector de tipo | Misma apariencia, zona táctil más alta | hecho (fase 4) |
 | Chips y avisos | Heredan Inter; antes caían en la fuente del sistema | hecho (fase 4), en toda la app |
 

@@ -141,6 +141,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
         translations: translations,
         // Goals track savings, so they scope over the `ahorro` category tree.
         type: 'ahorro',
+        selectedId: _categoryId,
         onSelected: (selected) {
           ref.read(hapticsProvider).selection();
           setState(() {

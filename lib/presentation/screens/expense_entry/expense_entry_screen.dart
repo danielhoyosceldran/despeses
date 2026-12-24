@@ -405,6 +405,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             repository: ref.read(categoryRepositoryProvider),
             translations: translations,
             type: _type,
+            selectedId: _categoryId,
             onSelected: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _categoryId = selected.id);
