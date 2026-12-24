@@ -192,6 +192,29 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
     });
   }
 
+  /// Steps with a "Next" button: the ones that can be passed over.
+  static const _stepsWithNextButton = {'tags', 'event', 'project'};
+
+  /// Opens the optional field that follows [afterStep], skipping those with
+  /// nothing to pick; the notes come last.
+  Future<void> _openNextStep(String afterStep) async {
+    final cache = ref.read(referenceDataCacheProvider);
+    if (afterStep == 'tags' && (await cache.events()).isNotEmpty) return _openStep('event');
+    if (afterStep != 'project' && (await cache.projects()).isNotEmpty) return _openStep('project');
+    if (!mounted) return;
+    _closePanel();
+    _notesFocus.requestFocus();
+  }
+
+  /// After picking an event: on to the project if a new template has none yet.
+  Future<void> _afterEventPicked() async {
+    if (!_isEdit && _projectId == null) {
+      final projects = await ref.read(referenceDataCacheProvider).projects();
+      if (projects.isNotEmpty) return _openStep('project');
+    }
+    if (mounted) _closePanel();
+  }
+
   Future<void> _openStep(String step) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
@@ -247,7 +270,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
             onDone: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _tagIds = selected);
-              _closePanel();
+              _openNextStep('tags');
             },
           );
         });
@@ -264,7 +287,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
               ref.read(hapticsProvider).selection();
               setState(() => _eventId = selected.id);
               _refreshLabels();
-              _closePanel();
+              _afterEventPicked();
             },
           );
         });
@@ -551,14 +574,21 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
             if (_openPanel != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-                child: _openPanel == 'tags'
+                child: _stepsWithNextButton.contains(_openPanel)
                     ? Row(
                         children: [
                           Expanded(child: _saveButton(translations)),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: FilledButton(
-                              onPressed: () => _tagPickerKey?.currentState?.confirm(),
+                              onPressed: () {
+                                final step = _openPanel;
+                                if (step == 'tags') {
+                                  _tagPickerKey?.currentState?.confirm();
+                                } else if (step != null) {
+                                  _openNextStep(step);
+                                }
+                              },
                               child: Text(translations?.t('common.next') ?? 'Next'),
                             ),
                           ),

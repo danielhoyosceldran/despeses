@@ -147,7 +147,7 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. 
 - **AppBar**: leading down-chevron (dismiss); centered title ("New recurring" / "Edit recurring").
 - **Body** Column:
   1. Expanded ListView: centered type selector (Expense · Income · Refund · Savings) · big centered amount (`AmountInputField`, system numeric keyboard) · Description field · **Schedule** section (uppercase header): `SegmentedButton` (Monthly/Weekly/Yearly) + `AppCard` with Starts row and Ends row (Ends shows "No end date" placeholder with a trailing clear button when set) · **Details** section (uppercase header): `AppCard` of rows [Category · Payment method · Tags (count) · Row [Event | Project]] · multiline Notes field.
-  2. Inline "Save" above panel when open ("Save"+"Next" in tags step).
+  2. Inline "Save" above panel when open ("Save"+"Next" in the tags, event and project steps). "Next" leads through tags → event → project → notes, skipping fields with nothing to pick; picking an event on a new template also moves on to an empty project, and picking a project closes the panel.
   3. `BottomActionPanel`: `CalendarPanel` (start/end date), `CategoryPickerContent`, `SimplePickerContent`, or `TagPickerContent`.
   4. No panel: bottom SafeArea full-width "Save" button.
 - New: amount field is focused first; the keyboard's "Next" moves amount → description. Save requires amount > 0 + non-empty description + end date not before start. Pops `true` on save (then materializes any already-due dates).
