@@ -10,8 +10,8 @@
 
 | Module | Pinned behaviors | Test files | Gaps |
 |---|---|---|---|
-| `expenses_screen.dart` | Primera página, orden, totales de todo el historial, refresco tras un borrado, búsqueda en todo el historial, vuelta arriba al buscar o filtrar y scroll estable al cargar más (TD-01), orden de las páginas, escrituras y selección múltiple con varias páginas cargadas | `test/presentation/transactions_paging_test.dart`, `transactions_screen_test.dart` | — |
-| `expense_repository.dart` | Filtros, paginación keyset, ventana viva por páginas (filas leídas, escrituras a la vez) y vínculos de reembolsos | `test/domain/expense_repository_test.dart`, `expense_window_test.dart`, `refund_links_test.dart` | — |
+| `expenses_screen.dart` | Primera página, orden, totales de todo el historial, refresco tras un borrado, búsqueda en todo el historial (sintaxis, totales, escrituras, selección múltiple, pestaña oculta, error y reintento, filas convertidas), vuelta arriba al buscar o filtrar y scroll estable al cargar más (TD-01), orden de las páginas, escrituras y selección múltiple con varias páginas cargadas | `test/presentation/transactions_paging_test.dart`, `transactions_screen_test.dart` | — |
+| `expense_repository.dart` | Filtros, paginación keyset, ventana viva por páginas (filas leídas, escrituras a la vez), filas sin convertir para la búsqueda y vínculos de reembolsos | `test/domain/expense_repository_test.dart`, `expense_window_test.dart`, `refund_links_test.dart` | — |
 | `transaction_search.dart` | Sintaxis, acentos e importes | `test/domain/transaction_search_test.dart` | — |
 | `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden, movimientos programados y una sola lectura | `test/presentation/analytics_event_section_test.dart` | — |
 | `analytics_events.dart` | Total, ahorro, coste por día y fuera de rango | `test/domain/analytics/scope_test.dart` | Variante por proyecto |

@@ -109,6 +109,52 @@ void main() {
     await sub.cancel();
   });
 
+  test('watchUnmapped gives the same rows as watchAll, and follows the tags it filters by', () async {
+    final tag = (await db.select(db.tags).get()).first.id;
+    final category = (await db.select(db.categories).get()).firstWhere((c) => c.type == 'expense').id;
+    final full = await repo.create(
+      amountCents: 1234,
+      currency: 'EUR',
+      type: 'expense',
+      date: DateTime(2026, 1, 10, 18, 30),
+      description: 'Café',
+      notes: 'Plaza',
+      categoryId: category,
+      tagIds: [tag],
+    );
+    // Same day, nothing optional set, not tagged.
+    final bare = await repo.create(amountCents: 50, currency: 'EUR', type: 'income', date: DateTime(2026, 1, 10));
+
+    final rows = await repo.watchUnmapped().first;
+    expect(rows.every((row) => !row.isMapped), isTrue);
+    expect([for (final row in rows) (row.amount, row.type, row.description, row.notes, row.categoryId)], [
+      (1234, 'expense', 'Café', 'Plaza', category),
+      (50, 'income', null, null, null),
+    ]);
+    expect([for (final row in rows) row.expense], await repo.listAll());
+    expect([for (final row in rows) row.expense.id], [full, bare]);
+
+    final emissions = <List<String>>[];
+    final filters = ExpenseFilters(
+      tagIds: {tag},
+      categoryIds: {category},
+      amountMin: 1000,
+      dateFrom: DateTime(2026, 1, 10),
+      dateTo: DateTime(2026, 1, 10),
+    );
+    final sub = repo
+        .watchUnmapped(filters: filters)
+        .listen((rows) => emissions.add([for (final row in rows) row.expense.id]));
+    await pumpEventQueue();
+    await (db.delete(db.expenseTags)..where((t) => t.expenseId.equals(full))).go();
+    await pumpEventQueue();
+    expect(emissions, [
+      [full],
+      <String>[],
+    ]);
+    await sub.cancel();
+  });
+
   test('list(limit) reads only the newest rows; watchSummary totals all of them', () async {
     for (var i = 0; i < 6; i++) {
       await repo.create(

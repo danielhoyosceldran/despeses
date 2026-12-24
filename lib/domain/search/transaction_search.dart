@@ -1,4 +1,4 @@
-import '../../data/database.dart';
+import '../../data/tables.dart';
 
 /// Comparison applied to a transaction's amount by an amount filter token.
 enum AmountOp { eq, neq, lt, lte, gt, gte }
@@ -81,12 +81,12 @@ class TransactionQuery {
   /// on every keystroke, so each row is folded once, not once per keystroke.
   static final Expando<String> _haystacks = Expando<String>('transactionHaystack');
 
-  static String _haystackOf(Expense expense) =>
+  static String _haystackOf(SearchableExpense expense) =>
       _haystacks[expense] ??= foldForSearch('${expense.description ?? ''}\n${expense.notes ?? ''}');
 
   /// [fallbackTitle] is what the list shows as the title of an expense without
   /// a description, so that what is on screen can be found.
-  bool matches(Expense expense, {String? fallbackTitle}) {
+  bool matches(SearchableExpense expense, {String? fallbackTitle}) {
     if (isEmpty) return true;
     for (final filter in amountFilters) {
       if (!filter.matches(expense.amount)) return false;

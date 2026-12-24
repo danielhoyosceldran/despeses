@@ -3830,7 +3830,8 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   }
 }
 
-class Expense extends DataClass implements Insertable<Expense> {
+class Expense extends DataClass
+    implements Insertable<Expense>, SearchableExpense {
   final String id;
   final int amount;
   final String currency;

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/database.dart';
+import '../../data/tables.dart' show SearchableExpense;
 
 const _uuid = Uuid();
 
@@ -202,6 +203,36 @@ class ExpenseWindow {
   }
 }
 
+/// A row of `expenses` as the database returned it. Turning a row into an
+/// [Expense] costs far more than reading it, so a search over the whole history
+/// looks at these and only builds the [expense] of its matches (TD-03).
+class UnmappedExpense implements SearchableExpense {
+  UnmappedExpense._(this._table, this._row);
+
+  final $ExpensesTable _table;
+
+  /// Raw column values, keyed `expenses.<column>`.
+  final Map<String, Object?> _row;
+  Expense? _expense;
+
+  @override
+  int get amount => _row['expenses.amount']! as int;
+  @override
+  String get type => _row['expenses.type']! as String;
+  @override
+  String? get description => _row['expenses.description'] as String?;
+  @override
+  String? get notes => _row['expenses.notes'] as String?;
+  @override
+  String? get categoryId => _row['expenses.category_id'] as String?;
+
+  /// Built on first use, then kept.
+  Expense get expense => _expense ??= _table.map(_row, tablePrefix: _table.aliasedName);
+
+  /// Whether [expense] has been built.
+  bool get isMapped => _expense != null;
+}
+
 class ExpenseRepository {
   ExpenseRepository(this._db);
 
@@ -339,6 +370,16 @@ class ExpenseRepository {
   Stream<List<Expense>> watchAll({ExpenseFilters filters = const ExpenseFilters()}) {
     final query = _filteredQuery(filters)..orderBy(_newestFirst);
     return query.map((row) => row.readTable(_db.expenses)).watch();
+  }
+
+  /// Same rows and order as [watchAll], left as read: for a client-side search
+  /// that goes through every row and needs few of them. See [UnmappedExpense].
+  Stream<List<UnmappedExpense>> watchUnmapped({ExpenseFilters filters = const ExpenseFilters()}) {
+    final query = (_filteredQuery(filters)..orderBy(_newestFirst)).constructQuery();
+    return _db
+        .customSelect(query.sql, variables: query.introducedVariables, readsFrom: {...query.watchedTables})
+        .map((row) => UnmappedExpense._(_db.expenses, row.data))
+        .watch();
   }
 
   /// Live count and signed net (income and refunds add, the rest subtract) of

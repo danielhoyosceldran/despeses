@@ -10,6 +10,7 @@ import '../../core/navigation/bottom_up_route.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
+import '../../data/tables.dart' show SearchableExpense;
 import '../../domain/repositories/expense_repository.dart';
 import '../../domain/search/transaction_search.dart';
 import '../widgets/app_toast.dart';
@@ -28,7 +29,7 @@ import 'expense_entry/expense_entry_screen.dart';
 ///
 /// SQL applies the [ExpenseFilters]; the search box ([TransactionQuery]) then
 /// narrows the result client-side, since its accent-insensitive text match
-/// has no SQL equivalent. The list is live (`watchAll`) and built lazily.
+/// has no SQL equivalent. The list is live and built lazily.
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key});
 
@@ -41,7 +42,7 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   late ExpenseFilters _filters = _withThisMonth(const ExpenseFilters());
-  late Stream<List<Expense>> _stream = _watch();
+  late Stream<List<SearchableExpense>> _stream = _watch();
 
   /// The newest rows, loaded a page at a time, that [_stream] follows; null
   /// while a search is active: it is client-side, so it needs every row.
@@ -102,11 +103,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   /// Points [_window] at the current filters and search.
-  Stream<List<Expense>> _watch() {
+  Stream<List<SearchableExpense>> _watch() {
     final repo = ref.read(expenseRepositoryProvider);
     if (_query != null) {
       _window = null;
-      return repo.watchAll(filters: _filters);
+      return repo.watchUnmapped(filters: _filters);
     }
     return (_window = repo.watchWindow(_filters)).stream;
   }
@@ -280,7 +281,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
             ),
           Expanded(
-            child: StreamBuilder<List<Expense>>(
+            child: StreamBuilder<List<SearchableExpense>>(
               stream: visible ? _stream : null,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -399,8 +400,8 @@ class _ListDerived {
 
   static final _cache = Expando<_ListDerived>('transactionsDerived');
 
-  static _ListDerived of(List<Expense> source, TransactionQuery? query, String currency, Translations? translations,
-      Map<String, String> categoryLabels) {
+  static _ListDerived of(List<SearchableExpense> source, TransactionQuery? query, String currency,
+      Translations? translations, Map<String, String> categoryLabels) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final cached = _cache[source];
@@ -412,10 +413,17 @@ class _ListDerived {
         cached.today == today) {
       return cached;
     }
-    final expenses = query != null ? source
-            .where((e) => query.matches(e, fallbackTitle: transactionTitle(e, categoryLabels, translations)))
-            .toList()
-        : source;
+    final List<Expense> expenses;
+    if (query == null && source is List<Expense>) {
+      expenses = source;
+    } else {
+      final matches = query != null
+          ? source.where((e) => query.matches(e, fallbackTitle: transactionTitle(e, categoryLabels, translations)))
+          // Search just cleared: its rows stay up until the window's first
+          // page arrives, so that many are enough.
+          : source.take(ExpenseRepository.pageSize);
+      expenses = [for (final e in matches) e is UnmappedExpense ? e.expense : e as Expense];
+    }
     final items = dayGroupedItems(expenses, currency, translations, yearIfNotCurrent: true);
     final derived = _ListDerived._(query, currency, translations, categoryLabels, today, expenses, items);
     _cache[source] = derived;

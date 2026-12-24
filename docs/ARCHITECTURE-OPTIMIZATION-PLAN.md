@@ -17,7 +17,7 @@
 | 2 | clean-architecture | pending (solo TD-06 y TD-07) | ARCHITECTURE.md | |
 | 3 | software-design-philosophy | pending (solo TD-05) | TECH-DEBT.md | |
 | 4 | refactoring-patterns | pending (solo la lista de Movimientos) | TECH-DEBT.md, TESTING.md | |
-| 5 | system-design | in-progress (TD-02 y TD-04 hechos; falta TD-03) | performance.md, ARCHITECTURE.md | |
+| 5 | system-design | in-progress (TD-02, TD-03 y TD-04 hechos; falta medir TD-03 en el S24) | performance.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, performance.md | |
 | 7 | release-it | skipped: no hay llamadas externas | — | 2026-12-24 |
 | 8 | pragmatic-programmer | pending | performance.md, TECH-DEBT.md, TESTING.md | |
@@ -39,6 +39,7 @@ Fase 1, por separado:
 | 2026-12-24 | 1 | El sufijo `.perf` lo pone Gradle según el punto de entrada | Así no depende de acordarse de una opción |
 | 2026-12-24 | 5 | Empezar por TD-02 antes que por las fases 2-4 | Elegido por el usuario: toca el mismo código que TD-01 |
 | 2026-12-24 | 5 | Una escritura relee todas las filas cargadas | Mantiene la lista fiel a la BD sin lógica de mezcla; cuesta lo mismo que antes |
+| 2026-12-25 | 5 | La búsqueda sigue leyendo todas las filas, pero solo convierte las que coinciden | Convertir es lo caro; así el filtro es el mismo y seguir tecleando no relee la BD |
 | 2026-12-24 | 1 | El salto de scroll (TD-01) se fija tal cual y se arregla aparte | Regla del método: no mezclar red de seguridad y cambios |
 
 ## Next Actions
@@ -48,5 +49,7 @@ Fase 1, por separado:
 - [x] Arreglar TD-01 en un cambio propio (Claude, 2026-12-24)
 - [x] Leer solo la página nueva al cargar más, TD-02 (Claude, 2026-12-24)
 - [x] Leer una sola vez los movimientos del evento, TD-04 (Claude, 2026-12-24)
+- [x] Convertir solo las filas que coinciden al buscar, TD-03 (Claude, 2026-12-25)
+- [ ] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)

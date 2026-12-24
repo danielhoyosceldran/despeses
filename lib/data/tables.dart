@@ -156,6 +156,17 @@ class Projects extends Table {
       ];
 }
 
+/// What the transaction search reads of a row, so that it can run on rows that
+/// have not been turned into an `Expense`.
+abstract interface class SearchableExpense {
+  int get amount;
+  String get type;
+  String? get description;
+  String? get notes;
+  String? get categoryId;
+}
+
+@DataClassName.custom(name: 'Expense', implementing: [SearchableExpense])
 class Expenses extends Table {
   TextColumn get id => text()();
   IntColumn get amount => integer().customConstraint('NOT NULL CHECK (amount > 0)')();
