@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -121,6 +122,86 @@ class ExpenseSummary {
   final int net;
 }
 
+/// The newest rows matching some filters, live and loaded a page at a time.
+///
+/// [loadMore] reads only the next page (keyset, see [ExpenseRepository.list])
+/// and appends it, so it costs the same however long the list already is. Only
+/// a write re-reads the rows loaded so far, to stay in sync with the database.
+class ExpenseWindow {
+  ExpenseWindow._(this._repo, this._filters);
+
+  final ExpenseRepository _repo;
+  final ExpenseFilters _filters;
+
+  List<Expense> _rows = const [];
+  int _pages = 1;
+  bool _hasMore = false;
+
+  /// Pending work, picked up by [_work]: re-read everything / add a page.
+  bool _stale = false;
+  bool _pageWanted = false;
+  bool _working = false;
+  MultiStreamController<List<Expense>>? _listener;
+
+  /// Whether there may be rows beyond the ones last emitted.
+  bool get hasMore => _hasMore;
+
+  /// Emits the loaded rows, newest first, whenever they change. Writes are
+  /// only followed while listened to; listening again re-reads the rows.
+  late final Stream<List<Expense>> stream = Stream.multi((controller) {
+    _listener = controller;
+    void refresh() {
+      _stale = true;
+      _work();
+    }
+
+    final changes = _repo._changes(_filters).listen((_) => refresh());
+    controller.onCancel = () {
+      if (identical(_listener, controller)) _listener = null;
+      return changes.cancel();
+    };
+    refresh();
+  });
+
+  /// Loads the next page. Ignored while one is on its way, so the several
+  /// scroll notifications of a single gesture load one page.
+  void loadMore() {
+    if (!_hasMore || _pageWanted) return;
+    _pageWanted = true;
+    _work();
+  }
+
+  /// Runs the pending work one read at a time. A write that lands during a
+  /// read makes its result outdated: it is dropped and everything re-read.
+  Future<void> _work() async {
+    if (_working) return;
+    _working = true;
+    try {
+      while (_listener != null && (_stale || _pageWanted)) {
+        final reload = _stale;
+        final pages = _pages + (_pageWanted ? 1 : 0);
+        _stale = false;
+        final read = reload
+            ? await _repo.list(filters: _filters, limit: pages * ExpenseRepository.pageSize)
+            : await _repo.list(filters: _filters, after: _rows.last);
+        if (_stale) continue;
+        _rows = reload ? read : [..._rows, ...read];
+        // A page asked for during a reload is not part of it: keep it pending.
+        if (pages > _pages) _pageWanted = false;
+        _pages = pages;
+        _hasMore = _rows.length >= pages * ExpenseRepository.pageSize;
+        if (!_hasMore) _pageWanted = false;
+        _listener?.add(_rows);
+      }
+    } catch (error, stack) {
+      _pageWanted = false;
+      _listener?.addError(error, stack);
+    } finally {
+      _working = false;
+    }
+  }
+}
+
 class ExpenseRepository {
   ExpenseRepository(this._db);
 
@@ -207,10 +288,14 @@ class ExpenseRepository {
   /// discard N×[pageSize] rows, and the `idx_expenses_order` index serves the
   /// ORDER BY directly. The cursor follows the same total order as
   /// [_newestFirst] (date, createdAt, id), so ties never repeat or skip rows.
-  Future<List<Expense>> list({ExpenseFilters filters = const ExpenseFilters(), Expense? after}) {
+  Future<List<Expense>> list({
+    ExpenseFilters filters = const ExpenseFilters(),
+    Expense? after,
+    int limit = pageSize,
+  }) {
     final query = _filteredQuery(filters)
       ..orderBy(_newestFirst)
-      ..limit(pageSize);
+      ..limit(limit);
     if (after != null) {
       final e = _db.expenses;
       // `date <= cursor` up front lets SQLite seek the index instead of
@@ -233,16 +318,26 @@ class ExpenseRepository {
     return query.map((row) => row.readTable(_db.expenses)).get();
   }
 
+  /// Live, growing window over the newest rows matching [filters], for lists
+  /// that load a page at a time. See [ExpenseWindow].
+  ExpenseWindow watchWindow(ExpenseFilters filters) => ExpenseWindow._(this, filters);
+
+  /// Fires after every write that can change which rows match [filters].
+  Stream<void> _changes(ExpenseFilters filters) => _db.tableUpdates(TableUpdateQuery.onAllTables([
+        _db.expenses,
+        if (filters.tagIds.isNotEmpty) _db.expenseTags,
+        if (filters.categoryIds.isNotEmpty) _db.categories,
+      ]));
+
   /// Live variant of [listAll] — emits again on any write to `expenses` (or
   /// `expenseTags` when [ExpenseFilters.tagIds] is set), so callers never need
   /// to manually cache/invalidate (e.g. after confirming a recurring
   /// occurrence, which inserts directly into `expenses`).
   ///
-  /// With [limit], only the newest [limit] rows are read and re-read on each
-  /// write, so a long history doesn't make every save re-query all of it.
-  Stream<List<Expense>> watchAll({ExpenseFilters filters = const ExpenseFilters(), int? limit}) {
+  /// Every write re-reads all the matching rows: use [watchWindow] for a list
+  /// that can span the whole history.
+  Stream<List<Expense>> watchAll({ExpenseFilters filters = const ExpenseFilters()}) {
     final query = _filteredQuery(filters)..orderBy(_newestFirst);
-    if (limit != null) query.limit(limit);
     return query.map((row) => row.readTable(_db.expenses)).watch();
   }
 

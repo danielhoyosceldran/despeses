@@ -5,6 +5,7 @@
 // Android build gives this entry point its own application id (`.perf`, see
 // android/app/build.gradle.kts), hence its own empty database. Follow the
 // procedure in docs/performance.md; do NOT use `flutter run`/`flutter drive`.
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:ui' show FrameTiming;
@@ -24,9 +25,16 @@ import 'package:despeses/presentation/screens/analytics/analytics_data_providers
 import 'package:despeses/presentation/screens/dashboard_screen.dart';
 import 'package:despeses/presentation/screens/expenses_screen.dart';
 import 'package:despeses/presentation/widgets/day_grouped_list.dart';
+import 'package:despeses/presentation/widgets/expense_row.dart';
 
 const _eventId = 'perf-event';
 const _eventRows = 300;
+
+/// `--dart-define=PERF_ONLY=transactions` runs a single part (see
+/// [_Harness.run]) for quick iterations; everything by default.
+const _only = String.fromEnvironment('PERF_ONLY');
+
+bool _runs(String part) => _only.isEmpty || _only == part;
 
 Future<void> main() async {
   app.main();
@@ -68,10 +76,10 @@ class _Harness {
 
   Future<void> run() async {
     await _prepare();
-    await _queries();
-    await _dashboard();
-    await _transactions();
-    await _analytics();
+    if (_runs('queries')) await _queries();
+    if (_runs('dashboard')) await _dashboard();
+    if (_runs('transactions')) await _transactions();
+    if (_runs('analytics')) await _analytics();
   }
 
   Future<int> _count([String where = '1']) async =>
@@ -121,7 +129,7 @@ class _Harness {
             .watchAll(filters: ExpenseFilters(dateFrom: month, dateTo: DateTime(month.year, month.month + 1, 0)))
             .first);
     for (final page in [1, 5, 20, 50]) {
-      await _time('query.window.page$page', () => _repo.watchAll(limit: ExpenseRepository.pageSize * page).first);
+      await _time('query.window.page$page', () => _repo.list(limit: ExpenseRepository.pageSize * page));
     }
     Expense? cursor;
     for (var i = 0; i < 49; i++) {
@@ -222,27 +230,58 @@ class _Harness {
       return null;
     });
 
+    // Offstage too: after jumping to an estimated end, the list can be out of
+    // view for a frame.
+    SliverChildBuilderDelegate delegateOf() => _tester
+        .widget<SliverList>(find.descendant(
+            of: list, matching: find.byType(SliverList, skipOffstage: false), skipOffstage: false))
+        .delegate as SliverChildBuilderDelegate;
     // Rows, day headers and gaps: grows with every page, at any scroll offset
     // (the header is not built once scrolled away).
-    int items() => _tester
-        .widget<SliverList>(find.descendant(of: list, matching: find.byType(SliverList, skipOffstage: false)))
-        .delegate
-        .estimatedChildCount!;
+    int items() => delegateOf().childCount!;
 
-    // Time from reaching the end to the next page being listed, page by page.
-    final perPage = <double>[];
+    int loadedRows() {
+      final delegate = delegateOf();
+      final context = _tester.element(list);
+      return [
+        for (var i = 0; i < delegate.childCount!; i++)
+          if (delegate.builder(context, i) is ExpenseRow) i,
+      ].length;
+    }
+
+    // A steady fast scroll over 3000 rows. Each time is what the user waits:
+    // from getting close to the end (when the page is asked for) to its rows
+    // being listed. Jumping to the end instead would measure the layout of a
+    // whole page in one frame, which no gesture does.
+    const speed = 12000; // px/s
+    final waits = <double>[];
     await _frames('ui.loadMore', () async {
-      for (var page = 2; page <= 30; page++) {
-        final before = items();
-        position().jumpTo(position().maxScrollExtent);
-        perPage.add(await _until(() => items() > before, what: 'page $page'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+      Stopwatch? waiting;
+      var before = 0;
+      while (waits.length < 29) {
+        final p = position();
+        if (waiting != null && items() > before) {
+          waits.add(_ms(waiting.elapsedMicroseconds));
+          waiting = null;
+        } else if (waiting == null && p.extentAfter < 800) {
+          waiting = Stopwatch()..start();
+          before = items();
+        } else if (waiting != null && waiting.elapsed > const Duration(seconds: 10)) {
+          throw StateError('Timed out: page ${waits.length + 2}');
+        }
+        if (!p.isScrollingNotifier.value && p.extentAfter > 1) {
+          unawaited(p.animateTo(p.maxScrollExtent,
+              duration: Duration(milliseconds: 1 + p.extentAfter * 1000 ~/ speed), curve: Curves.linear));
+        }
+        await _tester.pump();
       }
       return {
-        'page2': perPage.first,
-        'page10': perPage[8],
-        'page20': perPage[18],
-        'page30': perPage.last,
+        'rows': loadedRows(),
+        'page2': waits.first,
+        'page10': waits[8],
+        'page20': waits[18],
+        'page30': waits.last,
+        'all': _stats([for (final w in waits) (w * 1000).round()]),
       };
     });
 

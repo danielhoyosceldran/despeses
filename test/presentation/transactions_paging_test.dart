@@ -9,7 +9,9 @@ import 'package:despeses/data/database.dart';
 import 'package:despeses/domain/repositories/expense_repository.dart';
 import 'package:despeses/main.dart';
 import 'package:despeses/presentation/screens/expenses_screen.dart';
+import 'package:despeses/presentation/widgets/app_top_bar.dart';
 import 'package:despeses/presentation/widgets/day_grouped_list.dart';
+import 'package:despeses/presentation/widgets/expense_row.dart';
 
 /// Characterization of the Transactions tab over a long history: what it does
 /// today, pinned before its paging and search are optimized (see the Safety
@@ -38,6 +40,29 @@ void main() {
       .widget<SliverList>(find.descendant(of: view, matching: find.byType(SliverList, skipOffstage: false)))
       .delegate
       .estimatedChildCount!;
+
+  /// Ids of the rows loaded so far, in list order.
+  List<String> loadedIds(WidgetTester tester) {
+    final delegate = tester
+        .widget<SliverList>(find.descendant(of: view, matching: find.byType(SliverList, skipOffstage: false)))
+        .delegate as SliverChildBuilderDelegate;
+    final context = tester.element(view);
+    return [
+      for (var i = 0; i < delegate.childCount!; i++)
+        if (delegate.builder(context, i) case final ExpenseRow row) row.expense.id,
+    ];
+  }
+
+  /// The [count] newest ids in the database.
+  Future<List<String>> newest(int count) async {
+    final all = await ExpenseRepository(db).listAll();
+    return [for (final e in all.take(count)) e.id];
+  }
+
+  Future<void> loadNextPage(WidgetTester tester) async {
+    position(tester).jumpTo(position(tester).maxScrollExtent);
+    await settle(tester);
+  }
 
   /// Opens the Transactions tab with the "This month" range lifted.
   Future<void> openWholeHistory(WidgetTester tester) async {
@@ -147,6 +172,97 @@ void main() {
     await tester.tap(chip);
     await settle(tester);
     expect(position(tester).pixels, 0);
+    await unmount(tester);
+  });
+
+  testWidgets('pages load in order until the history ends, with no row repeated or skipped', (tester) async {
+    await openWholeHistory(tester);
+    var loaded = loadedIds(tester).length;
+    while (loaded < 450) {
+      await loadNextPage(tester);
+      final ids = loadedIds(tester);
+      expect(ids.length, greaterThan(loaded));
+      expect(ids, await newest(ids.length));
+      loaded = ids.length;
+    }
+    await loadNextPage(tester);
+    expect(loadedIds(tester).length, 450);
+    await unmount(tester);
+  });
+
+  testWidgets('writes made with several pages loaded show up, keeping pages and position', (tester) async {
+    await openWholeHistory(tester);
+    await loadNextPage(tester);
+    final loaded = loadedIds(tester).length;
+    final offset = position(tester).pixels;
+    final repo = ExpenseRepository(db);
+
+    // A deleted row leaves room for the next older one.
+    await repo.delete('row300');
+    await settle(tester);
+    expect(loadedIds(tester), await newest(loaded));
+
+    // A new row on top pushes the oldest one out.
+    final added = await repo.create(
+        amountCents: 700, currency: 'EUR', type: 'expense', date: DateTime(DateTime.now().year - 1, 12, 31));
+    await settle(tester);
+    expect(loadedIds(tester).first, added);
+    expect(loadedIds(tester), await newest(loaded));
+    expect(position(tester).pixels, closeTo(offset, 200));
+
+    // And the page after that still follows on.
+    await loadNextPage(tester);
+    expect(loadedIds(tester).length, greaterThan(loaded));
+    expect(loadedIds(tester), await newest(loadedIds(tester).length));
+    await unmount(tester);
+  });
+
+  testWidgets('a write made while another tab is shown is there when coming back', (tester) async {
+    await openWholeHistory(tester);
+    await loadNextPage(tester);
+    final loaded = loadedIds(tester).length;
+    await tester.tap(find.text('Dashboard').first);
+    await settle(tester);
+    await ExpenseRepository(db).delete('row449');
+    await settle(tester);
+
+    await tester.tap(find.text('Transactions').first);
+    await settle(tester);
+    expect(loadedIds(tester).first, 'row448');
+    expect(loadedIds(tester), await newest(loaded));
+    await unmount(tester);
+  });
+
+  testWidgets('a selection survives loading pages, and deleting it removes only those rows', (tester) async {
+    await openWholeHistory(tester);
+    AppTopBar bar() => tester.widget(find.descendant(of: screen, matching: find.byType(AppTopBar)));
+    Future<void> select(String id, {required bool first}) async {
+      final row = tester.widget<ExpenseRow>(
+          find.descendant(of: screen, matching: find.byKey(ValueKey(id), skipOffstage: false)));
+      first ? row.onLongPress!() : row.onTap();
+      await settle(tester);
+    }
+
+    await select('row449', first: true);
+    await loadNextPage(tester);
+    await loadNextPage(tester);
+    expect(bar().selectionCount, 1);
+    final last = tester.widgetList<ExpenseRow>(find.descendant(of: screen, matching: find.byType(ExpenseRow))).last;
+    final other = last.expense.id;
+    await select(other, first: false);
+    expect(bar().selectionCount, 2);
+
+    bar().onDeleteSelection!();
+    await settle(tester);
+    await tester.tap(find.text('Confirm'));
+    await settle(tester);
+
+    expect(bar().selectionCount, 0);
+    final kept = await newest(450);
+    expect(kept.length, 448);
+    expect(kept, isNot(contains('row449')));
+    expect(kept, isNot(contains(other)));
+    expect(loadedIds(tester), kept.take(loadedIds(tester).length));
     await unmount(tester);
   });
 

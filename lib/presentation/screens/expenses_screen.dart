@@ -43,10 +43,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   late ExpenseFilters _filters = _withThisMonth(const ExpenseFilters());
   late Stream<List<Expense>> _stream = _watch();
 
-  /// Rows loaded so far, in pages of [ExpenseRepository.pageSize]. The list is
-  /// a window over the newest rows while no search is active: the search is
-  /// client-side, so it needs every row and lifts the window.
-  int _pages = 1;
+  /// The newest rows, loaded a page at a time, that [_stream] follows; null
+  /// while a search is active: it is client-side, so it needs every row.
+  ExpenseWindow? _window;
 
   /// Identifies the result set on screen. Changing the filters or starting or
   /// ending a search bumps it, so the list starts again from the top; loading
@@ -102,11 +101,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         (!_isThisMonth && (f.dateFrom != null || f.dateTo != null));
   }
 
-  /// Rows to read, or null for all of them (a search is active).
-  int? get _limit => _query == null ? ExpenseRepository.pageSize * _pages : null;
-
-  Stream<List<Expense>> _watch() =>
-      ref.read(expenseRepositoryProvider).watchAll(filters: _filters, limit: _limit);
+  /// Points [_window] at the current filters and search.
+  Stream<List<Expense>> _watch() {
+    final repo = ref.read(expenseRepositoryProvider);
+    if (_query != null) {
+      _window = null;
+      return repo.watchAll(filters: _filters);
+    }
+    return (_window = repo.watchWindow(_filters)).stream;
+  }
 
   /// Totals of every row matching the filters, for the header while the list
   /// only holds a window of them. Recreated when the filters or currency change.
@@ -122,16 +125,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     setState(() {
       _filters = filters;
       _resultSet++;
-      _pages = 1;
       _summaryStream = null;
       _stream = _watch();
     });
   }
-
-  void _loadMore() => setState(() {
-        _pages++;
-        _stream = _watch();
-      });
 
   void _toggleThisMonth() {
     _setFilters(_isThisMonth
@@ -155,7 +152,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       _query = query;
       if (windowChanged) {
         _resultSet++;
-        _pages = 1;
         _stream = _watch();
       }
     });
@@ -295,8 +291,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 }
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final derived = _ListDerived.of(snapshot.data!, _query, currency, t, categoryLabels);
-                final limit = _limit;
-                final hasMore = limit != null && snapshot.data!.length >= limit;
+                final window = _window;
                 final list = _TransactionList(
                   derived: derived,
                   currency: currency,
@@ -306,15 +301,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   selectedIds: _selectedIds,
                   onTap: (e) => _selectionMode ? _toggleSelection(e) : _openEntry(expenseId: e.id),
                   onLongPress: _toggleSelection,
-                  summary: limit == null ? null : _summary(currency),
+                  summary: window == null ? null : _summary(currency),
                 );
-                // Always wrapped: `hasMore` flips while a page loads, and
+                // Always wrapped, also when there is nothing left to load:
                 // adding or removing the wrapper would rebuild the list from
                 // scratch and lose its scroll position (TD-01).
                 return NotificationListener<ScrollNotification>(
                   key: ValueKey(_resultSet),
                   onNotification: (n) {
-                    if (hasMore && n.metrics.extentAfter < 800) _loadMore();
+                    if (n.metrics.extentAfter < 800) window?.loadMore();
                     return false;
                   },
                   child: list,

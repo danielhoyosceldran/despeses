@@ -55,7 +55,7 @@ Rellenar con el dataset de la sección 1. Indicar dispositivo y fecha.
 | Swipe entre meses del dashboard | frames UI; nº de `ExpenseRow` construidos ≈ los visibles | sin jank | 3-5 frames > 16 ms de ~331; filas sin medir |
 | Guardar un movimiento desde otro tab | el dashboard oculto no se reconstruye | — | pendiente |
 | Entrar en Analytics sin cambios previos | ninguna consulta nueva ni spinner | — | pendiente |
-| Lista de movimientos: «cargar más» varias veces | tiempo de cada página constante | < 50 ms por página | de ~57 ms (pág. 2) a ~223 ms (pág. 30): no es constante |
+| Lista de movimientos: «cargar más» varias veces | tiempo de cada página constante | < 50 ms por página | p50 de 25 ms, estable hasta 7.500 filas |
 | Arrastrar el FAB de secciones en Analytics | *Highlight repaints*: solo el FAB | — | pendiente |
 
 ## 4. Reglas que mantienen la app fluida
@@ -80,15 +80,13 @@ Patrones ya aplicados; respétalos al tocar estas zonas.
   `categories.where(...)` por fila.
 - **Nada de N+1.** Cargar relaciones en lote (p. ej.
   `ExpenseRepository.tagIdsByExpense`), no un `await` por fila.
-- **Paginación sin `OFFSET`**, apoyada en `idx_expenses_order`. Ojo: la
-  pestaña de movimientos todavía **no** usa la variante keyset
-  (`ExpenseRepository.list(after:)`); relee la ventana entera en cada página
-  (TD-02 en `TECH-DEBT.md`).
-- **Listas largas en ventana.** La pestaña de movimientos lee solo las páginas
-  cargadas (`watchAll(limit:)`, 100 por página, más al acercarse al final) y los
-  totales de la cabecera salen de SQL (`watchSummary`). La búsqueda es en cliente
-  y por eso levanta la ventana. No uses `watchAll` sin `limit` sobre todo el
-  histórico.
+- **Paginación keyset**, no `OFFSET` (`ExpenseRepository.list(after:)`), apoyada
+  en `idx_expenses_order`.
+- **Listas largas en ventana.** La pestaña de movimientos usa `ExpenseWindow`
+  (`watchWindow`): cada página lee solo sus 100 filas, y solo una escritura relee
+  las ya cargadas. Los totales de la cabecera salen de SQL (`watchSummary`). La
+  búsqueda es en cliente y por eso levanta la ventana. No uses `watchAll` sobre
+  todo el histórico.
 - **Streams con ráfagas.** `watchMonthProgress` agrupa escrituras seguidas en una
   sola recomputación; los borrados múltiples van en una transacción
   (`deleteMany`). Los `StreamProvider` con `keepAlive` siguen suscritos a la BD,
@@ -164,6 +162,9 @@ adb install build/app/outputs/flutter-apk/app-profile.apk
 adb shell am start -W -n com.dceldran.despeses.perf/com.dceldran.despeses.MainActivity
 ```
 
+Con `--dart-define=PERF_ONLY=transactions` (o `queries`, `dashboard`,
+`analytics`) se ejecuta solo esa parte.
+
 Leer los resultados cuando aparezca el escenario `done`:
 
 ```powershell
@@ -185,8 +186,7 @@ las dos pasadas completas del arnés. Los presupuestos son propuestas sin confir
 | Metric | Baseline (2026-12-24) | Budget | Gate |
 |---|---|---|---|
 | Arranque en frío (`am start -W`, 11 arranques) | p50 380 ms, máx. 416 ms | < 1 s ✅ | — |
-| Cargar más, página 2 | 56 / 59 ms | < 50 ms ❌ | — |
-| Cargar más, página 30 | 214 / 232 ms | < 50 ms ❌ | — |
+| Cargar más, en scroll rápido y continuo | Antes de TD-02: p50 55 / 46 ms, y 72 / 75 ms en la página 30. Ahora: p50 25 / 26 ms, máx. 50 / 48 ms | < 50 ms ✅ | `expense_window_test.dart` (filas leídas por página) |
 | Buscar en todo el historial, con los 150 ms de espera al teclear | p50 384 / 401 ms | < 250 ms ❌ | — |
 | Sección de evento con 300 movimientos | p50 69 / 64 ms; p95 74 / 70 ms | < 16 ms ❌ | — |
 | Abrir Analytics | 46 / 32 ms (una muestra por pasada) | < 100 ms ✅ | — |
@@ -194,8 +194,13 @@ las dos pasadas completas del arnés. Los presupuestos son propuestas sin confir
 | Frames > 16 ms al desplazar Movimientos | 2 de 312 / 3 de 311 | 0 ❌ | — |
 | Frames > 16 ms al desplazar el dashboard | 1 de 565 / 2 de 568 | 0 ❌ | — |
 | Frames > 16 ms al cambiar de mes | 3 de 332 / 5 de 331 | 0 ❌ | — |
-| Frames > 16 ms al cargar 29 páginas seguidas | 8 de 171 / 8 de 174 | 0 ❌ | — |
+| Frames > 16 ms al cargar páginas en scroll continuo | 6 de 2.911 / 15 de 2.981 | 0 ❌ | — |
 | Frames > 16 ms en 8 búsquedas | 15 de 209 / 16 de 212 | 0 ❌ | — |
+
+**Corrección:** la primera versión de esta tabla daba 214-232 ms para la página
+30. Ese método saltaba de golpe al final de la lista: cada salto podía cargar
+varias páginas y obligaba a colocar cientos de filas en un frame. El arnés mide
+ahora con un desplazamiento continuo. No compares cifras de los dos métodos.
 
 Lecturas sueltas, p50 en ms:
 
@@ -226,7 +231,8 @@ están en «Baselines & Budgets».
 
 | Hotspot | Evidence | Suspected cause | Fix | Status |
 |---|---|---|---|---|
-| Cargar más movimientos | p50: página 1, 3,1 ms; página 20, 63,6 ms; página 50, 168,8 ms. Keyset en la página 50: 2,7 ms | Relee toda la ventana | Pedir solo la página nueva | Abierto (TD-02) |
+| Reagrupar por días toda la lista en cada página | S24: frames de interfaz de hasta 23-26 ms con unas 7.500 filas | `_ListDerived` se recalcula entero | Agrupar solo la página nueva | Aplazado: solo se nota con miles de filas |
+| Cargar más movimientos | p50: página 1, 3,1 ms; página 20, 63,6 ms; página 50, 168,8 ms. Keyset en la página 50: 2,7 ms | Relee toda la ventana | Pedir solo la página nueva | Hecho (TD-02) |
 | Buscar en todo el historial | p50 de 304 ms en leer 9.499 filas; unos 10 ms en filtrar | Convertir cada fila en objeto | Reducir filas o columnas leídas | Abierto (TD-03) |
 | Sección de evento | p50 de 27,9 ms: 6 consultas iguales y 1.800 filas para 300 movimientos | Cada cifra repite la consulta | Una sola lectura | Abierto (TD-04) |
 | Frames largos sueltos al desplazar | S24: raster de hasta 41 ms con p95 de 4-6 ms | Sin identificar; hace falta una traza en DevTools | — | Por investigar |
@@ -237,3 +243,9 @@ están en «Baselines & Budgets».
 
 | Change | Before | After | Verdict (keep/revert) | Date |
 |---|---|---|---|---|
+| TD-02: leer solo la página nueva (`ExpenseWindow`) | Espera p50 55 / 46 ms, máx. 81 / 75 ms, hasta 3.000 filas; crece con la lista | Espera p50 25 / 26 ms, máx. 50 / 48 ms, hasta 7.400-7.600 filas; no crece | keep | 2026-12-24 |
+
+Nota sobre TD-02: en la versión nueva muchas páginas llegan dentro del mismo
+frame y el arnés no las cuenta (29 esperas medidas de unas 73-75 cargas), así que
+su p50 real es menor. En la página 2 las esperas medidas fueron 36 / 42 ms frente
+a 19 / 24 ms: con listas cortas no hay mejora demostrada.

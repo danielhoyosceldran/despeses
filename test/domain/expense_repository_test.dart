@@ -109,7 +109,7 @@ void main() {
     await sub.cancel();
   });
 
-  test('watchAll(limit) reads only the newest rows; watchSummary totals all of them', () async {
+  test('list(limit) reads only the newest rows; watchSummary totals all of them', () async {
     for (var i = 0; i < 6; i++) {
       await repo.create(
         amountCents: 1000,
@@ -126,7 +126,7 @@ void main() {
       date: DateTime(2026, 1, 20),
     );
 
-    final limited = await repo.watchAll(limit: 3).first;
+    final limited = await repo.list(limit: 3);
     expect(limited.length, 3);
     expect(limited.first.currency, 'USD', reason: 'newest first');
 
