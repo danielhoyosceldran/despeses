@@ -61,7 +61,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -90,7 +89,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -154,7 +152,6 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     setState(() => _projects.remove(project));
     try {
       await ref.read(projectRepositoryProvider).delete(project.id);
-      ref.read(referenceDataCacheProvider).invalidate();
     } catch (_) {
       if (index >= 0) setState(() => _projects.insert(index, project));
       if (mounted) {

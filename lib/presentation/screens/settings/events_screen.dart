@@ -61,7 +61,6 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -90,7 +89,6 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -154,7 +152,6 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     setState(() => _events.remove(event));
     try {
       await ref.read(eventRepositoryProvider).delete(event.id);
-      ref.read(referenceDataCacheProvider).invalidate();
     } catch (_) {
       // Delete failed — undo the optimistic removal so the row doesn't vanish
       // from the UI while still living in the DB (X2).

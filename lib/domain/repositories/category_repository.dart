@@ -26,13 +26,17 @@ class CategoryRepository {
   /// subscription set up in the constructor.
   Map<String, Set<String>>? _descendantMapCache;
 
-  Future<List<Category>> listAll() {
-    return (_db.select(_db.categories)
-          ..orderBy([
-            (c) => OrderingTerm(expression: c.position),
-            (c) => OrderingTerm(expression: c.id),
-          ]))
-        .get();
+  Future<List<Category>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<Category>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$CategoriesTable, Category> _all() {
+    return _db.select(_db.categories)
+      ..orderBy([
+        (c) => OrderingTerm(expression: c.position),
+        (c) => OrderingTerm(expression: c.id),
+      ]);
   }
 
   /// Children of [parentId] (null = roots). When listing roots, [type] filters

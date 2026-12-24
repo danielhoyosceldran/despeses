@@ -64,7 +64,6 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
       return;
     }
     if (result.favorite == true) await ref.read(profileRepositoryProvider).setFavoritePaymentMethod(id);
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -93,7 +92,6 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
     if (result.favorite != wasFavorite) {
       await ref.read(profileRepositoryProvider).setFavoritePaymentMethod(result.favorite == true ? method.id : null);
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -102,7 +100,6 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
     setState(() => _methods.remove(method));
     try {
       await ref.read(paymentMethodRepositoryProvider).delete(method.id);
-      ref.read(referenceDataCacheProvider).invalidate();
       // The database clears the favorite along with its method.
       if (method.id == _favoriteId) setState(() => _favoriteId = null);
     } catch (_) {
@@ -127,7 +124,6 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
     reordered.insert(newIndex, item);
     setState(() => _methods = reordered);
     await ref.read(paymentMethodRepositoryProvider).reorder(reordered.map((m) => m.id).toList());
-    ref.read(referenceDataCacheProvider).invalidate();
   }
 
   void _enterSelection(String id) {

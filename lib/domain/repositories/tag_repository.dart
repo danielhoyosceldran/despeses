@@ -14,13 +14,17 @@ class TagGroupRepository {
 
   final AppDatabase _db;
 
-  Future<List<TagGroup>> listAll() {
-    return (_db.select(_db.tagGroups)
-          ..orderBy([
-            (g) => OrderingTerm(expression: g.position),
-            (g) => OrderingTerm(expression: g.id),
-          ]))
-        .get();
+  Future<List<TagGroup>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<TagGroup>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$TagGroupsTable, TagGroup> _all() {
+    return _db.select(_db.tagGroups)
+      ..orderBy([
+        (g) => OrderingTerm(expression: g.position),
+        (g) => OrderingTerm(expression: g.id),
+      ]);
   }
 
   Future<TagGroup> ungrouped() async {
@@ -87,13 +91,17 @@ class TagRepository {
 
   final AppDatabase _db;
 
-  Future<List<Tag>> listAll() {
-    return (_db.select(_db.tags)
-          ..orderBy([
-            (t) => OrderingTerm(expression: t.position),
-            (t) => OrderingTerm(expression: t.id),
-          ]))
-        .get();
+  Future<List<Tag>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<Tag>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$TagsTable, Tag> _all() {
+    return _db.select(_db.tags)
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.position),
+        (t) => OrderingTerm(expression: t.id),
+      ]);
   }
 
   Future<List<Tag>> listByGroup(String tagGroupId) {

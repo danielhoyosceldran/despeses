@@ -60,7 +60,6 @@ class _TagGroupsScreenState extends ConsumerState<TagGroupsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -82,7 +81,6 @@ class _TagGroupsScreenState extends ConsumerState<TagGroupsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -93,7 +91,6 @@ class _TagGroupsScreenState extends ConsumerState<TagGroupsScreen> {
       // Throws StateError for the reserved "ungrouped" group — treat like any
       // failure: restore the row and tell the user, don't swallow it (X2).
       await ref.read(tagGroupRepositoryProvider).delete(group.id);
-      ref.read(referenceDataCacheProvider).invalidate();
     } catch (_) {
       if (index >= 0) setState(() => _groups.insert(index, group));
       if (mounted) {
@@ -116,7 +113,6 @@ class _TagGroupsScreenState extends ConsumerState<TagGroupsScreen> {
     reordered.insert(newIndex, item);
     setState(() => _groups = reordered);
     await ref.read(tagGroupRepositoryProvider).reorder(reordered.map((g) => g.id).toList());
-    ref.read(referenceDataCacheProvider).invalidate();
   }
 
   void _enterSelection(String id) {

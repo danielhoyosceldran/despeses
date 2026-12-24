@@ -15,13 +15,14 @@
 | `transaction_search.dart` | Sintaxis, acentos e importes | `test/domain/transaction_search_test.dart` | — |
 | `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden, movimientos programados y una sola lectura | `test/presentation/analytics_event_section_test.dart` | — |
 | `analytics_events.dart` | Total, ahorro, coste por día y fuera de rango | `test/domain/analytics/scope_test.dart` | Variante por proyecto |
+| `reference_data_cache.dart` | Crear, renombrar, borrar y reordenar en las seis listas y leer justo después, escritura a mitad de una lectura, transacciones, conexión nueva y en segundo plano, y ninguna relectura al escribir movimientos. Desde Ajustes, solo categorías (Movimientos) y eventos (Analytics) | `test/domain/reference_data_cache_test.dart`, `test/presentation/reference_data_refresh_test.dart` | Las otras cuatro pantallas de ajustes |
 | `dashboard_screen.dart` | Lista perezosa, cabecera al desplazar y pausa con la pestaña oculta | `test/presentation/dashboard_performance_test.dart` | — |
 | `database.dart` | Migraciones y restauración | `test/data/`, `test/domain/backup/` | — |
 
 ## Characterization Backlog
 
 - [x] Selección múltiple con varias páginas cargadas (2026-12-24)
-- [ ] `ReferenceDataCache`: qué pantallas ven datos viejos sin invalidar (riesgo medio, antes de TD-06)
+- [x] `ReferenceDataCache`: qué se ve tras cada escritura (2026-12-25, TD-06)
 
 ## CI Gates
 

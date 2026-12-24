@@ -14,7 +14,7 @@
 | Phase | Skill | Status | Artifact | Date |
 |---|---|---|---|---|
 | 1 | working-with-legacy-code | done | TESTING.md, TECH-DEBT.md, performance.md | 2026-12-24 |
-| 2 | clean-architecture | pending (solo TD-06 y TD-07) | ARCHITECTURE.md | |
+| 2 | clean-architecture | in-progress (TD-06 hecho; falta TD-07) | ARCHITECTURE.md | |
 | 3 | software-design-philosophy | pending (solo TD-05) | TECH-DEBT.md | |
 | 4 | refactoring-patterns | pending (solo la lista de Movimientos) | TECH-DEBT.md, TESTING.md | |
 | 5 | system-design | in-progress (TD-02, TD-03 y TD-04 hechos; falta medir TD-03 en el S24) | performance.md, ARCHITECTURE.md | |
@@ -40,6 +40,7 @@ Fase 1, por separado:
 | 2026-12-24 | 5 | Empezar por TD-02 antes que por las fases 2-4 | Elegido por el usuario: toca el mismo código que TD-01 |
 | 2026-12-24 | 5 | Una escritura relee todas las filas cargadas | Mantiene la lista fiel a la BD sin lógica de mezcla; cuesta lo mismo que antes |
 | 2026-12-25 | 5 | La búsqueda sigue leyendo todas las filas, pero solo convierte las que coinciden | Convertir es lo caro; así el filtro es el mismo y seguir tecleando no relee la BD |
+| 2026-12-25 | 2 | La caché de referencia son consultas vivas de Drift, no un `tableUpdates` que la vacía | Ese aviso llega después de que la escritura termine: una lectura inmediata vería datos viejos |
 | 2026-12-24 | 1 | El salto de scroll (TD-01) se fija tal cual y se arregla aparte | Regla del método: no mezclar red de seguridad y cambios |
 
 ## Next Actions
@@ -50,6 +51,7 @@ Fase 1, por separado:
 - [x] Leer solo la página nueva al cargar más, TD-02 (Claude, 2026-12-24)
 - [x] Leer una sola vez los movimientos del evento, TD-04 (Claude, 2026-12-24)
 - [x] Convertir solo las filas que coinciden al buscar, TD-03 (Claude, 2026-12-25)
+- [x] Que la caché de referencia se actualice sola, TD-06 (Claude, 2026-12-25)
 - [ ] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)

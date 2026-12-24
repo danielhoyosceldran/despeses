@@ -167,7 +167,7 @@ final budgetProgressProvider =
 });
 
 final referenceDataCacheProvider = Provider<ReferenceDataCache>((ref) {
-  return ReferenceDataCache(
+  final cache = ReferenceDataCache(
     categories: ref.watch(categoryRepositoryProvider),
     tags: ref.watch(tagRepositoryProvider),
     tagGroups: ref.watch(tagGroupRepositoryProvider),
@@ -175,15 +175,16 @@ final referenceDataCacheProvider = Provider<ReferenceDataCache>((ref) {
     events: ref.watch(eventRepositoryProvider),
     projects: ref.watch(projectRepositoryProvider),
   );
+  ref.onDispose(cache.dispose);
+  return cache;
 });
 
-/// Cached category list, backed by [ReferenceDataCache]. Widgets should watch
-/// this instead of calling `referenceDataCacheProvider.categories()` inline in
-/// `build`, which recreates the future (and re-triggers `FutureBuilder`'s
-/// waiting state) on every rebuild. Invalidate alongside
-/// `referenceDataCache.invalidate()` whenever categories are mutated.
-final categoriesListProvider = FutureProvider<List<Category>>(
-  (ref) => ref.watch(referenceDataCacheProvider).categories(),
+/// Live category list. Widgets should watch this instead of calling
+/// `referenceDataCacheProvider.categories()` inline in `build`, which recreates
+/// the future (and re-triggers `FutureBuilder`'s waiting state) on every
+/// rebuild.
+final categoriesListProvider = StreamProvider<List<Category>>(
+  (ref) => ref.watch(categoryRepositoryProvider).watchAll(),
 );
 
 /// Category id → translated display name, rebuilt only when the category list

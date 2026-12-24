@@ -13,13 +13,17 @@ class PaymentMethodRepository {
 
   final AppDatabase _db;
 
-  Future<List<PaymentMethod>> listAll() {
-    return (_db.select(_db.paymentMethods)
-          ..orderBy([
-            (p) => OrderingTerm(expression: p.position),
-            (p) => OrderingTerm(expression: p.id),
-          ]))
-        .get();
+  Future<List<PaymentMethod>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<PaymentMethod>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$PaymentMethodsTable, PaymentMethod> _all() {
+    return _db.select(_db.paymentMethods)
+      ..orderBy([
+        (p) => OrderingTerm(expression: p.position),
+        (p) => OrderingTerm(expression: p.id),
+      ]);
   }
 
   Future<String> create({required String name, String? icon}) async {

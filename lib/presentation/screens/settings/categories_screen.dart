@@ -102,8 +102,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             .replaceAll('{{name}}', othersName),
       );
     }
-    ref.read(referenceDataCacheProvider).invalidate();
-    ref.invalidate(categoriesListProvider);
     _load();
   }
 
@@ -128,8 +126,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       return;
     }
     await repo.updateAppearance(category.id, color: result.color, icon: result.icon);
-    ref.read(referenceDataCacheProvider).invalidate();
-    ref.invalidate(categoriesListProvider);
     _load();
   }
 
@@ -160,8 +156,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     setState(() => _children.remove(category));
     try {
       await ref.read(categoryRepositoryProvider).delete(category.id);
-      ref.read(referenceDataCacheProvider).invalidate();
-      ref.invalidate(categoriesListProvider);
     } catch (_) {
       if (index >= 0) setState(() => _children.insert(index, category));
       if (mounted) {
@@ -186,8 +180,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     await ref
         .read(categoryRepositoryProvider)
         .reorder(_currentParentId, reordered.map((c) => c.id).toList());
-    ref.read(referenceDataCacheProvider).invalidate();
-    ref.invalidate(categoriesListProvider);
   }
 
   void _enterSelection(String id) {

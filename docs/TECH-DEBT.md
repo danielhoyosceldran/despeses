@@ -11,8 +11,9 @@ Los `BL-xxx` son entradas de `backlog.csv`.
 | **TD-03** Buscar en todo el historial carga todas las filas | `expenses_screen.dart`, `_watch` | Rendimiento | Medio | Medio | P2 | Hecho (2026-12-25); falta medirlo en el S24 |
 | **TD-04** La sección de evento repite la misma consulta 4-6 veces | `analytics_events.dart`, `EventAnalytics.summary` | Rendimiento | Bajo | Bajo | P2 | Hecho (2026-12-24) |
 | **TD-05** 547 líneas de analytics que ninguna pantalla usa | `analytics_{cashflow,timeseries,behavior,payment,dashboard}.dart` | Código sin uso | Bajo | Bajo | P3 | Lo decide Daniel |
-| **TD-06** Caché de referencia invalidada a mano (BL-049) | `reference_data_cache.dart` y pantallas de ajustes | Diseño | Medio | Medio | P2 | Abierto |
+| **TD-06** Caché de referencia invalidada a mano (BL-049) | `reference_data_cache.dart` | Diseño | Medio | Medio | P2 | Hecho (2026-12-25) |
 | **TD-07** Dependencia circular | `database.dart` ↔ `backup_service.dart` | Arquitectura | Bajo | Bajo | P3 | Abierto |
+| **TD-08** Al borrar el evento elegido en Analytics, el desplegable apunta un frame a un evento que ya no existe (en debug salta un assert) | `analytics_sections.dart`, `initialValue: _selectedEventId` | Bug | Bajo | Bajo | P3 | Abierto: usar `selected.id` |
 
 ## Smell Inventory
 

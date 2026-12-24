@@ -70,7 +70,6 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
       if (mounted) showDuplicateNameToast(context, translations, e.name);
       return;
     }
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -94,7 +93,6 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
       return;
     }
     await repo.updateAppearance(tag.id, color: result.color, icon: result.icon);
-    ref.read(referenceDataCacheProvider).invalidate();
     _load();
   }
 
@@ -126,7 +124,6 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
     setState(() => list?.remove(tag));
     try {
       await ref.read(tagRepositoryProvider).delete(tag.id);
-      ref.read(referenceDataCacheProvider).invalidate();
     } catch (_) {
       if (index >= 0) setState(() => list?.insert(index, tag));
       if (mounted) {
@@ -149,7 +146,6 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
     reordered.insert(newIndex, item);
     setState(() => _tagsByGroup[groupId] = reordered);
     await ref.read(tagRepositoryProvider).reorder(groupId, reordered.map((t) => t.id).toList());
-    ref.read(referenceDataCacheProvider).invalidate();
   }
 
   void _enterSelection(String id) {

@@ -11,8 +11,13 @@ class EventRepository {
 
   final AppDatabase _db;
 
-  Future<List<Event>> listAll() {
-    return (_db.select(_db.events)..orderBy([(e) => OrderingTerm(expression: e.name)])).get();
+  Future<List<Event>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<Event>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$EventsTable, Event> _all() {
+    return _db.select(_db.events)..orderBy([(e) => OrderingTerm(expression: e.name)]);
   }
 
   Future<String> create({
@@ -71,8 +76,13 @@ class ProjectRepository {
 
   final AppDatabase _db;
 
-  Future<List<Project>> listAll() {
-    return (_db.select(_db.projects)..orderBy([(p) => OrderingTerm(expression: p.name)])).get();
+  Future<List<Project>> listAll() => _all().get();
+
+  /// Live [listAll]: emits again after any write to the table.
+  Stream<List<Project>> watchAll() => _all().watch();
+
+  SimpleSelectStatement<$ProjectsTable, Project> _all() {
+    return _db.select(_db.projects)..orderBy([(p) => OrderingTerm(expression: p.name)]);
   }
 
   Future<String> create({

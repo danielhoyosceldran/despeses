@@ -49,7 +49,6 @@ void invalidateAnalyticsSections(WidgetRef ref) {
   ref.invalidate(categoryTransactionsProvider);
   ref.invalidate(tagDetailProvider);
   ref.invalidate(budgetSectionProvider);
-  ref.invalidate(eventListProvider);
   ref.invalidate(eventSectionProvider);
 }
 
@@ -278,8 +277,9 @@ final budgetSectionProvider =
 
 /// Events --------------------------------------------------------------------
 
-final eventListProvider = FutureProvider<List<Event>>(
-    (ref) => ref.watch(referenceDataCacheProvider).events());
+/// Live, so it is not one of the sections [invalidateAnalyticsSections] drops.
+final eventListProvider = StreamProvider<List<Event>>(
+    (ref) => ref.watch(eventRepositoryProvider).watchAll());
 
 final eventSectionProvider =
     FutureProvider.autoDispose.family<EventSummary, EventArgs>((ref, a) async {
