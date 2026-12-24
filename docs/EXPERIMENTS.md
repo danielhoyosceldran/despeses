@@ -26,4 +26,5 @@ Un solo usuario: no hay A/B posible. Cada cambio se valida comparando altas prop
 | Aviso al guardar. Métrica: 0 comprobaciones en la lista tras guardar, en 10 altas | 5/7/9 | implementado |
 | Textos concretos en avisos y vacíos. Métrica: 0 dudas anotadas sobre qué se guardó o dónde se crea algo, en 10 altas | 4/7/9 | implementado |
 | Categorías recientes en el selector. Métrica: toques hasta elegir categoría | 8/6/5 | pendiente |
+| Ocultar Evento y Proyecto si no hay ninguno. Métrica: filas visibles en el alta (5 → 3) | 4/7/9 | pendiente de decisión |
 | Descripción opcional. Métrica: segundos por alta | 6/5/9 | pendiente de decisión |
