@@ -121,7 +121,36 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('BUG (TD-01), pinned as is: loading a page during a fling jumps to the top', (tester) async {
+  testWidgets('starting and clearing a search, and changing the range, go back to the top', (tester) async {
+    await openWholeHistory(tester);
+    final field = find.descendant(of: screen, matching: find.byType(TextField));
+    Future<void> scrollDown() async {
+      position(tester).jumpTo(2000);
+      await settle(tester);
+      expect(position(tester).pixels, 2000);
+    }
+
+    await scrollDown();
+    await tester.enterText(field, 'row');
+    await settle(tester);
+    expect(position(tester).pixels, 0);
+
+    await scrollDown();
+    await tester.enterText(field, '');
+    await settle(tester);
+    expect(position(tester).pixels, 0);
+
+    await scrollDown();
+    final chip = find.descendant(of: screen, matching: find.byType(FilterChip));
+    await tester.tap(chip);
+    await settle(tester);
+    await tester.tap(chip);
+    await settle(tester);
+    expect(position(tester).pixels, 0);
+    await unmount(tester);
+  });
+
+  testWidgets('loading a page during a fling keeps scrolling from the same place (TD-01)', (tester) async {
     await openWholeHistory(tester);
 
     final onePage = itemCount(tester);
@@ -140,8 +169,12 @@ void main() {
     }
 
     expect(before, greaterThan(3000));
-    // Should stay at (or past) `before`. Flip this when TD-01 is fixed.
-    expect(after, 0);
+    expect(after, greaterThanOrEqualTo(before));
+
+    // The fling also goes on over the new page instead of stopping dead.
+    await settle(tester);
+    expect(itemCount(tester), greaterThan(onePage));
+    expect(position(tester).pixels, greaterThan(before));
     await unmount(tester);
   });
 }

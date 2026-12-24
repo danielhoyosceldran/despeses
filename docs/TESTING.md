@@ -10,7 +10,7 @@
 
 | Module | Pinned behaviors | Test files | Gaps |
 |---|---|---|---|
-| `expenses_screen.dart` | Primera página, orden, totales de todo el historial, refresco tras un borrado, búsqueda en todo el historial, vuelta a una página y salto de scroll (TD-01) | `test/presentation/transactions_paging_test.dart`, `transactions_screen_test.dart` | Selección múltiple tras cargar más páginas |
+| `expenses_screen.dart` | Primera página, orden, totales de todo el historial, refresco tras un borrado, búsqueda en todo el historial, vuelta arriba al buscar o filtrar y scroll estable al cargar más (TD-01) | `test/presentation/transactions_paging_test.dart`, `transactions_screen_test.dart` | Selección múltiple tras cargar más páginas |
 | `expense_repository.dart` | Filtros, paginación keyset y vínculos de reembolsos | `test/domain/expense_repository_test.dart`, `refund_links_test.dart` | — |
 | `transaction_search.dart` | Sintaxis, acentos e importes | `test/domain/transaction_search_test.dart` | — |
 | `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden y movimientos programados | `test/presentation/analytics_event_section_test.dart` | — |

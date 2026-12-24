@@ -43,6 +43,6 @@ Fase 1, por separado:
 
 - [x] Medir en el Galaxy S24 y rellenar «Baselines & Budgets» de `performance.md` (Claude, 2026-12-24)
 - [x] Desinstalar la copia `.perf` al acabar (Claude, 2026-12-24)
-- [ ] Arreglar TD-01 en un cambio propio (Claude)
+- [x] Arreglar TD-01 en un cambio propio (Claude, 2026-12-24)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)

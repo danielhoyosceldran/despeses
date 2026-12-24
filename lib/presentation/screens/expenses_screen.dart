@@ -47,6 +47,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   /// a window over the newest rows while no search is active: the search is
   /// client-side, so it needs every row and lifts the window.
   int _pages = 1;
+
+  /// Identifies the result set on screen. Changing the filters or starting or
+  /// ending a search bumps it, so the list starts again from the top; loading
+  /// more pages doesn't, so it keeps its scroll position.
+  int _resultSet = 0;
   Stream<ExpenseSummary>? _summaryStream;
   String? _summaryCurrency;
   final TextEditingController _searchController = TextEditingController();
@@ -116,6 +121,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   void _setFilters(ExpenseFilters filters) {
     setState(() {
       _filters = filters;
+      _resultSet++;
       _pages = 1;
       _summaryStream = null;
       _stream = _watch();
@@ -148,6 +154,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       final windowChanged = (_query == null) != (query == null);
       _query = query;
       if (windowChanged) {
+        _resultSet++;
         _pages = 1;
         _stream = _watch();
       }
@@ -301,10 +308,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   onLongPress: _toggleSelection,
                   summary: limit == null ? null : _summary(currency),
                 );
-                if (!hasMore) return list;
+                // Always wrapped: `hasMore` flips while a page loads, and
+                // adding or removing the wrapper would rebuild the list from
+                // scratch and lose its scroll position (TD-01).
                 return NotificationListener<ScrollNotification>(
+                  key: ValueKey(_resultSet),
                   onNotification: (n) {
-                    if (n.metrics.extentAfter < 800) _loadMore();
+                    if (hasMore && n.metrics.extentAfter < 800) _loadMore();
                     return false;
                   },
                   child: list,

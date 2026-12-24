@@ -6,7 +6,7 @@ Los `BL-xxx` son entradas de `backlog.csv`.
 
 | Item | Location | Type | Risk | Effort | Priority | Status |
 |---|---|---|---|---|---|---|
-| **TD-01** Cargar otra página recrea la lista y puede saltar al principio | `expenses_screen.dart`, `if (!hasMore) return list` | Bug | Alto: visible | Bajo | P1 | Fijado con test; sin arreglar |
+| **TD-01** Cargar otra página recrea la lista y puede saltar al principio | `expenses_screen.dart`, `NotificationListener` de la lista | Bug | Alto: visible | Bajo | P1 | Hecho (2026-12-24) |
 | **TD-02** Cada página relee todas las anteriores | `expenses_screen.dart`, `watchAll(limit:)` | Rendimiento | Medio | Medio | P1 | Abierto |
 | **TD-03** Buscar en todo el historial carga todas las filas | `expenses_screen.dart`, `_limit` | Rendimiento | Medio | Medio | P2 | Abierto |
 | **TD-04** La sección de evento repite la misma consulta 4-6 veces | `analytics_data_providers.dart`, `eventSectionProvider` | Rendimiento | Bajo | Bajo | P2 | Abierto |
