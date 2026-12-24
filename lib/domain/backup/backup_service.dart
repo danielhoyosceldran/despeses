@@ -70,10 +70,15 @@ const _sidecarSuffixes = ['-wal', '-shm'];
 /// would need (`createBackup`/`restoreBackup`/`listBackups`), even though
 /// only manual, on-demand backups are wired up in v1.
 class BackupService {
-  BackupService({Future<Directory> Function()? documentsDirProvider})
-      : _documentsDirProvider = documentsDirProvider ?? getApplicationDocumentsDirectory;
+  BackupService({
+    Future<Directory> Function()? documentsDirProvider,
+    this.releaseTimeout = const Duration(seconds: 10),
+  }) : _documentsDirProvider = documentsDirProvider ?? getApplicationDocumentsDirectory;
 
   final Future<Directory> Function() _documentsDirProvider;
+
+  /// How long [restoreBackup] waits for the live database to be released.
+  final Duration releaseTimeout;
 
   Future<String> _dbFilePath() async {
     final dir = await _documentsDirProvider();
@@ -139,7 +144,9 @@ class BackupService {
   /// Overwrites the live database with [backupFile]'s contents. The caller
   /// must close the active `AppDatabase` connection before calling this and
   /// reopen (or recreate the provider) after — restoring while the database
-  /// is open would corrupt it.
+  /// is open would corrupt it. The connection may still be finishing its close
+  /// (see [_waitUntilReleased]); if it never does, this throws a [StateError]
+  /// and nothing is touched.
   ///
   /// Also replaces the live `-wal`/`-shm` sidecars with the backup's own (if
   /// any) so that transactions not yet checkpointed into a `createAutoBackup`
@@ -162,6 +169,7 @@ class BackupService {
     final (:version, :migrateFrom) = _validate(backupFile);
     final dbPath = await _dbFilePath();
     if (await File(dbPath).exists()) {
+      await _waitUntilReleased(dbPath);
       final snapshot = await createAutoBackup(label: preRestoreLabel);
       if (snapshot == null) {
         throw StateError('Could not save the current data before restoring; restore aborted.');
@@ -184,6 +192,37 @@ class BackupService {
       } finally {
         restored.dispose();
       }
+    }
+  }
+
+  /// Waits until no connection holds the live database at [dbPath].
+  ///
+  /// Drift's `close()` can complete slightly before its background isolate has
+  /// closed SQLite, which then checkpoints and deletes the `-wal`/`-shm` files;
+  /// copying them meanwhile fails. Leaving WAL mode needs exclusive access, so
+  /// it only succeeds once every other connection is gone, and it folds the
+  /// WAL into the main file. The app sets WAL again on every open.
+  Future<void> _waitUntilReleased(String dbPath) async {
+    final waited = Stopwatch()..start();
+    while (true) {
+      try {
+        final db = sqlite3.open(dbPath, mode: OpenMode.readWrite);
+        try {
+          final mode = db.select('PRAGMA journal_mode = DELETE').first.columnAt(0);
+          if (mode == 'delete') return;
+        } finally {
+          db.dispose();
+        }
+      } on SqliteException catch (e) {
+        const busy = 5, locked = 6;
+        // Anything else means the live file itself is unreadable: nobody can
+        // be using it, and it must not prevent restoring a good backup.
+        if (e.resultCode != busy && e.resultCode != locked) return;
+      }
+      if (waited.elapsed >= releaseTimeout) {
+        throw StateError('The database is still in use; restore aborted.');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
 

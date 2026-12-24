@@ -84,6 +84,14 @@ class AppDatabase extends _$AppDatabase {
 
   final BackupService _backupService;
 
+  Future<void>? _closing;
+
+  /// Closes the connection once. Later calls return the same future, so code
+  /// about to touch the database file can wait for a close that the provider's
+  /// onDispose (which can't be awaited) already started.
+  @override
+  Future<void> close() => _closing ??= super.close();
+
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'despeses');
   }

@@ -76,9 +76,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // is picked up here instead.
     final pendingMessage = RestoreNotice.pendingMessage;
     if (pendingMessage != null) {
+      final variant = RestoreNotice.pendingVariant;
       RestoreNotice.pendingMessage = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showAppToast(context, pendingMessage, variant: ToastVariant.success);
+        if (mounted) showAppToast(context, pendingMessage, variant: variant);
       });
     }
   }

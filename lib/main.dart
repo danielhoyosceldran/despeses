@@ -54,9 +54,12 @@ void main() {
 /// caller's teardown callback runs (safe to touch the db file), then a fresh
 /// [ProviderScope] is built.
 class AppRestartScope extends StatefulWidget {
-  const AppRestartScope({super.key, required this.child});
+  const AppRestartScope({super.key, required this.child, @visibleForTesting this.overrides = const []});
 
   final Widget child;
+
+  /// Provider overrides applied to every [ProviderScope] it builds.
+  final List<Override> overrides;
 
   static Future<void> restart(BuildContext context, Future<void> Function() teardown) {
     final state = context.findAncestorStateOfType<_AppRestartScopeState>()!;
@@ -72,12 +75,16 @@ class _AppRestartScopeState extends State<AppRestartScope> {
 
   Future<void> _restart(Future<void> Function() teardown) async {
     setState(() => _scopeKey = null);
-    // Let the frame commit so the old ProviderScope (and its providers'
-    // onDispose hooks, e.g. the database close) actually run before the
-    // teardown callback touches the underlying file.
-    await Future<void>.delayed(Duration.zero);
-    await teardown();
-    if (mounted) setState(() => _scopeKey = UniqueKey());
+    try {
+      // Let the frame commit so the old ProviderScope is gone (its providers'
+      // onDispose hooks run) before the teardown callback. Those hooks can't
+      // be awaited: the callback itself must await the database close.
+      await WidgetsBinding.instance.endOfFrame;
+      await teardown();
+    } finally {
+      // Also when the teardown fails, or the app would stay on the spinner.
+      if (mounted) setState(() => _scopeKey = UniqueKey());
+    }
   }
 
   @override
@@ -88,7 +95,7 @@ class _AppRestartScopeState extends State<AppRestartScope> {
         home: Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
-    return ProviderScope(key: _scopeKey, child: widget.child);
+    return ProviderScope(key: _scopeKey, overrides: widget.overrides, child: widget.child);
   }
 }
 

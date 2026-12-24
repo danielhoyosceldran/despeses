@@ -18,13 +18,14 @@ import '../../widgets/app_toast.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/hairline_list_tile.dart';
 
-/// Set by [_BackupScreenState._import] right before the provider tree is torn
-/// down and rebuilt (R18); the first screen back up (dashboard) shows it once
-/// and clears it, since the [BackupScreen] instance that triggered the
+/// Outcome of a restore, successful or not, set by
+/// [_BackupScreenState._restore] right before the provider tree is rebuilt
+/// (R18); the first screen back up (dashboard) shows it once and clears it, since the [BackupScreen] instance that triggered the
 /// restore is gone by the time the rebuild finishes.
 class RestoreNotice {
   RestoreNotice._();
   static String? pendingMessage;
+  static ToastVariant pendingVariant = ToastVariant.success;
 }
 
 /// Backup/restore (plan §5.4, v1 scope): copy the local `.sqlite` file and
@@ -111,22 +112,30 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
     if (!confirmed || !mounted) return;
 
+    await _restore(File(path), translations, translations?.t('backup.restored') ?? 'Backup restored.');
+  }
+
+  /// Overwrites the live database with [file] and restarts the app on it.
+  Future<void> _restore(File file, Translations? translations, String successMessage) async {
     setState(() => _busy = true);
     final backupService = ref.read(backupServiceProvider);
+    final db = ref.read(databaseProvider);
+    // This screen is gone once the restart begins, so the outcome (also a
+    // failure) is left in RestoreNotice instead of shown from here.
     try {
-      // Tear down the whole provider tree (closing the db via its onDispose,
-      // with no live watchers left to throw) before touching the file, then
-      // rebuild it fresh — see AppRestartScope in main.dart (R18).
-      await AppRestartScope.restart(context, () => backupService.restoreBackup(File(path)));
-      RestoreNotice.pendingMessage =
-          translations?.t('backup.restored') ?? 'Backup restored.';
+      // Tear down the whole provider tree (no live watchers left to throw)
+      // before touching the file, then rebuild it fresh — see AppRestartScope
+      // in main.dart (R18).
+      await AppRestartScope.restart(context, () async {
+        await db.close();
+        await backupService.restoreBackup(file);
+      });
+      RestoreNotice.pendingVariant = ToastVariant.success;
+      RestoreNotice.pendingMessage = successMessage;
     } catch (e, st) {
       developer.log('restore failed', name: 'BackupScreen', error: e, stackTrace: st);
-      if (mounted) {
-        showAppToast(context, _restoreErrorMessage(e, translations), variant: ToastVariant.error);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      RestoreNotice.pendingVariant = ToastVariant.error;
+      RestoreNotice.pendingMessage = _restoreErrorMessage(e, translations);
     }
   }
 
@@ -164,20 +173,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    setState(() => _busy = true);
-    final backupService = ref.read(backupServiceProvider);
-    try {
-      // Same teardown/rebuild as a regular restore (R18).
-      await AppRestartScope.restart(context, () => backupService.restoreBackup(snapshot));
-      RestoreNotice.pendingMessage = translations?.t('backup.undone') ?? 'Restore undone.';
-    } catch (e, st) {
-      developer.log('undo restore failed', name: 'BackupScreen', error: e, stackTrace: st);
-      if (mounted) {
-        showAppToast(context, _restoreErrorMessage(e, translations), variant: ToastVariant.error);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await _restore(snapshot, translations, translations?.t('backup.undone') ?? 'Restore undone.');
   }
 
   String _takenAtLabel(File backup) {
