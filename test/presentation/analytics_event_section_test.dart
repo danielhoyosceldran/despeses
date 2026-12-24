@@ -1,15 +1,29 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:despeses/core/providers/app_providers.dart';
 import 'package:despeses/data/database.dart';
+import 'package:despeses/domain/repositories/analytics/analytics_events.dart';
 import 'package:despeses/presentation/screens/analytics/analytics_data_providers.dart';
+
+/// Rows returned by each SELECT on `expenses`.
+class _ReadLog extends QueryInterceptor {
+  final reads = <int>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(QueryExecutor executor, String statement, List<Object?> args) async {
+    final rows = await super.runSelect(executor, statement, args);
+    if (statement.contains('FROM "expenses"')) reads.add(rows.length);
+    return rows;
+  }
+}
 
 /// Characterization of everything the Analytics event section shows, pinned at
 /// the provider so its queries can be merged without changing the figures.
 void main() {
+  late _ReadLog log;
   late AppDatabase db;
   late ProviderContainer container;
 
@@ -23,11 +37,12 @@ void main() {
             eventId: Value(eventId),
           ));
 
-  Future<EventSectionData> read({DateTime? startsAt, DateTime? endsAt}) => container.read(
+  Future<EventSummary> read({DateTime? startsAt, DateTime? endsAt}) => container.read(
       eventSectionProvider((eventId: 'trip', startsAt: startsAt, endsAt: endsAt, currency: 'EUR')).future);
 
   setUp(() async {
-    db = AppDatabase(NativeDatabase.memory());
+    log = _ReadLog();
+    db = AppDatabase(NativeDatabase.memory().interceptWith(log));
     container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
     await db.into(db.events).insert(EventsCompanion.insert(id: 'trip', name: 'Trip'));
     await db.into(db.events).insert(EventsCompanion.insert(id: 'other', name: 'Other'));
@@ -68,5 +83,11 @@ void main() {
     expect(data.total, 550);
     expect(data.perDay, isNull);
     expect(data.outOfRange, 0);
+  });
+
+  test('reads the transactions of the event once (TD-04)', () async {
+    await read(startsAt: DateTime(2025, 6, 1), endsAt: DateTime(2025, 6, 5));
+
+    expect(log.reads, [5]);
   });
 }

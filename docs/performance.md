@@ -188,7 +188,7 @@ las dos pasadas completas del arnés. Los presupuestos son propuestas sin confir
 | Arranque en frío (`am start -W`, 11 arranques) | p50 380 ms, máx. 416 ms | < 1 s ✅ | — |
 | Cargar más, en scroll rápido y continuo | Antes de TD-02: p50 55 / 46 ms, y 72 / 75 ms en la página 30. Ahora: p50 25 / 26 ms, máx. 50 / 48 ms | < 50 ms ✅ | `expense_window_test.dart` (filas leídas por página) |
 | Buscar en todo el historial, con los 150 ms de espera al teclear | p50 384 / 401 ms | < 250 ms ❌ | — |
-| Sección de evento con 300 movimientos | p50 69 / 64 ms; p95 74 / 70 ms | < 16 ms ❌ | — |
+| Sección de evento con 300 movimientos | Antes de TD-04: p50 60 / 62 ms. Ahora: p50 11 / 12 ms, p95 21 / 22 ms | p50 < 16 ms ✅ | `analytics_event_section_test.dart` (una sola lectura) |
 | Abrir Analytics | 46 / 32 ms (una muestra por pasada) | < 100 ms ✅ | — |
 | Guardar un movimiento (`create`) | p50 4,7 / 4,8 ms | < 50 ms ✅ | — |
 | Frames > 16 ms al desplazar Movimientos | 2 de 312 / 3 de 311 | 0 ❌ | — |
@@ -234,7 +234,7 @@ están en «Baselines & Budgets».
 | Reagrupar por días toda la lista en cada página | S24: frames de interfaz de hasta 23-26 ms con unas 7.500 filas | `_ListDerived` se recalcula entero | Agrupar solo la página nueva | Aplazado: solo se nota con miles de filas |
 | Cargar más movimientos | p50: página 1, 3,1 ms; página 20, 63,6 ms; página 50, 168,8 ms. Keyset en la página 50: 2,7 ms | Relee toda la ventana | Pedir solo la página nueva | Hecho (TD-02) |
 | Buscar en todo el historial | p50 de 304 ms en leer 9.499 filas; unos 10 ms en filtrar | Convertir cada fila en objeto | Reducir filas o columnas leídas | Abierto (TD-03) |
-| Sección de evento | p50 de 27,9 ms: 6 consultas iguales y 1.800 filas para 300 movimientos | Cada cifra repite la consulta | Una sola lectura | Abierto (TD-04) |
+| Sección de evento | p50 de 27,9 ms: 6 consultas iguales y 1.800 filas para 300 movimientos | Cada cifra repite la consulta | Una sola lectura | Hecho (TD-04) |
 | Frames largos sueltos al desplazar | S24: raster de hasta 41 ms con p95 de 4-6 ms | Sin identificar; hace falta una traza en DevTools | — | Por investigar |
 | Presupuestos, categorías y etiquetas | p50 por debajo de 1 ms | — | Ninguno | Sin problema |
 | Índice `idx_expenses_date` redundante | Alta: 0,440 ms con él y 0,407 ms sin él; lecturas iguales | `idx_expenses_order` ya cubre la fecha | Ninguno: no compensa | Descartado |
@@ -244,6 +244,7 @@ están en «Baselines & Budgets».
 | Change | Before | After | Verdict (keep/revert) | Date |
 |---|---|---|---|---|
 | TD-02: leer solo la página nueva (`ExpenseWindow`) | Espera p50 55 / 46 ms, máx. 81 / 75 ms, hasta 3.000 filas; crece con la lista | Espera p50 25 / 26 ms, máx. 50 / 48 ms, hasta 7.400-7.600 filas; no crece | keep | 2026-12-24 |
+| TD-04: una sola lectura por evento (`EventAnalytics.summary`) | p50 60 / 62 ms, p95 118 / 77 ms | p50 11 / 12 ms, p95 21 / 22 ms | keep | 2026-12-24 |
 
 Nota sobre TD-02: en la versión nueva muchas páginas llegan dentro del mismo
 frame y el arnés no las cuenta (29 esperas medidas de unas 73-75 cargas), así que

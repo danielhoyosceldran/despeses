@@ -13,8 +13,8 @@
 | `expenses_screen.dart` | Primera página, orden, totales de todo el historial, refresco tras un borrado, búsqueda en todo el historial, vuelta arriba al buscar o filtrar y scroll estable al cargar más (TD-01), orden de las páginas, escrituras y selección múltiple con varias páginas cargadas | `test/presentation/transactions_paging_test.dart`, `transactions_screen_test.dart` | — |
 | `expense_repository.dart` | Filtros, paginación keyset, ventana viva por páginas (filas leídas, escrituras a la vez) y vínculos de reembolsos | `test/domain/expense_repository_test.dart`, `expense_window_test.dart`, `refund_links_test.dart` | — |
 | `transaction_search.dart` | Sintaxis, acentos e importes | `test/domain/transaction_search_test.dart` | — |
-| `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden y movimientos programados | `test/presentation/analytics_event_section_test.dart` | — |
-| `analytics_events.dart` | Cálculos por separado | `test/domain/analytics/scope_test.dart` | Variante por proyecto |
+| `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden, movimientos programados y una sola lectura | `test/presentation/analytics_event_section_test.dart` | — |
+| `analytics_events.dart` | Total, ahorro, coste por día y fuera de rango | `test/domain/analytics/scope_test.dart` | Variante por proyecto |
 | `dashboard_screen.dart` | Lista perezosa, cabecera al desplazar y pausa con la pestaña oculta | `test/presentation/dashboard_performance_test.dart` | — |
 | `database.dart` | Migraciones y restauración | `test/data/`, `test/domain/backup/` | — |
 

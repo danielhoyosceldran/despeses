@@ -60,6 +60,6 @@ void main() {
     await add(100, today, eventId: 'ev');
     await add(900, today.add(const Duration(days: 3)), eventId: 'ev');
 
-    expect(await EventAnalytics(db).totalCost(eventId: 'ev'), 100);
+    expect((await EventAnalytics(db).summary(eventId: 'ev')).total, 100);
   });
 }

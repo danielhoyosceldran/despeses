@@ -31,7 +31,7 @@ void main() {
   }
 
   group('events', () {
-    test('totalCost, costPerDay and outOfRange', () async {
+    test('total, perDay and outOfRange', () async {
       const eventId = 'ev1';
       final start = DateTime(2026, 6, 1);
       final end = DateTime(2026, 6, 5);
@@ -45,13 +45,11 @@ void main() {
       await add(200, 'expense', DateTime(2026, 6, 4), eventId: eventId);
       await add(100, 'expense', DateTime(2026, 6, 20), eventId: eventId); // out of range
 
-      final ev = EventAnalytics(db);
-      expect(await ev.totalCost(eventId: eventId), 900);
+      final summary = await EventAnalytics(db).summary(eventId: eventId, startsAt: start, endsAt: end);
+      expect(summary.total, 900);
       // 900 / 5 days = 180.
-      expect(await ev.costPerDay(startsAt: start, endsAt: end, eventId: eventId), closeTo(180, 1e-9));
-      final oor = await ev.outOfRange(eventId: eventId, startsAt: start, endsAt: end);
-      expect(oor.length, 1);
-      expect(oor.single.amount, 100);
+      expect(summary.perDay, closeTo(180, 1e-9));
+      expect(summary.outOfRange, 1);
     });
   });
 
@@ -63,9 +61,9 @@ void main() {
       await add(100, 'refund', DateTime(2026, 6, 3), eventId: eventId);
       await add(300, 'ahorro', DateTime(2026, 6, 4), eventId: eventId);
 
-      final ev = EventAnalytics(db);
-      expect(await ev.totalCost(eventId: eventId), 500);
-      expect(await ev.savings(eventId: eventId), 300);
+      final summary = await EventAnalytics(db).summary(eventId: eventId);
+      expect(summary.total, 500);
+      expect(summary.savings, 300);
     });
 
     test('tag slices are spending only, with savings per tag apart', () async {

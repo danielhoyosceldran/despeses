@@ -9,6 +9,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/providers/keep_alive.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/analytics/analytics_category.dart';
+import '../../../domain/repositories/analytics/analytics_events.dart';
 import '../../../domain/repositories/analytics/analytics_math.dart';
 import '../../../domain/repositories/analytics/analytics_query.dart';
 import '../../../domain/repositories/analytics/analytics_tags.dart';
@@ -280,29 +281,10 @@ final budgetSectionProvider =
 final eventListProvider = FutureProvider<List<Event>>(
     (ref) => ref.watch(referenceDataCacheProvider).events());
 
-class EventSectionData {
-  EventSectionData(this.total, this.savings, this.perDay, this.timeline, this.outOfRange, this.expenses);
-  final int total;
-
-  /// Savings set aside under the event — shown apart from [total].
-  final int savings;
-  final double? perDay;
-  final List<(DateTime, int)> timeline;
-  final int outOfRange;
-
-  /// The event's counted transactions, newest first.
-  final List<Expense> expenses;
-}
-
 final eventSectionProvider =
-    FutureProvider.autoDispose.family<EventSectionData, EventArgs>((ref, a) async {
+    FutureProvider.autoDispose.family<EventSummary, EventArgs>((ref, a) async {
   _keepAliveFor(ref);
-  final ev = ref.watch(eventAnalyticsProvider);
-  final total = await ev.totalCost(eventId: a.eventId);
-  final savings = await ev.savings(eventId: a.eventId);
-  final perDay = await ev.costPerDay(startsAt: a.startsAt, endsAt: a.endsAt, eventId: a.eventId);
-  final timeline = await ev.timeline(eventId: a.eventId);
-  final oor = await ev.outOfRange(eventId: a.eventId, startsAt: a.startsAt, endsAt: a.endsAt);
-  final expenses = await ev.transactions(eventId: a.eventId);
-  return EventSectionData(total, savings, perDay, timeline, oor.length, expenses);
+  return ref
+      .watch(eventAnalyticsProvider)
+      .summary(eventId: a.eventId, startsAt: a.startsAt, endsAt: a.endsAt);
 });

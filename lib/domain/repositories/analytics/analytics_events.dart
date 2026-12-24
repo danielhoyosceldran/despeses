@@ -4,6 +4,40 @@ import '../../../data/database.dart';
 import 'analytics_category.dart';
 import 'analytics_math.dart';
 
+/// Every figure of an event/project, worked out from a single read of its
+/// counted transactions.
+class EventSummary {
+  const EventSummary({
+    required this.total,
+    required this.savings,
+    required this.perDay,
+    required this.timeline,
+    required this.outOfRange,
+    required this.expenses,
+  });
+
+  /// A6.1 — signed total cost (expense − refund). Savings are not a cost; see
+  /// [savings].
+  final int total;
+
+  /// Savings (`ahorro`) set aside under the event/project, shown apart from
+  /// [total].
+  final int savings;
+
+  /// A6.3 — [total] / duration in days (inclusive). Null without both dates.
+  final double? perDay;
+
+  /// A6.5 — cumulative spend after each transaction, oldest first.
+  final List<(DateTime, int)> timeline;
+
+  /// A6.6 — data quality: how many transactions are dated outside the
+  /// event's dates. 0 without both dates.
+  final int outOfRange;
+
+  /// Every counted transaction (any type), newest first.
+  final List<Expense> expenses;
+}
+
 /// Event/Project spend analytics (Analytics › Eventos y Proyectos, section A6).
 /// A "scope" is exactly one of an event or a project id.
 class EventAnalytics {
@@ -22,31 +56,35 @@ class EventAnalytics {
     return q.get();
   }
 
-  /// A6.1 — signed total cost of the event/project (expense − refund). Savings
-  /// are not a cost; see [savings].
-  Future<int> totalCost({String? eventId, String? projectId}) async {
-    return expenseOutflow(await _scopeExpenses(eventId: eventId, projectId: projectId));
-  }
-
-  /// Savings (`ahorro`) set aside under the event/project, shown apart from
-  /// [totalCost].
-  Future<int> savings({String? eventId, String? projectId}) async {
-    return savingsSetAside(await _scopeExpenses(eventId: eventId, projectId: projectId));
-  }
-
-  /// A6.3 — cost per day = total / duration in days (inclusive). Returns null
-  /// when the entity has no start/end dates.
-  Future<double?> costPerDay({
-    required DateTime? startsAt,
-    required DateTime? endsAt,
+  /// All the figures of the event/project; [startsAt] and [endsAt] are its
+  /// dates, if it has them.
+  Future<EventSummary> summary({
     String? eventId,
     String? projectId,
+    DateTime? startsAt,
+    DateTime? endsAt,
   }) async {
-    if (startsAt == null || endsAt == null) return null;
-    final days = endsAt.difference(startsAt).inDays + 1;
-    if (days <= 0) return null;
-    final total = await totalCost(eventId: eventId, projectId: projectId);
-    return total / days;
+    final expenses = await _scopeExpenses(eventId: eventId, projectId: projectId)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final total = expenseOutflow(expenses);
+
+    double? perDay;
+    var outOfRange = 0;
+    if (startsAt != null && endsAt != null) {
+      final days = endsAt.difference(startsAt).inDays + 1;
+      if (days > 0) perDay = total / days;
+      outOfRange = expenses.where((e) => e.date.isBefore(startsAt) || e.date.isAfter(endsAt)).length;
+    }
+
+    var spent = 0;
+    return EventSummary(
+      total: total,
+      savings: savingsSetAside(expenses),
+      perDay: perDay,
+      timeline: [for (final e in expenses.reversed) (e.date, spent += spentContribution(e.type, e.amount))],
+      outOfRange: outOfRange,
+      expenses: expenses,
+    );
   }
 
   /// A6.4 — spend by (expense) category within the event/project.
@@ -65,34 +103,5 @@ class EventAnalytics {
         if (entry.key != null && entry.value != 0)
           CategorySlice(categoryId: entry.key!, amountCents: entry.value, count: countByCategory[entry.key] ?? 0),
     ];
-  }
-
-  /// Every counted transaction of the event/project (any type), newest first.
-  Future<List<Expense>> transactions({String? eventId, String? projectId}) async {
-    final expenses = await _scopeExpenses(eventId: eventId, projectId: projectId);
-    return expenses..sort((a, b) => b.date.compareTo(a.date));
-  }
-
-  /// A6.5 — cumulative spend over time (sorted by date).
-  Future<List<(DateTime, int)>> timeline({String? eventId, String? projectId}) async {
-    final expenses = await _scopeExpenses(eventId: eventId, projectId: projectId);
-    expenses.sort((a, b) => a.date.compareTo(b.date));
-    var acc = 0;
-    return [
-      for (final e in expenses)
-        (e.date, acc += (e.type == 'refund' ? -e.amount : (e.type == 'expense' ? e.amount : 0))),
-    ];
-  }
-
-  /// A6.6 — data-quality: expenses assigned to the event but dated outside
-  /// `[startsAt, endsAt]`.
-  Future<List<Expense>> outOfRange({
-    required String eventId,
-    required DateTime? startsAt,
-    required DateTime? endsAt,
-  }) async {
-    if (startsAt == null || endsAt == null) return const [];
-    final expenses = await _scopeExpenses(eventId: eventId);
-    return expenses.where((e) => e.date.isBefore(startsAt) || e.date.isAfter(endsAt)).toList();
   }
 }

@@ -17,7 +17,7 @@
 | 2 | clean-architecture | pending (solo TD-06 y TD-07) | ARCHITECTURE.md | |
 | 3 | software-design-philosophy | pending (solo TD-05) | TECH-DEBT.md | |
 | 4 | refactoring-patterns | pending (solo la lista de Movimientos) | TECH-DEBT.md, TESTING.md | |
-| 5 | system-design | in-progress (TD-02 hecho; faltan TD-03 y TD-04) | performance.md, ARCHITECTURE.md | |
+| 5 | system-design | in-progress (TD-02 y TD-04 hechos; falta TD-03) | performance.md, ARCHITECTURE.md | |
 | 6 | ddia-systems | pending | ARCHITECTURE.md, performance.md | |
 | 7 | release-it | skipped: no hay llamadas externas | — | 2026-12-24 |
 | 8 | pragmatic-programmer | pending | performance.md, TECH-DEBT.md, TESTING.md | |
@@ -47,5 +47,6 @@ Fase 1, por separado:
 - [x] Desinstalar la copia `.perf` al acabar (Claude, 2026-12-24)
 - [x] Arreglar TD-01 en un cambio propio (Claude, 2026-12-24)
 - [x] Leer solo la página nueva al cargar más, TD-02 (Claude, 2026-12-24)
+- [x] Leer una sola vez los movimientos del evento, TD-04 (Claude, 2026-12-24)
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [ ] Decidir qué hacer con el analytics sin pantalla, TD-05 (Daniel)
