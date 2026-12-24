@@ -7,6 +7,7 @@ import '../../core/navigation/bottom_up_route.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
+import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
 import '../../domain/repositories/savings_goal_repository.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_top_bar.dart';
@@ -49,10 +50,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
   bool get _selectionMode => _selectedIds.isNotEmpty;
 
-  String get _currentMonthKey {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
-  }
+  String get _currentMonthKey => monthKeyOf(DateTime.now());
 
   @override
   void initState() {

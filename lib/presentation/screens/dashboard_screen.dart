@@ -14,7 +14,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_math.dart';
-import '../../domain/repositories/budget_repository.dart' show BudgetMonthProgress;
+import '../../domain/repositories/budget_repository.dart' show BudgetMonthProgress, monthKeyOf;
 import '../../domain/repositories/expense_repository.dart';
 import '../widgets/amount_text.dart';
 import '../widgets/app_top_bar.dart';
@@ -64,8 +64,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     });
   }
 
-  String _monthKeyOf(DateTime month) => '${month.year}-${month.month.toString().padLeft(2, '0')}';
-
   @override
   void initState() {
     super.initState();
@@ -102,7 +100,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   static const int _maxCachedMonthStreams = 12;
 
   Stream<List<Expense>> _watchMonth(DateTime month) {
-    final key = _monthKeyOf(month);
+    final key = monthKeyOf(month);
     final cached = _monthStreamCache[key];
     if (cached != null) return cached;
 
@@ -144,7 +142,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// Drops the cached stream for [month] and rebuilds so `StreamBuilder`
   /// picks up a fresh subscription instead of replaying the same error.
   void _retryMonth(DateTime month) {
-    _monthStreamCache.remove(_monthKeyOf(month));
+    _monthStreamCache.remove(monthKeyOf(month));
     setState(() {});
   }
 
@@ -240,7 +238,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               itemBuilder: (context, index) {
                 final month = _monthForPage(index);
                 return _MonthPage(
-                  key: ValueKey(_monthKeyOf(month)),
+                  key: ValueKey(monthKeyOf(month)),
                   month: month,
                   watchExpenses: _watchMonth,
                   active: visible,
@@ -1036,7 +1034,7 @@ class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> {
     final progress = _last;
     if (progress == null) return const SizedBox.shrink();
     final budgetRepo = ref.read(budgetRepositoryProvider);
-    final monthKey = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    final monthKey = monthKeyOf(month);
     final active = progress.budgets.where((b) => budgetRepo.isActiveForMonth(b, monthKey)).toList();
     if (active.isEmpty) return const SizedBox.shrink();
     return Column(

@@ -113,7 +113,7 @@ Future<void> seedPerfDatasetIfEmpty(AppDatabase db, CategoryRepository categoryR
       budgetType: 'monthly',
     );
   }
-  final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  final month = monthKeyOf(now);
   await budgets.create(
     name: 'Perf range budget',
     categoryId: expenseLeaves.last.id,

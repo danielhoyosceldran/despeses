@@ -20,7 +20,7 @@ Los `BL-xxx` son entradas de `backlog.csv`.
 
 | Smell | Location | Refactoring | Status |
 |---|---|---|---|
-| Clave de mes `YYYY-MM` duplicada | `dashboard_screen.dart` (2), `budgets_screen.dart`, `perf_seed.dart` | Usar `monthKeyOf` | Abierto |
+| Clave de mes `YYYY-MM` duplicada | `dashboard_screen.dart` (2), `budgets_screen.dart`, `perf_seed.dart` | Usar `monthKeyOf` | Hecho (2026-12-25) |
 | Signo de un movimiento repetido | `analytics_events.dart`, `timeline` | Usar `spentContribution` | Hecho (2026-12-24) |
 | Pantallas de más de 1.000 líneas | `dashboard_screen.dart`, `expense_entry_screen.dart` | Extraer solo cuando haya que cambiarlas | Aplazado |
 
