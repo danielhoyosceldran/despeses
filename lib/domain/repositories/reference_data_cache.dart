@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../data/database.dart';
 import 'category_repository.dart';
 import 'event_project_repository.dart';
+import 'live_rows.dart';
 import 'payment_method_repository.dart';
 import 'tag_repository.dart';
 
@@ -11,10 +12,8 @@ import 'tag_repository.dart';
 /// query the database again.
 ///
 /// It keeps itself up to date: each list is a live query, kept open from its
-/// first read until [dispose]. Drift drops the rows it holds (and any read in
-/// flight) before a write to their table completes, so a read made right after
-/// awaiting a write always sees it, whoever wrote. Listening to `tableUpdates`
-/// instead would not guarantee that: its events arrive after the write returns.
+/// first read until [dispose], so a read made right after awaiting a write
+/// always sees it (see [currentRows]).
 class ReferenceDataCache {
   ReferenceDataCache({
     required this._categories,
@@ -50,20 +49,7 @@ class ReferenceDataCache {
     // Drift shares the rows between listeners of the same query for as long as
     // one remains. Whoever awaits the read gets its errors, not this listener.
     _open[T] ??= rows.listen((_) {}, onError: (_) {});
-    // Not `rows.first`: it also waits for its subscription to be cancelled,
-    // which never happens under the fake clock of the widget tests.
-    final result = Completer<List<T>>();
-    late final StreamSubscription<List<T>> reader;
-    reader = rows.listen(
-      (list) {
-        reader.cancel();
-        result.complete(list);
-      },
-      onError: result.completeError,
-      onDone: () => result.completeError(StateError('The database was closed during the read.')),
-      cancelOnError: true,
-    );
-    return result.future;
+    return currentRows(rows);
   }
 
   void dispose() {

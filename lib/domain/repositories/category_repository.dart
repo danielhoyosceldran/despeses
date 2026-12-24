@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -5,26 +6,19 @@ import 'package:uuid/uuid.dart';
 
 import '../../data/database.dart';
 import 'errors.dart';
+import 'live_rows.dart';
 
 const _uuid = Uuid();
 
 class CategoryRepository {
-  CategoryRepository(this._db) {
-    // Any write to `categories` drops the memoized descendant map. Listening to
-    // Drift's table-update stream (rather than clearing it in each mutator)
-    // also covers writes that bypass this repo: seeding, import, restore.
-    // The subscription lives as long as the repository, which lives as long as
-    // the database instance, so it is never cancelled by design.
-    _db.tableUpdates(TableUpdateQuery.onTable(_db.categories)).listen((_) {
-      _descendantMapCache = null;
-    });
-  }
+  CategoryRepository(this._db);
 
   final AppDatabase _db;
 
-  /// Memoized [descendantMap]. Invalidated by the `categories` table-update
-  /// subscription set up in the constructor.
-  Map<String, Set<String>>? _descendantMapCache;
+  /// Keeps the rows behind [descendantMap] in memory from its first call. Never
+  /// cancelled by design: the repository lives as long as the database, whose
+  /// close ends it.
+  StreamSubscription<void>? _descendantRows;
 
   Future<List<Category>> listAll() => _all().get();
 
@@ -225,13 +219,15 @@ class CategoryRepository {
   /// node re-scanned the whole table each time (R2 N+1). Build the map once and
   /// look each subtree up in O(1).
   ///
-  /// The result is memoized until `categories` changes, so the many callers per
+  /// The rows stay in memory until `categories` changes, so the many callers per
   /// dashboard/analytics load (one per budget, one per goal) share a single full
-  /// scan instead of re-scanning the table each time (R32).
+  /// scan instead of re-scanning the table each time (R32). A read right after
+  /// a write sees it (see [currentRows]).
   Future<Map<String, Set<String>>> descendantMap() async {
-    final cached = _descendantMapCache;
-    if (cached != null) return cached;
-    final all = await listAll();
+    final rows = watchAll();
+    // Whoever awaits the read gets its errors, not this listener.
+    _descendantRows ??= rows.listen((_) {}, onError: (_) {});
+    final all = await currentRows(rows);
     final byParent = <String?, List<Category>>{};
     for (final c in all) {
       byParent.putIfAbsent(c.parentId, () => []).add(c);
@@ -256,7 +252,7 @@ class CategoryRepository {
     for (final c in all) {
       collect(c.id);
     }
-    return _descendantMapCache = memo;
+    return memo;
   }
 
   Future<void> reorder(String? parentId, List<String> orderedIds) async {

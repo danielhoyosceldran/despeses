@@ -16,6 +16,7 @@
 | `eventSectionProvider` | Total, ahorro, coste por día, evolución, fuera de rango, orden, movimientos programados y una sola lectura | `test/presentation/analytics_event_section_test.dart` | — |
 | `analytics_events.dart` | Total, ahorro, coste por día y fuera de rango | `test/domain/analytics/scope_test.dart` | Variante por proyecto |
 | `reference_data_cache.dart` | Crear, renombrar, borrar y reordenar en las seis listas y leer justo después, escritura a mitad de una lectura, transacciones, conexión nueva y en segundo plano, y ninguna relectura al escribir movimientos. Desde Ajustes, solo categorías (Movimientos) y eventos (Analytics) | `test/domain/reference_data_cache_test.dart`, `test/presentation/reference_data_refresh_test.dart` | Las otras cuatro pantallas de ajustes |
+| `category_repository.dart` | `descendantMap`: leer justo después de escribir, escritura a mitad de una lectura y ninguna relectura sin cambios. Mover los usos a «Otros» al crear una subcategoría | `test/domain/category_descendants_test.dart`, `taxonomy_repository_test.dart` | — |
 | `dashboard_screen.dart` | Lista perezosa, cabecera al desplazar y pausa con la pestaña oculta | `test/presentation/dashboard_performance_test.dart` | — |
 | `database.dart`, `database_files.dart`, `backup_service.dart` | Migraciones, copia previa a migrar (nombre, carpeta y contenido) y restauración | `test/data/`, `test/domain/backup/` | — |
 

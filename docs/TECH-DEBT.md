@@ -14,6 +14,7 @@ Los `BL-xxx` son entradas de `backlog.csv`.
 | **TD-06** Caché de referencia invalidada a mano (BL-049) | `reference_data_cache.dart` | Diseño | Medio | Medio | P2 | Hecho (2026-12-25) |
 | **TD-07** Dependencia circular | `database.dart` ↔ `backup_service.dart` | Arquitectura | Bajo | Bajo | P3 | Hecho (2026-12-25) |
 | **TD-08** Al borrar el evento elegido en Analytics, el desplegable apunta un frame a un evento que ya no existe (en debug salta un assert) | `analytics_sections.dart`, `initialValue: _selectedEventId` | Bug | Bajo | Bajo | P3 | Hecho (2026-12-25) |
+| **TD-09** Un presupuesto, objetivo o gráfico calculado justo después de cambiar las categorías podía usar el árbol anterior | `category_repository.dart`, `descendantMap` | Bug | Medio: cifras | Bajo | P2 | Hecho (2026-12-25) |
 
 ## Smell Inventory
 
