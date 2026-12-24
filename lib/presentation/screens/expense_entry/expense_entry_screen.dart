@@ -142,6 +142,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   Widget? _panelContent;
   GlobalKey<TagPickerContentState>? _tagPickerKey;
 
+  /// Locates each field row, to keep the one being filled in view.
+  final Map<String, GlobalKey> _rowKeys = {};
+
   @override
   void initState() {
     super.initState();
@@ -150,6 +153,10 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     _descriptionFocus.addListener(_dismissPanelOnTextFocus);
     _notesFocus.addListener(_dismissPanelOnTextFocus);
     _amountFocus.addListener(_dismissPanelOnTextFocus);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // The previous entry's "saved" toast would sit on top of the Save button.
+      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
     if (widget.expenseId != null) {
       _loadExisting(widget.expenseId!);
     } else if (widget.seed != null) {
@@ -286,6 +293,19 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     }
   }
 
+  /// Scrolls the row of the open panel into view, above the panel.
+  void _revealActiveRow() {
+    final rowContext = _rowKeys[_openPanel]?.currentContext;
+    if (!mounted || rowContext == null) return;
+    for (final policy in const [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(rowContext,
+          duration: AppDimens.animFast, curve: AppDimens.animCurve, alignmentPolicy: policy);
+    }
+  }
+
   /// Opening a bottom panel must drop any text-field focus so the OS keyboard
   /// hides (otherwise it stacks on top of the panel).
   void _dismissKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
@@ -352,6 +372,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   Future<void> _openStep(String step) async {
+    await _showStepPanel(step);
+    // Already open from the previous step: it won't report opening again.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealActiveRow());
+  }
+
+  Future<void> _showStepPanel(String step) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
     _dismissKeyboard();
@@ -368,7 +394,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               ref.read(hapticsProvider).selection();
               setState(() => _categoryId = selected.id);
               _refreshLabels();
-              _closePanel();
               _openNextStep('category');
             },
           );
@@ -388,7 +413,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               ref.read(hapticsProvider).selection();
               setState(() => _paymentMethodId = selected.id);
               _refreshLabels();
-              _closePanel();
               _openNextStep('paymentMethod');
             },
           );
@@ -439,7 +463,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               ref.read(hapticsProvider).selection();
               setState(() => _eventId = selected.id);
               _refreshLabels();
-              _closePanel();
               _openNextStep('event');
             },
           );
@@ -483,7 +506,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               ref.read(hapticsProvider).selection();
               setState(() => _projectId = selected.id);
               _refreshLabels();
-              _closePanel();
               _openNextStep('project');
             },
           );
@@ -586,6 +608,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       if (!mounted) return;
       // Null: the occurrence was already confirmed/skipped elsewhere, so
       // nothing was saved here.
+      if (expenseId != null) _announceSaved();
       _close(expenseId != null);
       return;
     }
@@ -621,7 +644,16 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       );
     }
     if (!mounted) return;
+    _announceSaved();
     _close(true);
+  }
+
+  /// The new row may be out of sight (another month, further down the list), so
+  /// saving says so. The toast outlives this screen.
+  void _announceSaved() {
+    ref.read(hapticsProvider).light();
+    final t = ref.read(translationsProvider).asData?.value;
+    showAppToast(context, t?.t('common.saved') ?? 'Saved.', variant: ToastVariant.success);
   }
 
   /// Close the screen, routing through [ExpenseEntryScreen.onClose] when hosted
@@ -685,55 +717,42 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           children: [
             Expanded(child: _buildFieldsView(translations, colors, semantic, currency)),
             _missingHint(translations, semantic),
-            if (_openPanel != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-                child: _openPanel == 'tags' || _openPanel == 'refundLinks'
-                    ? Row(
-                        children: [
-                          Expanded(flex: 2, child: _saveButton(translations)),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colors.text,
-                                minimumSize: const Size(64, AppDimens.buttonHeight),
-                                side: BorderSide(color: colors.border),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
-                                textStyle: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              onPressed: () {
-                                if (_openPanel == 'refundLinks') {
-                                  _closePanel();
-                                } else {
-                                  _tagPickerKey?.currentState?.confirm();
-                                }
-                              },
-                              child: Text(translations?.t('common.done') ?? 'Done'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : SizedBox(width: double.infinity, child: _saveButton(translations)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(child: _saveButton(translations)),
+                  AnimatedSize(
+                    duration: AppDimens.animFast,
+                    curve: AppDimens.animCurve,
+                    alignment: Alignment.centerLeft,
+                    child: _openPanel == 'tags' || _openPanel == 'refundLinks'
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: AppSpacing.sm),
+                            child: _doneButton(translations, colors),
+                          )
+                        : const SizedBox(height: AppDimens.buttonHeight),
+                  ),
+                ],
               ),
+            ),
             BottomActionPanel(
               isOpen: _openPanel != null,
               maxHeight: switch (_openPanel) {
                     'date' => 380,
                     _ => 340,
                   } +
-                  MediaQuery.of(context).padding.bottom,
+                  // Not `padding`: that one changes while the keyboard moves.
+                  MediaQuery.viewPaddingOf(context).bottom,
+              onOpened: _revealActiveRow,
               child: _panelContent,
             ),
-            if (_openPanel == null)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SizedBox(width: double.infinity, child: _saveButton(translations)),
-                ),
-              ),
+            // The open panel covers the system bar's inset by itself.
+            AnimatedContainer(
+              duration: AppDimens.animNormal,
+              curve: AppDimens.animCurve,
+              height: _openPanel == null ? MediaQuery.paddingOf(context).bottom : 0,
+            ),
           ],
         ),
       ),
@@ -747,6 +766,19 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   Widget _saveButton(Translations? translations) => FilledButton(
         onPressed: _saving ? null : _save,
         child: Text(translations?.t('common.save') ?? 'Save'),
+      );
+
+  /// Closes a multi-select panel. Secondary: "Save" stays the main action.
+  Widget _doneButton(Translations? translations, AppColors colors) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.text,
+          minimumSize: const Size(AppSpacing.xxl * 2, AppDimens.buttonHeight),
+          side: BorderSide(color: colors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
+          textStyle: Theme.of(context).textTheme.titleMedium,
+        ),
+        onPressed: () => _openPanel == 'tags' ? _tagPickerKey?.currentState?.confirm() : _closePanel(),
+        child: Text(translations?.t('common.done') ?? 'Done'),
       );
 
   Widget _missingHint(Translations? translations, AppSemanticColors semantic) {
@@ -825,23 +857,22 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  _fieldTile(translations?.t('expenses.category') ?? 'Category', labels.category, () => _openStep('category')),
+                  _fieldTile('category', translations?.t('expenses.category') ?? 'Category', labels.category),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod,
-                      () => _openStep('paymentMethod')),
+                  _fieldTile('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(translations?.t('expenses.tags') ?? 'Tags', labels.tags, () => _openStep('tags')),
+                  _fieldTile('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(translations?.t('expenses.event') ?? 'Event', labels.event, () => _openStep('event')),
+                  _fieldTile('event', translations?.t('expenses.event') ?? 'Event', labels.event),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(translations?.t('expenses.project') ?? 'Project', labels.project, () => _openStep('project')),
+                  _fieldTile('project', translations?.t('expenses.project') ?? 'Project', labels.project),
                   // Recurring confirmations can't carry links (BL-071).
                   if (_type == 'refund' && widget.seed?.occurrence == null) ...[
                     Divider(height: 1, color: colors.divider),
                     _fieldTile(
+                      'refundLinks',
                       translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
                       _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
-                      () => _openStep('refundLinks'),
                     ),
                   ],
                 ],
@@ -905,13 +936,18 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   /// Tappable field row: quiet label left, picked value right. The label stays
-  /// once there is a value, so the row still says what it holds.
-  Widget _fieldTile(String label, String? value, VoidCallback onTap) {
+  /// once there is a value, so the row still says what it holds. The row whose
+  /// panel is open is tinted.
+  Widget _fieldTile(String step, String label, String? value) {
     final colors = context.appColors;
     final textTheme = Theme.of(context).textTheme;
     return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
+      key: _rowKeys.putIfAbsent(step, GlobalKey.new),
+      onTap: () => _openStep(step),
+      child: AnimatedContainer(
+        duration: AppDimens.animFast,
+        curve: AppDimens.animCurve,
+        color: colors.mutedFill(_openPanel == step ? 0.8 : 0),
         constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),

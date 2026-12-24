@@ -86,6 +86,7 @@ void main() {
     await tapText(tester, 'Save');
 
     expect(screen, findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget, reason: 'saving is confirmed');
     final saved = await db.select(db.expenses).getSingle();
     expect(saved.amount, 1250);
     expect(saved.description, 'Weekly shop');

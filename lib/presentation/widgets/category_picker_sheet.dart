@@ -61,35 +61,32 @@ class CategoryPickerContent extends StatefulWidget {
 }
 
 class _CategoryPickerContentState extends State<CategoryPickerContent> {
-  final List<Category> _breadcrumb = [];
+  List<Category> _breadcrumb = [];
   List<Category> _children = [];
-  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _showLevel(const []);
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  /// Shows the children of [breadcrumb]'s last entry. The level changes only
+  /// once they are loaded, so the old rows stay instead of a spinner flash.
+  Future<void> _showLevel(List<Category> breadcrumb) async {
     final children = await widget.repository.listChildren(
-      _breadcrumb.isEmpty ? null : _breadcrumb.last.id,
+      breadcrumb.isEmpty ? null : breadcrumb.last.id,
       type: widget.type,
     );
     if (!mounted) return;
     setState(() {
+      _breadcrumb = breadcrumb;
       _children = children;
-      _loading = false;
     });
   }
 
   /// Navigate back to an already-entered ancestor. Never selects it: branches
   /// are only selectable through the "All of X" row.
-  void _navigateTo(int breadcrumbIndex) {
-    setState(() => _breadcrumb.removeRange(breadcrumbIndex + 1, _breadcrumb.length));
-    _load();
-  }
+  void _navigateTo(int breadcrumbIndex) => _showLevel(_breadcrumb.sublist(0, breadcrumbIndex + 1));
 
   String _label(Category c) => displayNameFor(widget.translations, name: c.name, isDefault: c.isDefault);
 
@@ -99,8 +96,7 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
       widget.onSelected(category);
       return;
     }
-    setState(() => _breadcrumb.add(category));
-    _load();
+    if (mounted) await _showLevel([..._breadcrumb, category]);
   }
 
   @override
@@ -115,39 +111,38 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
             dense: true,
             leading: Icon(LucideIcons.arrowLeft300, color: colors.text),
             title: Text(_breadcrumb.map(_label).join(' > ')),
-            onTap: () {
-              setState(() => _breadcrumb.removeLast());
-              _load();
-            },
+            onTap: () => _showLevel(_breadcrumb.sublist(0, _breadcrumb.length - 1)),
           ),
         Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : ListView.builder(
-                  // Keeps the first row clear of the panel's rounded corners.
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd, vertical: AppSpacing.md),
-                  itemCount: _children.length + leadingRows,
-                  itemBuilder: (context, index) {
-                    if (index < leadingRows) {
-                      final branch = _breadcrumb.last;
-                      return _BreadcrumbRow(
-                        breadcrumbLabels: _breadcrumb.map(_label).toList(),
-                        childLabel: widget.translations.t('budgets.whole_category').replaceAll('{{name}}', _label(branch)),
-                        colors: colors,
-                        onBreadcrumbTap: _navigateTo,
-                        onChildTap: () => widget.onSelected(branch),
-                      );
-                    }
-                    final category = _children[index - leadingRows];
-                    return _BreadcrumbRow(
-                      breadcrumbLabels: _breadcrumb.map(_label).toList(),
-                      childLabel: _label(category),
-                      colors: colors,
-                      onBreadcrumbTap: _navigateTo,
-                      onChildTap: () => _tap(category),
-                    );
-                  },
-                ),
+          child: AnimatedSwitcher(
+            duration: AppDimens.animFast,
+            child: ListView.builder(
+              key: ValueKey(_breadcrumb.isEmpty ? null : _breadcrumb.last.id),
+              // Keeps the first row clear of the panel's rounded corners.
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd, vertical: AppSpacing.md),
+              itemCount: _children.length + leadingRows,
+              itemBuilder: (context, index) {
+                if (index < leadingRows) {
+                  final branch = _breadcrumb.last;
+                  return _BreadcrumbRow(
+                    breadcrumbLabels: _breadcrumb.map(_label).toList(),
+                    childLabel: widget.translations.t('budgets.whole_category').replaceAll('{{name}}', _label(branch)),
+                    colors: colors,
+                    onBreadcrumbTap: _navigateTo,
+                    onChildTap: () => widget.onSelected(branch),
+                  );
+                }
+                final category = _children[index - leadingRows];
+                return _BreadcrumbRow(
+                  breadcrumbLabels: _breadcrumb.map(_label).toList(),
+                  childLabel: _label(category),
+                  colors: colors,
+                  onBreadcrumbTap: _navigateTo,
+                  onChildTap: () => _tap(category),
+                );
+              },
+            ),
+          ),
         ),
       ],
     );

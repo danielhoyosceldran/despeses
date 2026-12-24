@@ -21,7 +21,7 @@
 | 2 | ux-heuristics | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 3 | design-everyday-things | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 4 | refactoring-ui | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
-| 5 | microinteractions | pending | DESIGN.md, EXPERIMENTS.md | |
+| 5 | microinteractions | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 6 | made-to-stick | pending | POSITIONING.md, EXPERIMENTS.md | |
 | 7 | influence-psychology | skipped: la app no tiene superficies de venta | — | 2026-12-24 |
 | 8 | high-perf-browser | skipped: app nativa, sin navegador | — | 2026-12-24 |
@@ -44,8 +44,11 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | 3 | «Guardar» siempre activo, con mensaje y salto al campo que falta | Un botón desactivado no explica nada; elegido por Claude |
 | 2026-12-24 | 3 | Mantener la confirmación al descartar | Patrón común de todas las pantallas de alta |
 | 2026-12-24 | 4 | Mejorar dentro del sistema actual, sin tokens nuevos | STYLE.md es la fuente de verdad |
+| 2026-12-24 | 5 | Momento firma: el paso del teclado a los selectores | Es lo que el usuario pidió («una transición fina») |
+| 2026-12-24 | 5 | El panel nuevo se aplica a las cuatro pantallas de alta | Es un widget compartido |
 
 ## Next Actions
 
 - [ ] Medir EXP-001 en el móvil: 10 altas antes y 10 después (Daniel)
 - [ ] Decidir si la descripción pasa a opcional (Daniel)
+- [ ] Probar en el móvil la transición teclado → selector, también en presupuestos, objetivos y recurrentes (Daniel)

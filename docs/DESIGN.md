@@ -4,7 +4,7 @@ El sistema visual vive en [STYLE.md](../STYLE.md) y la estructura de las pantall
 
 ## Design Direction
 
-Mono-ink minimalista (ver STYLE.md). Momento firma del alta: ver *Microinteraction Inventory*.
+Mono-ink minimalista (ver STYLE.md). Momento firma del alta: el paso del teclado a los selectores sin que el formulario se mueva de sitio.
 
 ## Typography
 
@@ -34,7 +34,7 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 | Las etiquetas no formaban parte de la cadena, aunque se ponen siempre | Flexibilidad y eficiencia | 3 | Paso de etiquetas tras el método de pago, solo en altas nuevas | hecho (fase 2) |
 | La fila de etiquetas decía «2 seleccionadas», no cuáles | Reconocer antes que recordar | 2 | La fila muestra los nombres | hecho (fase 2) |
 | El botón «Siguiente» de etiquetas no llevaba a ningún paso siguiente | Correspondencia con el mundo real | 2 | Se llama «Hecho» | hecho (fase 2) |
-| Pulsar una fila de un selector no mostraba respuesta: se pintaba tras el fondo del panel | Visibilidad del estado | 2 | `Material` transparente dentro del panel | hecho (fase 2) |
+| Las filas de los selectores pintaban su fondo tras el del panel (error interno de Flutter en depuración, sin efecto visible para el usuario) | Visibilidad del estado | 1 | `Material` transparente dentro del panel | hecho (fase 2) |
 | «Guardar» se desactivaba sin decir qué faltaba | Norman: golfo de evaluación | 3 | Siempre activo; al pulsarlo nombra lo que falta y abre el primer campo | hecho (fase 3) |
 | Un evento o proyecto elegido no se podía quitar | Norman: recuperación del error | 3 | Fila «Ninguno» al principio del selector | hecho (fase 3) |
 | Cambiar de tipo por error borraba la categoría | Norman: desliz | 2 | Se recuerda la categoría de cada tipo | hecho (fase 3) |
@@ -56,3 +56,14 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 
 | Interaction | Trigger/Rules/Feedback/Loops | Fix | Status |
 |---|---|---|---|
+| **Teclado → selector (momento firma)** | «Siguiente» en el teclado / abre el paso que toca / el panel ocupa el hueco del teclado / se repite en cada alta | El panel arranca a la altura del teclado; test fotograma a fotograma | hecho (fase 5) |
+| Un selector → el siguiente | Elegir un valor / avanza si queda paso / fundido del contenido | El panel ya no se cierra y se reabre | hecho (fase 5) |
+| Cerrar un panel | «Hecho», último paso o tocar un texto / cierra / se desliza con su contenido | Antes el contenido desaparecía de golpe | hecho (fase 5) |
+| Bajar por las categorías | Tocar una rama / muestra sus hijas / fundido | Sin destello de carga | hecho (fase 5) |
+| Campo activo | Abrir un panel / marca su fila / fila teñida y a la vista | Nuevo | hecho (fase 5) |
+| Guardar | Pulsar «Guardar» / valida / vibración ligera y aviso | Antes se cerraba sin decir nada | hecho (fase 5) |
+| Guardar con campos vacíos | Pulsar «Guardar» / nombra y abre el primero / vibración y mensaje | Ver fase 3 | hecho (fase 3) |
+
+**Prueba de retirada del momento firma:** sin él vuelven los saltos, que eran la queja principal del usuario. La supera.
+
+**Estados del alta:** vacío (importe enfocado), parcial (campos pendientes nombrados al guardar), completo, guardando (botón desactivado), error (aviso y la pantalla sigue abierta), cargando un movimiento existente (indicador), selector sin elementos (mensaje).
