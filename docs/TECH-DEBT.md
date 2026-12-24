@@ -1,0 +1,35 @@
+# Technical Debt
+
+Los `BL-xxx` son entradas de `backlog.csv`.
+
+## Debt Ledger
+
+| Item | Location | Type | Risk | Effort | Priority | Status |
+|---|---|---|---|---|---|---|
+| **TD-01** Cargar otra página recrea la lista y puede saltar al principio | `expenses_screen.dart`, `if (!hasMore) return list` | Bug | Alto: visible | Bajo | P1 | Fijado con test; sin arreglar |
+| **TD-02** Cada página relee todas las anteriores | `expenses_screen.dart`, `watchAll(limit:)` | Rendimiento | Medio | Medio | P1 | Abierto |
+| **TD-03** Buscar en todo el historial carga todas las filas | `expenses_screen.dart`, `_limit` | Rendimiento | Medio | Medio | P2 | Abierto |
+| **TD-04** La sección de evento repite la misma consulta 4-6 veces | `analytics_data_providers.dart`, `eventSectionProvider` | Rendimiento | Bajo | Bajo | P2 | Abierto |
+| **TD-05** 547 líneas de analytics que ninguna pantalla usa | `analytics_{cashflow,timeseries,behavior,payment,dashboard}.dart` | Código sin uso | Bajo | Bajo | P3 | Lo decide Daniel |
+| **TD-06** Caché de referencia invalidada a mano (BL-049) | `reference_data_cache.dart` y pantallas de ajustes | Diseño | Medio | Medio | P2 | Abierto |
+| **TD-07** Dependencia circular | `database.dart` ↔ `backup_service.dart` | Arquitectura | Bajo | Bajo | P3 | Abierto |
+
+## Smell Inventory
+
+| Smell | Location | Refactoring | Status |
+|---|---|---|---|
+| Clave de mes `YYYY-MM` duplicada | `dashboard_screen.dart` (2), `budgets_screen.dart`, `perf_seed.dart` | Usar `monthKeyOf` | Abierto |
+| Signo de un movimiento repetido | `analytics_events.dart`, `timeline` | Usar `spentContribution` | Abierto |
+| Pantallas de más de 1.000 líneas | `dashboard_screen.dart`, `expense_entry_screen.dart` | Extraer solo cuando haya que cambiarlas | Aplazado |
+
+## Sprout / Wrap Register
+
+Nada registrado.
+
+## Debt Budget & Broken-Windows Policy
+
+Se decide en la fase 8.
+
+## Adopted Conventions
+
+- Un bug encontrado al fijar comportamiento se fija tal cual, se apunta aquí y se arregla en un commit aparte.

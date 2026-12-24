@@ -50,12 +50,12 @@ Rellenar con el dataset de la sección 1. Indicar dispositivo y fecha.
 
 | Escenario | Qué mirar | Objetivo | Medido |
 |---|---|---|---|
-| Arranque en frío | `timeToFirstFrameMicros` | < 1 s en gama media | pendiente |
-| Scroll del dashboard (hero colapsando) | frames UI/raster; no se reconstruyen `AmountText`/`_StatTile` | sin frames por encima del presupuesto | pendiente |
-| Swipe entre meses del dashboard | frames UI; nº de `ExpenseRow` construidos ≈ los visibles | sin jank | pendiente |
+| Arranque en frío | `timeToFirstFrameMicros` | < 1 s en gama media | 380 ms en S24 (`am start -W`) |
+| Scroll del dashboard (hero colapsando) | frames UI/raster; no se reconstruyen `AmountText`/`_StatTile` | sin frames por encima del presupuesto | 1-2 frames > 16 ms de ~565; reconstrucciones sin medir |
+| Swipe entre meses del dashboard | frames UI; nº de `ExpenseRow` construidos ≈ los visibles | sin jank | 3-5 frames > 16 ms de ~331; filas sin medir |
 | Guardar un movimiento desde otro tab | el dashboard oculto no se reconstruye | — | pendiente |
 | Entrar en Analytics sin cambios previos | ninguna consulta nueva ni spinner | — | pendiente |
-| Lista de movimientos: «cargar más» varias veces | tiempo de cada página constante | < 50 ms por página | pendiente |
+| Lista de movimientos: «cargar más» varias veces | tiempo de cada página constante | < 50 ms por página | de ~57 ms (pág. 2) a ~223 ms (pág. 30): no es constante |
 | Arrastrar el FAB de secciones en Analytics | *Highlight repaints*: solo el FAB | — | pendiente |
 
 ## 4. Reglas que mantienen la app fluida
@@ -80,8 +80,10 @@ Patrones ya aplicados; respétalos al tocar estas zonas.
   `categories.where(...)` por fila.
 - **Nada de N+1.** Cargar relaciones en lote (p. ej.
   `ExpenseRepository.tagIdsByExpense`), no un `await` por fila.
-- **Paginación keyset**, no `OFFSET` (`ExpenseRepository.list(after:)`), apoyada
-  en `idx_expenses_order`.
+- **Paginación sin `OFFSET`**, apoyada en `idx_expenses_order`. Ojo: la
+  pestaña de movimientos todavía **no** usa la variante keyset
+  (`ExpenseRepository.list(after:)`); relee la ventana entera en cada página
+  (TD-02 en `TECH-DEBT.md`).
 - **Listas largas en ventana.** La pestaña de movimientos lee solo las páginas
   cargadas (`watchAll(limit:)`, 100 por página, más al acercarse al final) y los
   totales de la cabecera salen de SQL (`watchSummary`). La búsqueda es en cliente
@@ -134,3 +136,104 @@ flutter build appbundle --release --analyze-size --target-platform android-arm64
 ```
 
 Genera un JSON que se abre en DevTools › *App Size*.
+
+## 6. Arnés de medición automático
+
+`perf/perf_main.dart` arranca la app real, la maneja sola y escribe una línea
+`PERF {json}` por escenario. Es la herramienta de referencia para comparar antes
+y después.
+
+**Escribe en la base de datos, así que nunca debe correr sobre la app real.** Dos
+barreras lo impiden: Gradle le da siempre el identificador
+`com.dceldran.despeses.perf`, y el arnés se niega a seguir si el proceso no
+termina en `.perf`. No uses `flutter run` ni `flutter drive` con él.
+
+Compilar:
+
+```powershell
+flutter build apk --profile --target-platform android-arm64 -t perf/perf_main.dart --dart-define=SEED_PERF_DATA=true
+```
+
+Instalar y abrir la copia:
+
+```powershell
+adb install build/app/outputs/flutter-apk/app-profile.apk
+```
+
+```powershell
+adb shell am start -W -n com.dceldran.despeses.perf/com.dceldran.despeses.MainActivity
+```
+
+Leer los resultados cuando aparezca el escenario `done`:
+
+```powershell
+adb logcat -d -s flutter
+```
+
+Desinstalar solo la copia:
+
+```powershell
+adb uninstall com.dceldran.despeses.perf
+```
+
+## Baselines & Budgets
+
+Galaxy S24 (SM-S921B), Android 17, modo profile, 2026-12-24, 9.499 movimientos.
+Es de gama alta: un móvil modesto dará peores cifras. Donde hay dos valores son
+las dos pasadas completas del arnés. Los presupuestos son propuestas sin confirmar.
+
+| Metric | Baseline (2026-12-24) | Budget | Gate |
+|---|---|---|---|
+| Arranque en frío (`am start -W`, 11 arranques) | p50 380 ms, máx. 416 ms | < 1 s ✅ | — |
+| Cargar más, página 2 | 56 / 59 ms | < 50 ms ❌ | — |
+| Cargar más, página 30 | 214 / 232 ms | < 50 ms ❌ | — |
+| Buscar en todo el historial, con los 150 ms de espera al teclear | p50 384 / 401 ms | < 250 ms ❌ | — |
+| Sección de evento con 300 movimientos | p50 69 / 64 ms; p95 74 / 70 ms | < 16 ms ❌ | — |
+| Abrir Analytics | 46 / 32 ms (una muestra por pasada) | < 100 ms ✅ | — |
+| Guardar un movimiento (`create`) | p50 4,7 / 4,8 ms | < 50 ms ✅ | — |
+| Frames > 16 ms al desplazar Movimientos | 2 de 312 / 3 de 311 | 0 ❌ | — |
+| Frames > 16 ms al desplazar el dashboard | 1 de 565 / 2 de 568 | 0 ❌ | — |
+| Frames > 16 ms al cambiar de mes | 3 de 332 / 5 de 331 | 0 ❌ | — |
+| Frames > 16 ms al cargar 29 páginas seguidas | 8 de 171 / 8 de 174 | 0 ❌ | — |
+| Frames > 16 ms en 8 búsquedas | 15 de 209 / 16 de 212 | 0 ❌ | — |
+
+Lecturas sueltas, p50 en ms:
+
+| Consulta | Pasada 1 | Pasada 2 |
+|---|---|---|
+| Ventana de 1 página | 6,0 | 5,9 |
+| Ventana de 5 páginas | 13,1 | 13,2 |
+| Ventana de 20 páginas | 39,8 | 46,9 |
+| Ventana de 50 páginas | 79,5 | 79,6 |
+| Keyset, página 50 | 3,6 | 3,7 |
+| Todo el historial | 148,1 | 159,4 |
+| Un mes | 10,0 | 10,4 |
+
+Las lecturas de pocos milisegundos dependen de la frecuencia de la CPU: en una
+pasada previa, con el móvil recién usado, el mes salió a 3,1 ms y una página a
+2,0 ms. No des por buena una mejora de menos de unos 10 ms sin repetirla.
+
+## Load Reality
+
+- Dataset de medida: 9.499 movimientos en 5 años (unos 5 al día) y una base de 5,2 MiB.
+- El volumen real del usuario no se ha medido.
+
+## Profile Findings
+
+Evidencia del PC (Windows, JIT, SQLite en disco, 2026-12-24), que sirve para
+comparar filas entre sí. En el móvil se confirman los tres problemas: las cifras
+están en «Baselines & Budgets».
+
+| Hotspot | Evidence | Suspected cause | Fix | Status |
+|---|---|---|---|---|
+| Cargar más movimientos | p50: página 1, 3,1 ms; página 20, 63,6 ms; página 50, 168,8 ms. Keyset en la página 50: 2,7 ms | Relee toda la ventana | Pedir solo la página nueva | Abierto (TD-02) |
+| Buscar en todo el historial | p50 de 304 ms en leer 9.499 filas; unos 10 ms en filtrar | Convertir cada fila en objeto | Reducir filas o columnas leídas | Abierto (TD-03) |
+| Sección de evento | p50 de 27,9 ms: 6 consultas iguales y 1.800 filas para 300 movimientos | Cada cifra repite la consulta | Una sola lectura | Abierto (TD-04) |
+| Frames largos sueltos al desplazar | S24: raster de hasta 41 ms con p95 de 4-6 ms | Sin identificar; hace falta una traza en DevTools | — | Por investigar |
+| Presupuestos, categorías y etiquetas | p50 por debajo de 1 ms | — | Ninguno | Sin problema |
+| Índice `idx_expenses_date` redundante | Alta: 0,440 ms con él y 0,407 ms sin él; lecturas iguales | `idx_expenses_order` ya cubre la fecha | Ninguno: no compensa | Descartado |
+
+## Optimization Ledger
+
+| Change | Before | After | Verdict (keep/revert) | Date |
+|---|---|---|---|---|

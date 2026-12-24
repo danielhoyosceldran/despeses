@@ -29,6 +29,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The performance harness (perf/perf_main.dart) writes thousands of
+        // fake rows. It always gets its own application id, so it installs
+        // beside the real app and can never touch its data.
+        val dartTarget = (project.findProperty("target") as String?)?.replace('\\', '/')
+        if (dartTarget?.endsWith("perf/perf_main.dart") == true) {
+            applicationIdSuffix = ".perf"
+        }
     }
 
     signingConfigs {

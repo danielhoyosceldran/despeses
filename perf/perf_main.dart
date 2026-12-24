@@ -1,0 +1,287 @@
+// Performance harness: the real app, driven by itself on a real device in
+// profile mode, printing one `PERF {json}` line per scenario to the log.
+//
+// It writes to the database, so it must never run over the real app. The
+// Android build gives this entry point its own application id (`.perf`, see
+// android/app/build.gradle.kts), hence its own empty database. Follow the
+// procedure in docs/performance.md; do NOT use `flutter run`/`flutter drive`.
+import 'dart:convert';
+import 'dart:io' show File;
+import 'dart:ui' show FrameTiming;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'package:despeses/core/providers/app_providers.dart';
+import 'package:despeses/data/database.dart';
+import 'package:despeses/dev/perf_seed.dart';
+import 'package:despeses/domain/repositories/expense_repository.dart';
+import 'package:despeses/main.dart' as app;
+import 'package:despeses/presentation/screens/analytics/analytics_data_providers.dart';
+import 'package:despeses/presentation/screens/dashboard_screen.dart';
+import 'package:despeses/presentation/screens/expenses_screen.dart';
+import 'package:despeses/presentation/widgets/day_grouped_list.dart';
+
+const _eventId = 'perf-event';
+const _eventRows = 300;
+
+Future<void> main() async {
+  app.main();
+  // Leaves cold starts alone: the launch is over before anything is driven.
+  await Future<void>.delayed(const Duration(seconds: 5));
+  try {
+    if (!kSeedPerfData) throw StateError('Build with --dart-define=SEED_PERF_DATA=true');
+    // On Android the process is named after the application id.
+    final package = File('/proc/self/cmdline').readAsStringSync().split('\u0000').first;
+    if (!package.endsWith('.perf')) throw StateError('Refusing to run over $package');
+    _emit('start', {'package': package});
+    await _Harness().run();
+    _emit('done', {});
+  } catch (error, stack) {
+    _emit('error', {'error': '$error', 'stack': '$stack'.split('\n').take(6).join(' | ')});
+  }
+}
+
+void _emit(String scenario, Map<String, Object?> data) =>
+    // ignore: avoid_print
+    print('PERF ${jsonEncode({'scenario': scenario, ...data})}');
+
+double _ms(num micros) => (micros / 10).round() / 100;
+
+Map<String, Object?> _stats(List<int> micros) {
+  final sorted = [...micros]..sort();
+  int at(double p) => sorted[((sorted.length - 1) * p).round()];
+  return {'n': sorted.length, 'p50': _ms(at(0.5)), 'p95': _ms(at(0.95)), 'max': _ms(sorted.last)};
+}
+
+class _Harness {
+  final _tester = LiveWidgetController(WidgetsBinding.instance);
+  final _screen = find.byType(ExpensesScreen);
+
+  late final ProviderContainer _container =
+      ProviderScope.containerOf(find.byType(DashboardScreen).evaluate().first, listen: false);
+  late final AppDatabase _db = _container.read(databaseProvider);
+  late final ExpenseRepository _repo = _container.read(expenseRepositoryProvider);
+
+  Future<void> run() async {
+    await _prepare();
+    await _queries();
+    await _dashboard();
+    await _transactions();
+    await _analytics();
+  }
+
+  Future<int> _count([String where = '1']) async =>
+      (await _db.customSelect('SELECT COUNT(*) AS c FROM expenses WHERE $where').getSingle()).read<int>('c');
+
+  Future<void> _prepare() async {
+    // The seed is one transaction followed by a few budgets and templates.
+    while ((await _db.select(_db.recurrings).get()).length < 4) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (await _count("event_id = '$_eventId'") == 0) {
+      final now = DateTime.now();
+      await _db.into(_db.events).insert(EventsCompanion.insert(
+            id: _eventId,
+            name: 'Perf event',
+            startsAt: Value(DateTime(now.year - 1, now.month)),
+            endsAt: Value(DateTime(now.year, now.month)),
+          ));
+      await _db.customStatement("UPDATE expenses SET event_id = '$_eventId' WHERE id IN "
+          '(SELECT id FROM expenses ORDER BY date DESC, created_at DESC, id DESC LIMIT $_eventRows OFFSET 200)');
+      _db.markTablesUpdated([_db.expenses, _db.events]);
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    _emit('dataset', {'rows': await _count()});
+  }
+
+  /// Times [body]; the first two runs only warm up.
+  Future<void> _time(String name, Future<Object?> Function() body, {int runs = 15}) async {
+    final micros = <int>[];
+    for (var i = -2; i < runs; i++) {
+      // Drift replays a cached stream result until its table changes.
+      _db.markTablesUpdated([_db.expenses]);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final watch = Stopwatch()..start();
+      await body();
+      if (i >= 0) micros.add(watch.elapsedMicroseconds);
+    }
+    _emit(name, _stats(micros));
+  }
+
+  Future<void> _queries() async {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month - 1);
+    await _time(
+        'query.month',
+        () => _repo
+            .watchAll(filters: ExpenseFilters(dateFrom: month, dateTo: DateTime(month.year, month.month + 1, 0)))
+            .first);
+    for (final page in [1, 5, 20, 50]) {
+      await _time('query.window.page$page', () => _repo.watchAll(limit: ExpenseRepository.pageSize * page).first);
+    }
+    Expense? cursor;
+    for (var i = 0; i < 49; i++) {
+      cursor = (await _repo.list(after: cursor)).last;
+    }
+    await _time('query.keyset.page50', () => _repo.list(after: cursor));
+    await _time('query.allRows', () => _repo.watchAll().first, runs: 8);
+
+    final event = await (_db.select(_db.events)..where((e) => e.id.equals(_eventId))).getSingle();
+    final args = (eventId: event.id, startsAt: event.startsAt, endsAt: event.endsAt, currency: 'EUR');
+    await _time('provider.eventSection', () {
+      _container.invalidate(eventSectionProvider);
+      return _container.read(eventSectionProvider(args).future);
+    });
+    await _time('write.create',
+        () => _repo.create(amountCents: 100, currency: 'EUR', type: 'expense', date: now));
+    await _db.customStatement('DELETE FROM expenses WHERE amount = 100 AND description IS NULL');
+    _db.markTablesUpdated([_db.expenses]);
+  }
+
+  /// Records every frame produced while [body] runs.
+  Future<void> _frames(String name, Future<Map<String, Object?>?> Function() body) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    final timings = <FrameTiming>[];
+    void collect(List<FrameTiming> batch) => timings.addAll(batch);
+    WidgetsBinding.instance.addTimingsCallback(collect);
+    final extra = await body();
+    // Timings are reported in batches, up to a second late.
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    WidgetsBinding.instance.removeTimingsCallback(collect);
+    final ui = [for (final t in timings) t.buildDuration.inMicroseconds];
+    final raster = [for (final t in timings) t.rasterDuration.inMicroseconds];
+    int over(int micros) =>
+        timings.where((t) => t.buildDuration.inMicroseconds > micros || t.rasterDuration.inMicroseconds > micros).length;
+    _emit(name, {
+      ...?extra,
+      'ui': _stats(ui),
+      'raster': _stats(raster),
+      'over8ms': over(8333),
+      'over16ms': over(16667),
+    });
+  }
+
+  /// Renders frames until [done], returning how long it took in ms.
+  Future<double> _until(bool Function() done, {String what = ''}) async {
+    final watch = Stopwatch()..start();
+    while (!done()) {
+      if (watch.elapsed > const Duration(seconds: 10)) throw StateError('Timed out: $what');
+      await _tester.pump();
+    }
+    return _ms(watch.elapsedMicroseconds);
+  }
+
+  Future<void> _flingAndRest(Finder target, Offset offset, double speed, {int ms = 900}) async {
+    await _tester.fling(target, offset, speed);
+    await Future<void>.delayed(Duration(milliseconds: ms));
+  }
+
+  Future<void> _dashboard() async {
+    final list = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(CustomScrollView));
+    final pages = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(PageView));
+    await _frames('frames.dashboard.swipeMonths', () async {
+      for (var i = 0; i < 6; i++) {
+        await _flingAndRest(pages, const Offset(280, 0), 1800);
+      }
+      return null;
+    });
+    await _frames('frames.dashboard.scroll', () async {
+      for (var i = 0; i < 4; i++) {
+        await _flingAndRest(list.first, const Offset(0, -500), 4000);
+        await _flingAndRest(list.first, const Offset(0, 500), 4000);
+      }
+      return null;
+    });
+  }
+
+  ResultsSummaryHeader? get _header {
+    final found = find.descendant(of: _screen, matching: find.byType(ResultsSummaryHeader, skipOffstage: false));
+    final elements = found.evaluate();
+    return elements.isEmpty ? null : elements.first.widget as ResultsSummaryHeader;
+  }
+
+  Future<void> _transactions() async {
+    await _tester.tap(find.byIcon(LucideIcons.receipt300));
+    await _until(() => _header != null, what: 'transactions tab');
+    await _tester.tap(find.descendant(of: _screen, matching: find.byType(FilterChip)));
+    await _until(() => _header?.expenses.length == ExpenseRepository.pageSize, what: 'whole history');
+
+    final list = find.descendant(of: _screen, matching: find.byType(CustomScrollView));
+    ScrollPosition position() =>
+        _tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position;
+
+    await _frames('frames.transactions.scroll', () async {
+      for (var i = 0; i < 2; i++) {
+        await _flingAndRest(list, const Offset(0, -500), 3000);
+        await _flingAndRest(list, const Offset(0, 500), 3000);
+      }
+      return null;
+    });
+
+    // Rows, day headers and gaps: grows with every page, at any scroll offset
+    // (the header is not built once scrolled away).
+    int items() => _tester
+        .widget<SliverList>(find.descendant(of: list, matching: find.byType(SliverList, skipOffstage: false)))
+        .delegate
+        .estimatedChildCount!;
+
+    // Time from reaching the end to the next page being listed, page by page.
+    final perPage = <double>[];
+    await _frames('ui.loadMore', () async {
+      for (var page = 2; page <= 30; page++) {
+        final before = items();
+        position().jumpTo(position().maxScrollExtent);
+        perPage.add(await _until(() => items() > before, what: 'page $page'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return {
+        'page2': perPage.first,
+        'page10': perPage[8],
+        'page20': perPage[18],
+        'page30': perPage.last,
+      };
+    });
+
+    final expected = await _count("description = 'Mercadona'");
+    final field = _tester.widget<TextField>(find.descendant(of: _screen, matching: find.byType(TextField)));
+    void type(String text) {
+      field.controller!.text = text;
+      field.onChanged!(text);
+    }
+
+    position().jumpTo(0);
+    await _tester.pump();
+    final searches = <double>[];
+    await _frames('ui.searchWholeHistory', () async {
+      for (var i = 0; i < 8; i++) {
+        type('');
+        // Only the unsearched list gets its totals from SQL.
+        await _until(() => _header?.count != null, what: 'search cleared');
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        type('mercadona');
+        final took = await _until(
+            () => _header?.count == null && _header?.expenses.length == expected, what: 'search results');
+        if (i > 0) searches.add(took); // the first one folds every row's text
+      }
+      searches.sort();
+      return {'results': expected, 'p50': searches[3], 'max': searches.last};
+    });
+    type('');
+  }
+
+  Future<void> _analytics() async {
+    final now = DateTime.now();
+    final args = (month: DateTime(now.year, now.month), currency: 'EUR', parentId: null);
+    await _frames('ui.openAnalytics', () async {
+      final watch = Stopwatch()..start();
+      await _tester.tap(find.byIcon(LucideIcons.barChart2300));
+      await _container.read(categorySectionProvider(args).future);
+      await _tester.pump();
+      return {'ms': _ms(watch.elapsedMicroseconds)};
+    });
+  }
+}
