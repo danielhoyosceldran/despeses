@@ -5,8 +5,8 @@ import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../domain/backup/backup_service.dart';
 import 'civil_date_time.dart';
+import 'database_files.dart';
 import 'tables.dart';
 
 export 'civil_date_time.dart' show civilVariable;
@@ -78,11 +78,11 @@ void _insertCategoryNode(
   SavingsGoals,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor, BackupService? backupService])
-      : _backupService = backupService ?? BackupService(),
+  AppDatabase([QueryExecutor? executor, DatabaseFiles? files])
+      : _files = files ?? DatabaseFiles(),
         super(executor ?? _openConnection());
 
-  final BackupService _backupService;
+  final DatabaseFiles _files;
 
   Future<void>? _closing;
 
@@ -176,7 +176,7 @@ class AppDatabase extends _$AppDatabase {
         },
         onUpgrade: (m, from, to) async {
           // Auto-backup before any schema change — never throws.
-          await _backupService.createAutoBackup();
+          await _files.createAutoBackup();
 
           if (_devReseedOnUpgrade) {
             await _rebuildFromScratch(this, m);
@@ -258,7 +258,7 @@ class _SchemaProbe extends AppDatabase {
 /// indexes included), i.e. exactly what [AppDatabase.migration]'s onCreate
 /// does for a fresh install. Destructive by design: only for upgrade paths
 /// that cannot preserve data, and only ever called *after*
-/// [BackupService.createAutoBackup] has snapshotted the old file.
+/// [DatabaseFiles.createAutoBackup] has snapshotted the old file.
 Future<void> _rebuildFromScratch(AppDatabase db, Migrator m) async {
   await db.customStatement('PRAGMA foreign_keys = OFF');
   for (final table in db.allTables) {

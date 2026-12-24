@@ -1,13 +1,10 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../data/database.dart';
-
-const _dbFileName = 'despeses.sqlite';
-const _backupsFolderName = 'backups';
+import '../../data/database_files.dart';
 
 /// Why [BackupService.validateBackup] rejected a file.
 enum InvalidBackupReason {
@@ -62,38 +59,18 @@ const _requiredTables = {
 /// before a restore overwrites the live database.
 const preRestoreLabel = 'pre_restore';
 
-/// WAL/shared-memory sidecar files SQLite keeps next to the main `.sqlite`.
-const _sidecarSuffixes = ['-wal', '-shm'];
-
 /// Local `.sqlite` file copy + share sheet (plan §5.4, v1 scope). The
 /// interface is intentionally the shape a future periodic-backup scheduler
 /// would need (`createBackup`/`restoreBackup`/`listBackups`), even though
 /// only manual, on-demand backups are wired up in v1.
-class BackupService {
+class BackupService extends DatabaseFiles {
   BackupService({
-    Future<Directory> Function()? documentsDirProvider,
+    super.documentsDirProvider,
     this.releaseTimeout = const Duration(seconds: 10),
-  }) : _documentsDirProvider = documentsDirProvider ?? getApplicationDocumentsDirectory;
-
-  final Future<Directory> Function() _documentsDirProvider;
+  });
 
   /// How long [restoreBackup] waits for the live database to be released.
   final Duration releaseTimeout;
-
-  Future<String> _dbFilePath() async {
-    final dir = await _documentsDirProvider();
-    return p.join(dir.path, _dbFileName);
-  }
-
-  Future<Directory> _backupsDirectory() async {
-    final dir = await _documentsDirProvider();
-    final backupsDir = Directory(p.join(dir.path, _backupsFolderName));
-    if (!await backupsDir.exists()) await backupsDir.create(recursive: true);
-    return backupsDir;
-  }
-
-  String _timestamp() =>
-      DateTime.now().toIso8601String().replaceAll(RegExp('[:.]'), '-');
 
   /// Copies the live database to a timestamped file under the app's backups
   /// folder and returns it, ready to be shared (e.g. via `share_plus`).
@@ -104,41 +81,15 @@ class BackupService {
   /// pass a `PRAGMA wal_checkpoint(TRUNCATE)` here; without it the last
   /// transactions still sitting in the WAL would be missing from the backup.
   Future<File> createBackup({Future<void> Function()? checkpoint}) async {
-    final dbPath = await _dbFilePath();
+    final dbPath = await databasePath();
     final dbFile = File(dbPath);
     if (!await dbFile.exists()) {
       throw StateError('No database file found at $dbPath');
     }
     if (checkpoint != null) await checkpoint();
-    final backupsDir = await _backupsDirectory();
-    final backupPath = p.join(backupsDir.path, 'despeses_backup_${_timestamp()}.sqlite');
+    final backupsDir = await backupsDirectory();
+    final backupPath = p.join(backupsDir.path, 'despeses_backup_${timestamp()}.sqlite');
     return dbFile.copy(backupPath);
-  }
-
-  /// Best-effort safety copy taken automatically right before a schema
-  /// migration mutates the database. It cannot checkpoint (the migration owns
-  /// the open connection), so it copies the main file together with its
-  /// `-wal`/`-shm` sidecars to preserve any not-yet-checkpointed transactions.
-  /// Returns the main backup file, or null if there is no database yet or the
-  /// copy failed — a failed safety copy must never block the app from opening.
-  Future<File?> createAutoBackup({String label = 'pre_migration'}) async {
-    try {
-      final dbPath = await _dbFilePath();
-      final dbFile = File(dbPath);
-      if (!await dbFile.exists()) return null;
-      final backupsDir = await _backupsDirectory();
-      final base = 'despeses_${label}_${_timestamp()}';
-      final mainCopy = await dbFile.copy(p.join(backupsDir.path, '$base.sqlite'));
-      for (final suffix in _sidecarSuffixes) {
-        final sidecar = File('$dbPath$suffix');
-        if (await sidecar.exists()) {
-          await sidecar.copy(p.join(backupsDir.path, '$base.sqlite$suffix'));
-        }
-      }
-      return mainCopy;
-    } catch (_) {
-      return null;
-    }
   }
 
   /// Overwrites the live database with [backupFile]'s contents. The caller
@@ -167,7 +118,7 @@ class BackupService {
   /// open runs onUpgrade from there and adds them.
   Future<void> restoreBackup(File backupFile) async {
     final (:version, :migrateFrom) = _validate(backupFile);
-    final dbPath = await _dbFilePath();
+    final dbPath = await databasePath();
     if (await File(dbPath).exists()) {
       await _waitUntilReleased(dbPath);
       final snapshot = await createAutoBackup(label: preRestoreLabel);
@@ -176,7 +127,7 @@ class BackupService {
       }
     }
     await backupFile.copy(dbPath);
-    for (final suffix in _sidecarSuffixes) {
+    for (final suffix in databaseSidecarSuffixes) {
       final sidecar = File('$dbPath$suffix');
       final backupSidecar = File('${backupFile.path}$suffix');
       if (await backupSidecar.exists()) {
@@ -315,7 +266,7 @@ class BackupService {
   /// The most recent [preRestoreLabel] safety copy (the data as it was before
   /// the last restore), or null if no restore has been made yet.
   Future<File?> latestPreRestoreBackup() async {
-    final backupsDir = await _backupsDirectory();
+    final backupsDir = await backupsDirectory();
     final prefix = 'despeses_${preRestoreLabel}_';
     final files = (await backupsDir.list().toList())
         .whereType<File>()
@@ -337,7 +288,7 @@ class BackupService {
   }
 
   Future<List<File>> listBackups() async {
-    final backupsDir = await _backupsDirectory();
+    final backupsDir = await backupsDirectory();
     final entries = await backupsDir.list().toList();
     final files = entries.whereType<File>().where((f) => f.path.endsWith('.sqlite')).toList();
     files.sort((a, b) => b.path.compareTo(a.path)); // newest first (ISO timestamp in name)

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -96,6 +97,44 @@ void main() {
     expect((await db.select(db.expenses).getSingle()).amount, 1250);
     expect(await db.select(db.recurrings).get(), isEmpty);
     expect(await db.select(db.savingsGoals).get(), isEmpty);
+  });
+
+  test('an upgrade first copies the old file to backups/; a normal open copies nothing', () async {
+    await writeDatabaseAt(AppDatabase.baselineSchemaVersion);
+    expect(await service.listBackups(), isEmpty);
+
+    var db = AppDatabase(NativeDatabase(File(dbPath())), service);
+    await db.select(db.profile).get();
+    await db.close();
+
+    final copy = (await service.listBackups()).single;
+    expect(p.dirname(copy.path), p.join(tempDir.path, 'backups'));
+    expect(p.basename(copy.path), matches(r'^despeses_pre_migration_\d{4}-\d\d-\d\dT[\d-]+\.sqlite$'));
+    final raw = sqlite3.open(copy.path);
+    addTearDown(raw.dispose);
+    expect(raw.userVersion, AppDatabase.baselineSchemaVersion);
+    expect(raw.select('SELECT amount FROM expenses').single['amount'], 1250);
+
+    db = AppDatabase(NativeDatabase(File(dbPath())), service);
+    await db.select(db.profile).get();
+    await db.close();
+    expect(await service.listBackups(), hasLength(1));
+  });
+
+  test('without an explicit service, as in the app, the copy goes to the documents folder', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        channel, (call) async => call.method == 'getApplicationDocumentsDirectory' ? tempDir.path : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await writeDatabaseAt(AppDatabase.baselineSchemaVersion);
+
+    final db = AppDatabase(NativeDatabase(File(dbPath())));
+    await db.select(db.profile).get();
+    await db.close();
+
+    expect(p.basename((await service.listBackups()).single.path), startsWith('despeses_pre_migration_'));
   });
 
   test('v9 → v10 adds profile.favorite_payment_method_id (null, FK set null on delete)', () async {
