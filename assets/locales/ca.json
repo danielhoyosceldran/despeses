@@ -324,6 +324,16 @@
     "delete_unlinks_refunds": "{{count}} reemborsament(s) associat(s) quedaran sense associar."
   },
   "backup": {
+    "auto_title": "Còpies automàtiques",
+    "auto_subtitle": "Una al dia, es desen les 7 últimes",
+    "auto_folder": "Carpeta",
+    "auto_last": "Última còpia",
+    "auto_none": "Cap encara",
+    "auto_failed": "L'últim intent ha fallat",
+    "auto_retry": "Toca per reintentar o canvia la carpeta",
+    "auto_hint": "Les còpies es desen en aquest mòbil, sense xifrar, i no s'esborren en desinstal·lar l'app. Exporta'n una de tant en tant per si perds el mòbil.",
+    "auto_failed_toast": "Ha fallat la còpia automàtica. Revisa-la a Compte › Còpia de seguretat.",
+    "auto_folder_error": "No es pot fer servir aquesta carpeta. Tria'n una altra.",
     "export_title": "Exportar còpia",
     "export_subtitle": "Copia la base de dades local i obre el menú de compartir",
     "restore_title": "Restaurar còpia",

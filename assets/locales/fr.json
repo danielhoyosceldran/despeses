@@ -324,6 +324,16 @@
     "delete_unlinks_refunds": "{{count}} remboursement(s) lié(s) ne seront plus associés."
   },
   "backup": {
+    "auto_title": "Sauvegardes automatiques",
+    "auto_subtitle": "Une par jour, les 7 dernières sont gardées",
+    "auto_folder": "Dossier",
+    "auto_last": "Dernière copie",
+    "auto_none": "Aucune pour le moment",
+    "auto_failed": "La dernière tentative a échoué",
+    "auto_retry": "Touchez pour réessayer ou changez de dossier",
+    "auto_hint": "Les copies restent sur ce téléphone, non chiffrées, et survivent à la désinstallation de l'app. Exportez-en une de temps en temps au cas où vous perdriez le téléphone.",
+    "auto_failed_toast": "La sauvegarde automatique a échoué. Vérifiez-la dans Compte › Sauvegarde.",
+    "auto_folder_error": "Ce dossier ne peut pas être utilisé. Choisissez-en un autre.",
     "export_title": "Exporter la sauvegarde",
     "export_subtitle": "Copie la base de données locale et ouvre le menu de partage",
     "restore_title": "Restaurer la sauvegarde",

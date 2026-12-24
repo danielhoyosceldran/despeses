@@ -162,6 +162,7 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. 
 ### Account › Backup (`settings/backup_screen.dart`)
 - **AppBar**: empty.
 - **Body**: `AppCard` Column of `HairlineListTile`: "Export backup" (spinner trailing while busy) + "Restore backup", plus "Undo restore" (subtitle with the date of the saved copy) only when a pre-restore copy exists. Export → share sheet; Restore → file picker + destructive confirm + toast (the current data is saved first); Undo restore → destructive confirm, then restores the data from before the last restore.
+- **Automatic backups** (Android only): second `AppCard` Column of `HairlineListTile`: "Automatic backups" (trailing `AppSwitch`; turning it on without a folder opens the system folder picker) and, only while on, "Folder" (subtitle = folder name; tap → picker), "Last copy" (subtitle = date or "None yet") and, only after a failure, "The last attempt failed" (tap → retry). Hint text below the card. A failed daily copy also shows an error toast on the current tab, once per session.
 
 ### Account › Export (`settings/export_screen.dart`)
 - **AppBar**: empty.

@@ -11,9 +11,11 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../domain/backup/auto_backup_service.dart';
 import '../../../domain/backup/backup_service.dart';
 import '../../../main.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_switch.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/hairline_list_tile.dart';
@@ -49,6 +51,36 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   void initState() {
     super.initState();
     _loadUndoFile();
+    _loadAutoBackup();
+  }
+
+  Future<void> _loadAutoBackup() async {
+    try {
+      await ref.read(autoBackupServiceProvider).load();
+    } catch (e, st) {
+      developer.log('auto backup settings failed', name: 'BackupScreen', error: e, stackTrace: st);
+    }
+  }
+
+  /// Runs an automatic-backup action with the screen busy. A copy that fails
+  /// shows up in the card itself; only unexpected errors get a toast.
+  Future<void> _autoBackup(Future<void> Function(AutoBackupService service) action) async {
+    setState(() => _busy = true);
+    try {
+      await action(ref.read(autoBackupServiceProvider));
+    } catch (e, st) {
+      developer.log('auto backup action failed', name: 'BackupScreen', error: e, stackTrace: st);
+      if (mounted) {
+        final t = ref.read(translationsProvider).asData?.value;
+        showAppToast(
+          context,
+          t?.t('backup.auto_folder_error') ?? 'That folder cannot be used. Choose another one.',
+          variant: ToastVariant.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _loadUndoFile() async {
@@ -178,12 +210,61 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   String _takenAtLabel(File backup) {
     final at = BackupService.takenAt(backup);
-    return at == null ? '' : DateFormat.yMMMd().add_Hm().format(at);
+    return at == null ? '' : _dateTimeLabel(at);
+  }
+
+  String _dateTimeLabel(DateTime at) => DateFormat.yMMMd().add_Hm().format(at);
+
+  Widget _autoBackupCard(AutoBackupSettings settings, Translations? t) {
+    final last = settings.lastBackupAt;
+    final title = t?.t('backup.auto_title') ?? 'Automatic backups';
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Column(
+        children: [
+          HairlineListTile(
+            icon: LucideIcons.calendarClock300,
+            title: title,
+            subtitle: t?.t('backup.auto_subtitle') ?? 'One a day, the last 7 are kept',
+            trailing: AppSwitch(
+              value: settings.enabled,
+              semanticLabel: title,
+              onChanged: _busy ? null : (on) => _autoBackup((s) => s.setEnabled(on)),
+            ),
+            showDivider: settings.enabled,
+          ),
+          if (settings.enabled) ...[
+            HairlineListTile(
+              icon: LucideIcons.folder300,
+              title: t?.t('backup.auto_folder') ?? 'Folder',
+              subtitle: settings.folderName,
+              onTap: _busy ? null : () => _autoBackup((s) => s.chooseFolder()),
+            ),
+            HairlineListTile(
+              icon: LucideIcons.checkCircle2300,
+              title: t?.t('backup.auto_last') ?? 'Last copy',
+              subtitle: last == null ? (t?.t('backup.auto_none') ?? 'None yet') : _dateTimeLabel(last),
+              trailing: const SizedBox.shrink(),
+              showDivider: settings.lastFailed,
+            ),
+            if (settings.lastFailed)
+              HairlineListTile(
+                icon: LucideIcons.triangleAlert300,
+                title: t?.t('backup.auto_failed') ?? 'The last attempt failed',
+                subtitle: t?.t('backup.auto_retry') ?? 'Tap to retry, or change the folder',
+                onTap: _busy ? null : () => _autoBackup((s) => s.runIfDue()),
+                showDivider: false,
+              ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final translations = ref.watch(translationsProvider).asData?.value;
+    final autoBackup = ref.watch(autoBackupServiceProvider);
     return Scaffold(
       appBar: AppBar(),
       body: AbsorbPointer(
@@ -227,6 +308,28 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 ],
               ),
             ),
+            if (autoBackup.isSupported)
+              ValueListenableBuilder(
+                valueListenable: autoBackup.settings,
+                builder: (context, settings, _) => settings == null
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: AppSpacing.md),
+                          _autoBackupCard(settings, translations),
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: Text(
+                              translations?.t('backup.auto_hint') ??
+                                  'Copies are kept on this phone, unencrypted, and survive uninstalling the app. '
+                                      'Export one now and then in case you lose the phone.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
           ],
         ),
       ),

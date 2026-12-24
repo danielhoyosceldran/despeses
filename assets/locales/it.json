@@ -324,6 +324,16 @@
     "delete_unlinks_refunds": "{{count}} rimborso/i collegato/i resterà senza collegamento."
   },
   "backup": {
+    "auto_title": "Backup automatici",
+    "auto_subtitle": "Uno al giorno, si conservano gli ultimi 7",
+    "auto_folder": "Cartella",
+    "auto_last": "Ultima copia",
+    "auto_none": "Ancora nessuna",
+    "auto_failed": "L'ultimo tentativo non è riuscito",
+    "auto_retry": "Tocca per riprovare o cambia cartella",
+    "auto_hint": "Le copie restano su questo telefono, non cifrate, e non si cancellano disinstallando l'app. Esportane una ogni tanto nel caso perdessi il telefono.",
+    "auto_failed_toast": "Il backup automatico non è riuscito. Controllalo in Account › Backup.",
+    "auto_folder_error": "Questa cartella non si può usare. Scegline un'altra.",
     "export_title": "Esporta backup",
     "export_subtitle": "Copia il database locale e apre il menu di condivisione",
     "restore_title": "Ripristina backup",

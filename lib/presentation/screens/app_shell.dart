@@ -30,6 +30,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _materializeDue();
+    _autoBackup();
     if (kSeedPerfData) {
       // Dev-only profiling dataset (BL-056); a no-op unless the db is empty.
       seedPerfDatasetIfEmpty(ref.read(databaseProvider), ref.read(categoryRepositoryProvider));
@@ -49,7 +50,26 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // recurrences that become due while the app stays open/backgrounded —
     // re-check on resume as well as on returning to the Dashboard tab (feature
     // 3.13).
-    if (state == AppLifecycleState.resumed) _materializeDue();
+    if (state == AppLifecycleState.resumed) {
+      _materializeDue();
+      _autoBackup();
+    }
+  }
+
+  /// One warning per session: a failed copy is retried on every resume.
+  bool _autoBackupWarned = false;
+
+  /// Daily automatic backup, a no-op unless it is enabled and due.
+  Future<void> _autoBackup() async {
+    final ok = await ref.read(autoBackupServiceProvider).runIfDue();
+    if (ok || !mounted || _autoBackupWarned) return;
+    _autoBackupWarned = true;
+    final t = ref.read(translationsProvider).asData?.value;
+    showAppToast(
+      context,
+      t?.t('backup.auto_failed_toast') ?? 'The automatic backup failed. Check it in Account › Backup.',
+      variant: ToastVariant.error,
+    );
   }
 
   /// Fire-and-forget: failures are non-fatal, the pending inbox just won't

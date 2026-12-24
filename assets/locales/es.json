@@ -324,6 +324,16 @@
     "delete_unlinks_refunds": "{{count}} reembolso(s) asociado(s) quedarán sin asociar."
   },
   "backup": {
+    "auto_title": "Copias automáticas",
+    "auto_subtitle": "Una al día, se guardan las 7 últimas",
+    "auto_folder": "Carpeta",
+    "auto_last": "Última copia",
+    "auto_none": "Ninguna todavía",
+    "auto_failed": "El último intento falló",
+    "auto_retry": "Toca para reintentar o cambia la carpeta",
+    "auto_hint": "Las copias se guardan en este móvil, sin cifrar, y no se borran al desinstalar la app. Exporta una de vez en cuando por si pierdes el móvil.",
+    "auto_failed_toast": "Ha fallado la copia automática. Revísala en Cuenta › Copia de seguridad.",
+    "auto_folder_error": "No se puede usar esa carpeta. Elige otra.",
     "export_title": "Exportar copia",
     "export_subtitle": "Copia la base de datos local y abre el menú de compartir",
     "restore_title": "Restaurar copia",

@@ -324,6 +324,16 @@
     "delete_unlinks_refunds": "{{count}} linked refund(s) will be left unlinked."
   },
   "backup": {
+    "auto_title": "Automatic backups",
+    "auto_subtitle": "One a day, the last 7 are kept",
+    "auto_folder": "Folder",
+    "auto_last": "Last copy",
+    "auto_none": "None yet",
+    "auto_failed": "The last attempt failed",
+    "auto_retry": "Tap to retry, or change the folder",
+    "auto_hint": "Copies are kept on this phone, unencrypted, and survive uninstalling the app. Export one now and then in case you lose the phone.",
+    "auto_failed_toast": "The automatic backup failed. Check it in Account › Backup.",
+    "auto_folder_error": "That folder cannot be used. Choose another one.",
     "export_title": "Export backup",
     "export_subtitle": "Copies the local database and opens the share sheet",
     "restore_title": "Restore backup",
