@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../domain/backup/auto_backup_service.dart';
+import '../../domain/backup/backup_folder.dart';
 import '../../domain/backup/backup_service.dart';
 import '../../domain/repositories/analytics/analytics_behavior.dart';
 import '../../domain/repositories/analytics/analytics_budgets.dart';
@@ -92,6 +94,18 @@ final pendingRecurringProvider = StreamProvider<List<RecurringOccurrence>>(
 );
 
 final backupServiceProvider = Provider<BackupService>((ref) => BackupService());
+
+final autoBackupServiceProvider = Provider<AutoBackupService>((ref) {
+  final db = ref.watch(databaseProvider);
+  final service = AutoBackupService(
+    folder: const AndroidBackupFolder(),
+    backups: ref.watch(backupServiceProvider),
+    // Consistent even while the app keeps writing, and WAL-free.
+    snapshot: (path) => db.customStatement('VACUUM INTO ?', [path]),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 /// Index of the currently selected bottom-nav branch — the shell's
 /// IndexedStack keeps every branch's State alive across tab switches, so
