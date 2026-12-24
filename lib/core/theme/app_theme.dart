@@ -165,11 +165,12 @@ class AppTheme {
         backgroundColor: colors.surfaceAlt,
         selectedColor: pillBackground(colors.accent),
         checkmarkColor: colors.accent,
-        labelStyle: TextStyle(color: colors.text),
+        // A bare style would replace the default one and drop the app's font.
+        labelStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w500, color: colors.text),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: colors.surfaceAlt,
-        contentTextStyle: TextStyle(color: colors.text),
+        contentTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, color: colors.text),
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
       ),

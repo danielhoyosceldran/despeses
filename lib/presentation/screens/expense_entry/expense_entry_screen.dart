@@ -691,10 +691,18 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
                 child: _openPanel == 'tags' || _openPanel == 'refundLinks'
                     ? Row(
                         children: [
-                          Expanded(child: _saveButton(translations)),
+                          Expanded(flex: 2, child: _saveButton(translations)),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
-                            child: FilledButton(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colors.text,
+                                minimumSize: const Size(64, AppDimens.buttonHeight),
+                                side: BorderSide(color: colors.border),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
+                                textStyle: Theme.of(context).textTheme.titleMedium,
+                              ),
                               onPressed: () {
                                 if (_openPanel == 'refundLinks') {
                                   _closePanel();
@@ -784,7 +792,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
           children: [
             _buildTypeSelector(translations, colors, semantic),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Center(
               child: AmountInputField(
                 amountCents: _amountCents,
@@ -806,6 +814,8 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               onSubmitted: (_) => _openNextStep('description'),
               decoration: InputDecoration(
                 labelText: translations?.t('common.description') ?? 'Description',
+                // Floating, it would straddle the borderless field's edge.
+                floatingLabelBehavior: FloatingLabelBehavior.never,
                 counterText: '',
               ),
             ),
@@ -815,39 +825,22 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  _fieldTile(labels.category ?? (translations?.t('expenses.category') ?? 'Category'), () => _openStep('category')),
+                  _fieldTile(translations?.t('expenses.category') ?? 'Category', labels.category, () => _openStep('category')),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(labels.paymentMethod ?? (translations?.t('expenses.payment_method') ?? 'Payment method'), () => _openStep('paymentMethod')),
+                  _fieldTile(translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod,
+                      () => _openStep('paymentMethod')),
                   Divider(height: 1, color: colors.divider),
-                  _fieldTile(
-                    labels.tags ?? (translations?.t('expenses.tags') ?? 'Tags'),
-                    () => _openStep('tags'),
-                  ),
+                  _fieldTile(translations?.t('expenses.tags') ?? 'Tags', labels.tags, () => _openStep('tags')),
                   Divider(height: 1, color: colors.divider),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _fieldTile(labels.event ?? (translations?.t('expenses.event') ?? 'Event'), () => _openStep('event')),
-                        ),
-                        VerticalDivider(width: 1, color: colors.divider),
-                        Expanded(
-                          child: _fieldTile(labels.project ?? (translations?.t('expenses.project') ?? 'Project'), () => _openStep('project')),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _fieldTile(translations?.t('expenses.event') ?? 'Event', labels.event, () => _openStep('event')),
+                  Divider(height: 1, color: colors.divider),
+                  _fieldTile(translations?.t('expenses.project') ?? 'Project', labels.project, () => _openStep('project')),
                   // Recurring confirmations can't carry links (BL-071).
                   if (_type == 'refund' && widget.seed?.occurrence == null) ...[
                     Divider(height: 1, color: colors.divider),
                     _fieldTile(
-                      _linkedExpenseIds.isEmpty
-                          ? (translations?.t('expenses.linked_expenses') ?? 'Linked expenses')
-                          : (translations
-                                  ?.t('expenses.linked_expenses_count')
-                                  .replaceAll('{{count}}', '${_linkedExpenseIds.length}') ??
-                              '${_linkedExpenseIds.length} linked expenses'),
+                      translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
+                      _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
                       () => _openStep('refundLinks'),
                     ),
                   ],
@@ -864,6 +857,8 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               maxLines: 3,
               decoration: InputDecoration(
                 labelText: translations?.t('expenses.notes') ?? 'Notes',
+                floatingLabelBehavior: FloatingLabelBehavior.never,
+                alignLabelWithHint: true,
                 counterText: '',
               ),
             ),
@@ -909,15 +904,38 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     );
   }
 
-  /// Compact tappable field row for the entry card (tighter padding than a
-  /// default `ListTile`).
-  Widget _fieldTile(String text, VoidCallback onTap) => ListTile(
-        dense: true,
-        visualDensity: const VisualDensity(vertical: -2),
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        title: Text(text),
-        onTap: onTap,
-      );
+  /// Tappable field row: quiet label left, picked value right. The label stays
+  /// once there is a value, so the row still says what it holds.
+  Widget _fieldTile(String label, String? value, VoidCallback onTap) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          child: Row(
+            children: [
+              Text(label, style: textTheme.bodyMedium?.copyWith(color: colors.textMuted)),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  value ?? '',
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelLarge,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Horizontal "Expense | Income | Refund | Savings" text selector (ref
   /// layout): tap sets the type; selected label takes its semantic colour and
@@ -939,15 +957,23 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               child: Text('|', style: TextStyle(color: colors.divider)),
             ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _selectType(entries[i].$1),
-            child: Text(
-              entries[i].$2,
-              // Always bold so selecting an entry doesn't shift layout/wrap.
-              style: TextStyle(
-                color: _type == entries[i].$1 ? entries[i].$3 : colors.textMuted,
-                fontWeight: FontWeight.w600,
+          Semantics(
+            button: true,
+            selected: _type == entries[i].$1,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _selectType(entries[i].$1),
+              // The padding makes the short text a finger-sized target.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.smMd),
+                child: Text(
+                  entries[i].$2,
+                  // Always bold so selecting an entry doesn't shift layout/wrap.
+                  style: TextStyle(
+                    color: _type == entries[i].$1 ? entries[i].$3 : colors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ),

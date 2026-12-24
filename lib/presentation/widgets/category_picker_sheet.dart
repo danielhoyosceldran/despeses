@@ -124,6 +124,8 @@ class _CategoryPickerContentState extends State<CategoryPickerContent> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : ListView.builder(
+                  // Keeps the first row clear of the panel's rounded corners.
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd, vertical: AppSpacing.md),
                   itemCount: _children.length + leadingRows,
                   itemBuilder: (context, index) {
                     if (index < leadingRows) {

@@ -20,7 +20,7 @@
 | 1 | jobs-to-be-done | done | CUSTOMER.md | 2026-12-24 |
 | 2 | ux-heuristics | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 3 | design-everyday-things | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
-| 4 | refactoring-ui | pending | DESIGN.md, EXPERIMENTS.md | |
+| 4 | refactoring-ui | done | DESIGN.md, EXPERIMENTS.md | 2026-12-24 |
 | 5 | microinteractions | pending | DESIGN.md, EXPERIMENTS.md | |
 | 6 | made-to-stick | pending | POSITIONING.md, EXPERIMENTS.md | |
 | 7 | influence-psychology | skipped: la app no tiene superficies de venta | — | 2026-12-24 |
@@ -43,6 +43,7 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | 2 | La descripción sigue siendo obligatoria | Cambia cómo se leen los movimientos en las listas; lo decide el usuario |
 | 2026-12-24 | 3 | «Guardar» siempre activo, con mensaje y salto al campo que falta | Un botón desactivado no explica nada; elegido por Claude |
 | 2026-12-24 | 3 | Mantener la confirmación al descartar | Patrón común de todas las pantallas de alta |
+| 2026-12-24 | 4 | Mejorar dentro del sistema actual, sin tokens nuevos | STYLE.md es la fuente de verdad |
 
 ## Next Actions
 

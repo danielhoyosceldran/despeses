@@ -12,12 +12,17 @@ Ver STYLE.md §2.
 
 ## Tokens
 
-Ver STYLE.md §1 y §3.
+Ver STYLE.md §1 y §3. La fase 4 no añade tokens: usa la escala `AppSpacing` y los `TextTheme` existentes.
 
 ## Components
 
 | Component | Decision | Status |
 |---|---|---|
+| Fila de campo del alta | Nombre atenuado a la izquierda y valor a la derecha; el nombre no desaparece al rellenar | hecho (fase 4) |
+| Evento y Proyecto | Una fila cada uno, para que quepan nombre y valor | hecho (fase 4) |
+| Botonera con panel abierto | «Guardar» único botón relleno; «Hecho» con contorno | hecho (fase 4) |
+| Selector de tipo | Misma apariencia, zona táctil más alta | hecho (fase 4) |
+| Chips y avisos | Heredan Inter; antes caían en la fuente del sistema | hecho (fase 4), en toda la app |
 
 ## UX Audit Findings
 
@@ -38,6 +43,10 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 | Sin eventos, proyectos o etiquetas, el panel salía en blanco | Norman: golfo de ejecución | 2 | Mensaje que dice dónde crearlos | hecho (fase 3) |
 | Descartar cambios pide confirmación en vez de permitir deshacer | Norman: deshacer antes que confirmar | 1 | Se mantiene: es el patrón común de todas las pantallas de alta y solo aparece si hay cambios | aceptado |
 | Borrar movimientos no se puede deshacer | Norman: recuperación del error | 3 | Ya recogido como BL-022 en el backlog | pendiente, fuera del alta |
+| Campo relleno y campo vacío se veían igual; al rellenarlo se perdía su nombre | Refactoring UI: etiqueta frente a valor | 3 | Fila nombre/valor | hecho (fase 4) |
+| «Guardar» y «Hecho» competían con el mismo peso | Refactoring UI: jerarquía de botones | 2 | «Hecho» secundario | hecho (fase 4) |
+| «Descripción» flotaba montada sobre el borde del campo | Refactoring UI: detalles | 2 | La etiqueta ya no flota | hecho (fase 4) |
+| La primera categoría quedaba cortada por la curva del panel | Refactoring UI: espaciado | 1 | Margen en la lista | hecho (fase 4) |
 | La descripción es obligatoria en la pantalla, aunque los datos permiten omitirla | Flexibilidad y eficiencia | 2 | Decidir si pasa a opcional | pendiente: decide Daniel |
 | Elegir categoría obliga a bajar por el árbol en cada alta, sin recientes | Flexibilidad y eficiencia | 2 | Fila de categorías recientes | pendiente |
 

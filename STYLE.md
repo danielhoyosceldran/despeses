@@ -172,7 +172,9 @@ All use `colors.shadow` (pre-baked opacity per theme).
   custom bar): transparent indicator, label Inter 10 w500, icon size 22, active
   = `accent` / inactive = `textMuted`.
 - **Input**: filled `mutedFill(0.30)`, no border, focus 1.5px `accent` ring,
-  radius 16, hint in `textMuted`.
+  radius 16, hint in `textMuted`. On the transaction entry the label never
+  floats (`FloatingLabelBehavior.never`): with no border it would straddle the
+  field's top edge.
 - **FilledButton** (primary): `accent` bg / `onAccent` fg, height 56, elevation
   0, Inter 18 w500, radius 16.
 - **TextButton**: `accent` foreground.
@@ -183,14 +185,14 @@ All use `colors.shadow` (pre-baked opacity per theme).
   unselected = `surface` fill + `border` + `text` w400; disabled `textDisabled`.
   Selection transition `animFast`/`animCurve`.
 - **Chip**: `surfaceAlt` bg, selected `pillBackground(accent)`, pill radius, no
-  border.
+  border, label Inter 14 w500.
 - **Switch** (`AppSwitch`): custom pill toggle (not Material `Switch`). Track
   46×28 `radiusPill`; fills softened `accent` (`alpha 0.55`) on / `mutedFill(0.5)`
   off (low-contrast translucent muted). Thumb 22 circle
   (`onAccent` on / `surface` off) with a soft `shadow` drop, slides via
   `AnimatedAlign`+`AnimatedContainer` (`animFast` / `animCurve`). Disabled →
   50% opacity. Tick routed through `HapticsService`.
-- **SnackBar**: `surfaceAlt`, radius 16, elevation 0.
+- **SnackBar**: `surfaceAlt`, radius 16, elevation 0, text Inter 14.
 - **ProgressIndicator**: `accent` on `surfaceAlt` track.
 - **FAB**: `accent` / `onAccent`, elevation 0, `CircleBorder` (shadow +
   scale-on-press come from the wrapper, not the theme).
@@ -224,6 +226,15 @@ All use `colors.shadow` (pre-baked opacity per theme).
   picked). Options are default Material `FilterChip`s; categories are dense
   compact `CheckboxListTile`s under uppercase `appHeaderStyle` type headers.
   Amount fields use the themed input decoration.
+- **Entry field row** (`_fieldTile`, transaction entry) — min height 48, padding
+  `md`/`sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to
+  the end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px
+  `divider`.
+- **Entry secondary button** ("Done" beside "Save") — outlined, hairline
+  `border`, `text` label in `titleMedium`, height 56, radius 16, a third of the
+  row; "Save" keeps the only `accent` fill.
+- **Entry type selector** — Inter w600 text, selected in its type color, the
+  rest `textMuted`; `smMd` vertical padding as touch target.
 - **`ThinProgressBar`** (`thin_progress_bar.dart`) — 6px tall, track
   `surfaceAlt`, solid `fillColor` (data color / `over` when over budget),
   rounded-full.
