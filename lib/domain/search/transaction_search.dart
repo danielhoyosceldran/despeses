@@ -27,7 +27,7 @@ class AmountFilter {
 ///   amount is the absolute value (no sign); `,` or `.` work as decimal mark.
 /// - a bare number (`12,50`) → matches the exact amount **or** the text.
 /// - anything else → case- and accent-insensitive substring of the title
-///   (description) or notes.
+///   (description, or [matches]' `fallbackTitle` without one) or notes.
 class TransactionQuery {
   TransactionQuery._(this.terms, this.amountFilters, this.numericTerms);
 
@@ -84,12 +84,18 @@ class TransactionQuery {
   static String _haystackOf(Expense expense) =>
       _haystacks[expense] ??= foldForSearch('${expense.description ?? ''}\n${expense.notes ?? ''}');
 
-  bool matches(Expense expense) {
+  /// [fallbackTitle] is what the list shows as the title of an expense without
+  /// a description, so that what is on screen can be found.
+  bool matches(Expense expense, {String? fallbackTitle}) {
     if (isEmpty) return true;
     for (final filter in amountFilters) {
       if (!filter.matches(expense.amount)) return false;
     }
-    final haystack = _haystackOf(expense);
+    var haystack = _haystackOf(expense);
+    if (fallbackTitle != null && (expense.description?.trim() ?? '').isEmpty) {
+      // Not cached with the rest: it changes with the language and categories.
+      haystack = '${foldForSearch(fallbackTitle)}\n$haystack';
+    }
     for (final term in terms) {
       if (!haystack.contains(term)) return false;
     }

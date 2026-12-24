@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format/date.dart';
 import '../../core/format/money.dart';
+import '../../core/i18n/transaction_title.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
@@ -15,12 +16,16 @@ class ExpenseLinkPickerContent extends StatefulWidget {
   const ExpenseLinkPickerContent({
     super.key,
     required this.candidates,
+    required this.categoryLabels,
     required this.initialSelectedIds,
     required this.translations,
     required this.onChanged,
   });
 
   final List<Expense> candidates;
+
+  /// Category id → name, to title the expenses without a description.
+  final Map<String, String> categoryLabels;
   final List<String> initialSelectedIds;
   final Translations translations;
 
@@ -70,7 +75,7 @@ class _ExpenseLinkPickerContentState extends State<ExpenseLinkPickerContent> {
                       controlAffinity: ListTileControlAffinity.leading,
                       value: _selected.contains(expense.id),
                       onChanged: (value) => _toggle(expense.id, value ?? false),
-                      title: Text(expense.description ?? t.t('expenses.type_expense')),
+                      title: Text(transactionTitle(expense, widget.categoryLabels, t)),
                       subtitle: Text(formatDate(expense.date)),
                       secondary: Text(formatMoney(expense.amount, expense.currency)),
                     );

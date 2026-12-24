@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n/transaction_title.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/navigation/bottom_up_route.dart';
 import '../../core/providers/app_providers.dart';
@@ -229,6 +230,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     // Kept mounted by the shell while other tabs show: detach the live query
     // then, so writes elsewhere don't re-query and rebuild a hidden list.
     final visible = ref.watch(currentTabIndexProvider.select((index) => index == ExpensesScreen.tabIndex));
+    final categoryLabels = ref.watch(categoryLabelsProvider);
     final colors = context.appColors;
 
     return Scaffold(
@@ -285,7 +287,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   );
                 }
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                final derived = _ListDerived.of(snapshot.data!, _query, currency, t);
+                final derived = _ListDerived.of(snapshot.data!, _query, currency, t, categoryLabels);
                 final limit = _limit;
                 final hasMore = limit != null && snapshot.data!.length >= limit;
                 final list = _TransactionList(
@@ -376,11 +378,12 @@ class _SearchField extends StatelessWidget {
 /// per stream snapshot so rebuilds that don't change the data (selection,
 /// typing the same query) don't re-filter and re-group the whole list.
 class _ListDerived {
-  _ListDerived._(this.query, this.currency, this.translations, this.today, this.expenses, this.items);
+  _ListDerived._(this.query, this.currency, this.translations, this.categoryLabels, this.today, this.expenses, this.items);
 
   final TransactionQuery? query;
   final String currency;
   final Translations? translations;
+  final Map<String, String> categoryLabels;
 
   /// Day the "Today"/"Yesterday" labels were computed for.
   final DateTime today;
@@ -391,7 +394,8 @@ class _ListDerived {
 
   static final _cache = Expando<_ListDerived>('transactionsDerived');
 
-  static _ListDerived of(List<Expense> source, TransactionQuery? query, String currency, Translations? translations) {
+  static _ListDerived of(List<Expense> source, TransactionQuery? query, String currency, Translations? translations,
+      Map<String, String> categoryLabels) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final cached = _cache[source];
@@ -399,12 +403,16 @@ class _ListDerived {
         identical(cached.query, query) &&
         cached.currency == currency &&
         identical(cached.translations, translations) &&
+        identical(cached.categoryLabels, categoryLabels) &&
         cached.today == today) {
       return cached;
     }
-    final expenses = query != null ? source.where(query.matches).toList() : source;
+    final expenses = query != null ? source
+            .where((e) => query.matches(e, fallbackTitle: transactionTitle(e, categoryLabels, translations)))
+            .toList()
+        : source;
     final items = dayGroupedItems(expenses, currency, translations, yearIfNotCurrent: true);
-    final derived = _ListDerived._(query, currency, translations, today, expenses, items);
+    final derived = _ListDerived._(query, currency, translations, categoryLabels, today, expenses, items);
     _cache[source] = derived;
     return derived;
   }

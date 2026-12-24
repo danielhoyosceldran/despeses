@@ -14,14 +14,14 @@ No aplica: la app ya está en uso.
 
 - **Veredicto:** SIN TERMINAR. Revisada en código, tests y pantallas renderizadas, no en un móvil; sin esa prueba no puede darse por buena.
 - **Lo único que debe hacer:** dejar un gasto apuntado y clasificado antes de guardar el móvil en el bolsillo.
-- **¿Cumple su promesa?** A medias. Ya no hay saltos y se ve qué falta y qué se ha guardado, pero la descripción obligatoria sigue siendo el paso más lento.
+- **¿Cumple su promesa?** A medias. Ya no hay saltos y se ve qué falta y qué se ha guardado. La descripción obligatoria, el paso más lento, se quitó después de esta revisión.
 - **Pasos con método favorito:** «+» → importe → descripción → categoría → etiquetas → «Guardar». Sin favorito, uno más.
 
-**Recortes propuestos. Ninguno aplicado: los decide Daniel.**
+**Recortes propuestos. Los decide Daniel.**
 
 | Outcome / problem | Job served | Priority | Status |
 |---|---|---|---|
-| Recorte: que la descripción deje de ser obligatoria. Antes hay que cambiar el título de reserva de las listas, que hoy enseña el tipo interno sin traducir (`expense`) | Apuntarlo al momento | P1 | por decidir |
+| Recorte: la descripción deja de ser obligatoria; sin ella, las listas usan la categoría como título | Apuntarlo al momento | P1 | hecho (2026-12-24) |
 | Recorte: ocultar Evento y Proyecto mientras no exista ninguno | Apuntarlo al momento | P2 | por decidir |
 | Recorte: plegar Notas hasta que se toque | Apuntarlo al momento | P3 | por decidir |
 | Arreglo: probar el alta en un móvil real y medir EXP-001 | Apuntarlo al momento | P1 | pendiente, Daniel |

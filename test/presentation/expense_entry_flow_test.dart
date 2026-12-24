@@ -11,7 +11,9 @@ import 'package:despeses/domain/repositories/category_repository.dart';
 import 'package:despeses/domain/repositories/event_project_repository.dart';
 import 'package:despeses/main.dart';
 import 'package:despeses/presentation/screens/expense_entry/expense_entry_screen.dart';
+import 'package:despeses/presentation/screens/expenses_screen.dart';
 import 'package:despeses/presentation/widgets/amount_input_field.dart';
+import 'package:despeses/presentation/widgets/expense_row.dart';
 import 'package:despeses/presentation/widgets/tag_picker_sheet.dart';
 
 /// Adding a transaction end to end, opened from the Dashboard's add button.
@@ -148,6 +150,35 @@ void main() {
     await openEntry(tester);
     await tapText(tester, 'Project');
     expect(inScreen('Nothing here yet. Create it in Manage › Projects.'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('without a description the category is the title, and it can be searched', (tester) async {
+    await openEntry(tester);
+    await tester.enterText(amountField, '8');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    await tapText(tester, 'Groceries');
+    await tapText(tester, 'Cash');
+    await tapText(tester, 'Save');
+    expect(screen, findsNothing);
+    expect((await db.select(db.expenses).getSingle()).description, isNull);
+
+    final row = find.byType(ExpenseRow);
+    expect(find.descendant(of: row, matching: find.text('Groceries')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('GROCERIES')), findsNothing);
+
+    await tester.tap(find.text('Transactions').first);
+    await settle(tester);
+    final search = find.descendant(of: find.byType(ExpensesScreen), matching: find.byType(TextField));
+    await tester.enterText(search, 'grocer');
+    await settle(tester);
+    expect(find.descendant(of: find.byType(ExpensesScreen), matching: row), findsOneWidget);
+    await tester.enterText(search, 'salary');
+    await settle(tester);
+    expect(find.descendant(of: find.byType(ExpensesScreen), matching: row), findsNothing);
     await close(tester);
   });
 }

@@ -49,11 +49,12 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 | 2026-12-24 | 6 | El aviso al guardar dice importe y categoría | Es lo único que hay que confirmar tras un alta |
 | 2026-12-24 | 6 | «Movimiento» como término para cualquier tipo | Es el que ya usan los avisos en castellano |
 | 2026-12-24 | 9 | Veredicto: sin terminar | Falta la prueba en móvil y decidir los recortes |
+| 2026-12-24 | 9 | La descripción pasa a opcional, con la categoría como título | Decidido por el usuario; sustituye a la decisión de la fase 2 |
 
 ## Next Actions
 
 - [ ] Medir EXP-001 en el móvil: 10 altas antes y 10 después (Daniel)
-- [ ] Decidir los tres recortes de `docs/PRODUCT.md`: descripción opcional, ocultar Evento y Proyecto vacíos, plegar Notas (Daniel)
+- [ ] Decidir los dos recortes que quedan en `docs/PRODUCT.md`: ocultar Evento y Proyecto vacíos, plegar Notas (Daniel)
 - [ ] Probar en el móvil la transición teclado → selector, también en presupuestos, objetivos y recurrentes (Daniel)
 - [ ] Decidir si la pestaña «Transacciones» pasa a «Movimientos» (Daniel)
 - [ ] Repasar los textos nuevos en catalán, francés e italiano: no los ha revisado un hablante nativo (Daniel)

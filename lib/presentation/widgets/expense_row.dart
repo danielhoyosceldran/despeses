@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format/money.dart';
+import '../../core/i18n/transaction_title.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -38,8 +39,10 @@ class ExpenseRow extends ConsumerWidget {
       _ => '-',
     };
     final color = context.amountColorForType(expense.type);
-    final title = expense.description?.isNotEmpty == true ? expense.description! : expense.type;
-    final categoryLabel = _categoryLabel(ref);
+    final category = _categoryLabel(ref);
+    final title = transactionTitle(expense, {?expense.categoryId: ?category}, translations);
+    // Without a description the title already is the category: don't repeat it.
+    final categoryLabel = title == category ? null : category;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),

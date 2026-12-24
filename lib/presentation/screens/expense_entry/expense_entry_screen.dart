@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/i18n/display_name.dart';
+import '../../../core/i18n/transaction_title.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/haptics/haptics.dart';
 import '../../../core/providers/app_providers.dart';
@@ -480,6 +481,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           _openPanel = 'refundLinks';
           _panelContent = ExpenseLinkPickerContent(
             candidates: candidates,
+            categoryLabels: ref.read(categoryLabelsProvider),
             initialSelectedIds: _linkedExpenseIds,
             translations: translations,
             onChanged: (selected) {
@@ -532,10 +534,10 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     return candidates;
   }
 
-  /// Required fields still empty, in filling order.
+  /// Required fields still empty, in filling order. The description is
+  /// optional: without one, lists show the category as the title.
   List<String> get _missingFields => [
         if (_amountCents <= 0) 'amount',
-        if (_descriptionController.text.trim().isEmpty) 'description',
         if (_categoryId == null) 'category',
         if (_paymentMethodId == null) 'paymentMethod',
       ];
@@ -548,8 +550,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     switch (field) {
       case 'amount':
         _openAmountPanel();
-      case 'description':
-        _descriptionFocus.requestFocus();
       default:
         _openStep(field);
     }
@@ -770,9 +770,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   /// Always enabled: pressing it with required fields empty lists them and
-  /// opens the first one. The list tracks the description field directly (via
-  /// [ValueListenableBuilder]) instead of rebuilding the whole screen on every
-  /// keystroke (R4). Amount/category/method already trigger `setState`.
+  /// opens the first one.
   Widget _saveButton(Translations? translations) => FilledButton(
         onPressed: _saving ? null : _save,
         child: Text(translations?.t('common.save') ?? 'Save'),
@@ -792,30 +790,24 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       );
 
   Widget _missingHint(Translations? translations, AppSemanticColors semantic) {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _descriptionController,
-      builder: (context, _, _) {
-        final missing = _missingFields;
-        if (!_showMissing || missing.isEmpty) return const SizedBox.shrink();
-        final names = missing.map((field) => _requiredFieldLabel(translations, field)).join(', ');
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              (translations?.t('expenses.missing_fields') ?? 'Missing: {{fields}}').replaceAll('{{fields}}', names),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: semantic.expense),
-            ),
-          ),
-        );
-      },
+    final missing = _missingFields;
+    if (!_showMissing || missing.isEmpty) return const SizedBox.shrink();
+    final names = missing.map((field) => _requiredFieldLabel(translations, field)).join(', ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          (translations?.t('expenses.missing_fields') ?? 'Missing: {{fields}}').replaceAll('{{fields}}', names),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: semantic.expense),
+        ),
+      ),
     );
   }
 
   String _requiredFieldLabel(Translations? translations, String field) => switch (field) {
         'amount' => translations?.t('expenses.amount') ?? 'Amount',
-        'description' => translations?.t('common.description') ?? 'Description',
         'category' => translations?.t('expenses.category') ?? 'Category',
         _ => translations?.t('expenses.payment_method') ?? 'Payment method',
       };
@@ -855,7 +847,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => _openNextStep('description'),
               decoration: InputDecoration(
-                labelText: translations?.t('common.description') ?? 'Description',
+                labelText: translations?.t('common.description_optional') ?? 'Description (optional)',
                 // Floating, it would straddle the borderless field's edge.
                 floatingLabelBehavior: FloatingLabelBehavior.never,
                 counterText: '',
@@ -915,6 +907,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   /// Read-only summary of the refunds linked to this expense (BL-071): the
   /// refunded total and one row per refund. Links are edited from the refund.
   Widget _buildLinkedRefunds(Translations? translations, AppColors colors, String currency) {
+    final categoryLabels = ref.watch(categoryLabelsProvider);
     final total = _linkedRefunds.fold<int>(0, (sum, r) => sum + r.amount);
     return AppCard(
       clip: true,
@@ -935,7 +928,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             ListTile(
               dense: true,
               visualDensity: const VisualDensity(vertical: -2),
-              title: Text(refund.description ?? (translations?.t('expenses.type_refund') ?? 'Refund')),
+              title: Text(transactionTitle(refund, categoryLabels, translations)),
               subtitle: Text(formatDate(refund.date)),
               trailing: Text(formatMoney(refund.amount, refund.currency)),
             ),

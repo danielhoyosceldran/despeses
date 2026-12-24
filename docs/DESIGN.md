@@ -47,8 +47,8 @@ Pantalla auditada: alta de un movimiento (`expense_entry_screen.dart`). Método:
 | «Guardar» y «Hecho» competían con el mismo peso | Refactoring UI: jerarquía de botones | 2 | «Hecho» secundario | hecho (fase 4) |
 | «Descripción» flotaba montada sobre el borde del campo | Refactoring UI: detalles | 2 | La etiqueta ya no flota | hecho (fase 4) |
 | La primera categoría quedaba cortada por la curva del panel | Refactoring UI: espaciado | 1 | Margen en la lista | hecho (fase 4) |
-| Un movimiento sin descripción aparece en las listas como `expense`, el tipo interno sin traducir (`expense_row.dart`) | Trastienda | 2 | Usar la categoría como título de reserva | pendiente; requisito para hacer opcional la descripción |
-| La descripción es obligatoria en la pantalla, aunque los datos permiten omitirla | Flexibilidad y eficiencia | 2 | Decidir si pasa a opcional | pendiente: decide Daniel |
+| Un movimiento sin descripción aparece en las listas como `expense`, el tipo interno sin traducir (`expense_row.dart`) | Trastienda | 2 | Usar la categoría como título de reserva | hecho: categoría o, si falta, el tipo traducido |
+| La descripción es obligatoria en la pantalla, aunque los datos permiten omitirla | Flexibilidad y eficiencia | 2 | Opcional; la cadena sigue pasando por ella y se salta con «Siguiente» | hecho |
 | Elegir categoría obliga a bajar por el árbol en cada alta, sin recientes | Flexibilidad y eficiencia | 2 | Fila de categorías recientes | pendiente |
 
 **Trunk Test del alta.** Falla en «¿en qué pantalla estoy?»: la cabecera solo muestra la fecha. Lo compensa el selector de tipo, justo debajo. Se acepta; se revisa en la fase 9.
