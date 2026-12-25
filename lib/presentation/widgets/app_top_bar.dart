@@ -25,7 +25,6 @@ class AppTopBar extends ConsumerWidget {
     this.onChangeMonth,
     this.pageController,
     this.monthForPage,
-    this.fallbackPage = 0,
     this.title,
     this.onBack,
     this.actions = const [],
@@ -41,11 +40,9 @@ class AppTopBar extends ConsumerWidget {
 
   /// When [pageController] and [monthForPage] are both set, the month label
   /// tracks the swipe continuously (sliding + revealing the incoming month)
-  /// instead of only flipping on page settle. [fallbackPage] is the page shown
-  /// before the controller is attached (its `initialPage`).
+  /// instead of only flipping on page settle.
   final PageController? pageController;
   final DateTime Function(int page)? monthForPage;
-  final int fallbackPage;
 
   /// When set (and no [month]), the left side shows this display title.
   final String? title;
@@ -116,7 +113,7 @@ class AppTopBar extends ConsumerWidget {
                 ? _SlidingMonthLabel(
                     controller: pageController!,
                     monthForPage: monthForPage!,
-                    fallbackPage: fallbackPage,
+                    month: month!,
                     style: labelStyle,
                   )
                 : _MonthLabel(month!, style: labelStyle),
@@ -205,13 +202,17 @@ class _SlidingMonthLabel extends StatelessWidget {
   const _SlidingMonthLabel({
     required this.controller,
     required this.monthForPage,
-    required this.fallbackPage,
+    required this.month,
     required this.style,
   });
 
   final PageController controller;
   final DateTime Function(int page) monthForPage;
-  final int fallbackPage;
+
+  /// Shown while the controller has no page: before its first layout, and in the
+  /// frame where the page view gets a new position, as on coming back from
+  /// another screen.
+  final DateTime month;
   final TextStyle style;
 
   @override
@@ -222,9 +223,9 @@ class _SlidingMonthLabel extends StatelessWidget {
         return AnimatedBuilder(
           animation: controller,
           builder: (context, _) {
-            var page = fallbackPage.toDouble();
-            if (controller.hasClients && controller.position.haveDimensions) {
-              page = controller.page ?? page;
+            final page = controller.hasClients && controller.position.haveDimensions ? controller.page : null;
+            if (page == null) {
+              return Align(alignment: Alignment.centerLeft, child: _MonthLabel(month, style: style));
             }
             final current = page.round();
             return ClipRect(

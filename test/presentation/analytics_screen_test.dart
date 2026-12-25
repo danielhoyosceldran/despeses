@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:drift/drift.dart' hide isNull, isNotNull, Column;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,10 @@ import 'package:despeses/data/database.dart';
 import 'package:despeses/main.dart';
 import 'package:despeses/presentation/screens/analytics/analytics_detail.dart';
 import 'package:despeses/presentation/screens/analytics/analytics_sections.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:intl/intl.dart';
+import 'package:despeses/presentation/widgets/app_top_bar.dart';
+import 'package:despeses/presentation/screens/dashboard_screen.dart';
 import 'package:despeses/presentation/screens/analytics_screen.dart';
 import 'package:despeses/presentation/widgets/charts/split_bar.dart';
 
@@ -126,6 +131,37 @@ void main() {
     await settle(tester);
     expect(tester.getCenter(button).dx, moreOrLessEquals(right, epsilon: 0.5));
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 11));
+  });
+
+  testWidgets('the header keeps naming the shown month after coming back from another screen', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db)],
+      child: const DespesesApp(),
+    ));
+    await settle(tester);
+    final now = DateTime.now();
+    final previous = DateFormat.MMMM('en').format(DateTime(now.year, now.month - 1));
+
+    for (final (tab, screen) in [('Analytics', AnalyticsScreen), ('Month', DashboardScreen)]) {
+      await tester.tap(find.text(tab).last);
+      await settle(tester);
+      final bar = find.descendant(of: find.byType(screen), matching: find.byType(AppTopBar));
+      await tester.tap(find.descendant(of: bar, matching: find.byIcon(LucideIcons.chevronLeft300)));
+      await settle(tester);
+      Navigator.of(tester.element(bar)).push(CupertinoPageRoute<void>(builder: (_) => const Scaffold(body: Text('Over it'))));
+      await settle(tester);
+      expect(find.text('Over it'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Over it'), findsNothing);
+      final label = tester
+          .widgetList<Text>(find.descendant(of: bar, matching: find.byType(Text)))
+          .firstWhere((text) => (text.style?.color?.a ?? 0) == 1);
+      expect(label.data, startsWith(previous), reason: tab);
+    }
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 11));

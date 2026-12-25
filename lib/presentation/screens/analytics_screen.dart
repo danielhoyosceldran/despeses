@@ -194,7 +194,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> with SingleTi
                           onChangeMonth: _changeMonth,
                           pageController: _pageController,
                           monthForPage: _monthForPage,
-                          fallbackPage: _kInitialPage,
                         )
                       : AppTopBar(title: translations?.t(_section.labelKey()) ?? _section.fallbackLabel()),
                 ),

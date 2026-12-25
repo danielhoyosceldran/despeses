@@ -212,7 +212,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   onChangeMonth: _changeMonth,
                   pageController: _pageController,
                   monthForPage: _monthForPage,
-                  fallbackPage: _kInitialPage,
                   selectionCount: _selectedIds.length,
                   onClearSelection: () => setState(() => _selectedIds.clear()),
                   onDeleteSelection: _deleteSelected,

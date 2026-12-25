@@ -26,7 +26,6 @@ void main() {
               onChangeMonth: (_) {},
               pageController: controller,
               monthForPage: (p) => DateTime(2020, 3 + (p - 10)),
-              fallbackPage: 10,
               showSettings: false,
             ),
             Expanded(

@@ -22,6 +22,7 @@ import 'package:despeses/dev/perf_seed.dart';
 import 'package:despeses/domain/repositories/expense_repository.dart';
 import 'package:despeses/main.dart' as app;
 import 'package:despeses/presentation/screens/analytics/analytics_data_providers.dart';
+import 'package:despeses/presentation/screens/analytics_screen.dart';
 import 'package:despeses/presentation/screens/dashboard_screen.dart';
 import 'package:despeses/presentation/screens/expenses_screen.dart';
 import 'package:despeses/presentation/widgets/day_grouped_list.dart';
@@ -346,6 +347,42 @@ class _Harness {
       await _container.read(categorySectionProvider(args).future);
       await _tester.pump();
       return {'ms': _ms(watch.elapsedMicroseconds)};
+    });
+
+    final screen = find.byType(AnalyticsScreen);
+    final pages = find.descendant(of: screen, matching: find.byType(PageView));
+    final list = find.descendant(of: screen, matching: find.byType(CustomScrollView));
+    await _frames('frames.analytics.scroll', () async {
+      for (var i = 0; i < 4; i++) {
+        await _flingAndRest(list.first, const Offset(0, -400), 3000);
+        await _flingAndRest(list.first, const Offset(0, 400), 3000);
+      }
+      return null;
+    });
+    await _frames('frames.analytics.swipeMonths', () async {
+      for (var i = 0; i < 6; i++) {
+        await _flingAndRest(pages, const Offset(280, 0), 1800);
+      }
+      return null;
+    });
+
+    // Across the screen and back, one move per frame.
+    final button = find.descendant(of: screen, matching: find.byType(FloatingActionButton));
+    final width = _tester.getSize(screen).width;
+    await _frames('frames.analytics.moveButton', () async {
+      for (var i = 0; i < 6; i++) {
+        final from = _tester.getCenter(button);
+        final step = (from.dx > width / 2 ? -1 : 1) * width * 0.65 / 40;
+        final finger = await _tester.startGesture(from);
+        for (var j = 0; j < 40; j++) {
+          await finger.moveBy(Offset(step, 0));
+          await _tester.pump();
+        }
+        await finger.up();
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if ((_tester.getCenter(button).dx - (width - from.dx)).abs() > 1) throw StateError('The button did not change sides');
+      }
+      return null;
     });
   }
 }
