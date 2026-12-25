@@ -6,22 +6,29 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/haptics/haptics.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/fab_side.dart';
 import '../../core/theme/app_theme.dart';
-import '../widgets/amount_text.dart';
+import '../../domain/repositories/analytics/analytics_category.dart' show CategorySlice;
+import '../../domain/repositories/analytics/analytics_history.dart';
 import '../widgets/app_top_bar.dart';
+import '../widgets/canut_art.dart';
+import '../widgets/category_mark.dart';
 import '../widgets/charts/analytics_widgets.dart';
-import '../widgets/charts/donut_chart.dart';
+import '../widgets/charts/breakdown_row.dart';
+import '../widgets/charts/split_bar.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/error_retry.dart';
+import '../widgets/section_surface.dart';
 import 'analytics/analytics_data_providers.dart';
 import 'analytics/analytics_detail.dart';
 import 'analytics/analytics_sections.dart';
+import 'analytics/spending_header.dart';
 
 /// The Analytics sections, in tab-strip order. Category and Tags are the
 /// preferred (default) views and come first.
 enum AnalyticsSection {
   category,
   tags,
-  budgets,
   events,
 }
 
@@ -29,35 +36,31 @@ extension AnalyticsSectionMeta on AnalyticsSection {
   bool get preferred => this == AnalyticsSection.category || this == AnalyticsSection.tags;
 
   /// Whether this section is scoped to a single month: the header shows the
-  /// month pager and the body swipes between months. Events picks an event
-  /// instead, so it shows its title.
+  /// month pager and the body swipes between months. Events aren't, so it
+  /// shows its title.
   bool get monthScoped => this != AnalyticsSection.events;
 
   String labelKey() => switch (this) {
         AnalyticsSection.category => 'analytics.section_category',
         AnalyticsSection.tags => 'analytics.section_tags',
-        AnalyticsSection.budgets => 'analytics.section_budgets',
         AnalyticsSection.events => 'analytics.section_events',
       };
 
   IconData get icon => switch (this) {
         AnalyticsSection.category => LucideIcons.chartPie300,
         AnalyticsSection.tags => LucideIcons.tag300,
-        AnalyticsSection.budgets => LucideIcons.target300,
         AnalyticsSection.events => LucideIcons.calendar300,
       };
 
   String fallbackLabel() => switch (this) {
         AnalyticsSection.category => 'Categories',
         AnalyticsSection.tags => 'Tags',
-        AnalyticsSection.budgets => 'Budgets',
         AnalyticsSection.events => 'Events',
       };
 }
 
-/// Analytics v2: a sectioned screen navigated by a horizontal tab strip.
-/// Month-scoped sections use the [AppTopBar] month pager; Events uses its own
-/// event selector rendered inside the section.
+/// Analytics: a sectioned screen navigated by a floating button. Month-scoped
+/// sections use the [AppTopBar] month pager; Events lists them all.
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
 
@@ -65,7 +68,7 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
   ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
+class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> with SingleTickerProviderStateMixin {
   /// Large enough that the user can't reach either edge in a session; each page
   /// index maps to a calendar-month offset from [_baseMonth].
   static const int _kInitialPage = 6000;
@@ -81,6 +84,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   /// small overlay, not the whole screen + PageView (R1).
   final ValueNotifier<AnalyticsSection?> _preview = ValueNotifier(null);
 
+  /// Raises the coin stacks once, the first time there is something to show.
+  late final AnimationController _growth =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
+
+  late final _view = _MonthView(growth: _growth, onShown: _grow, onMonth: _goToMonth, onRefresh: _onRefresh);
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +101,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   void dispose() {
     _pageController.dispose();
     _preview.dispose();
+    _growth.dispose();
     super.dispose();
   }
 
@@ -100,6 +110,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   void _changeMonth(int delta) {
     final target = (_pageController.page ?? _kInitialPage.toDouble()).round() + delta;
     _pageController.animateToPage(target, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  void _goToMonth(DateTime month) =>
+      _changeMonth((month.year - _month.year) * 12 + month.month - _month.month);
+
+  void _grow() {
+    if (!_growth.isDismissed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_growth.isDismissed) return;
+      MediaQuery.disableAnimationsOf(context) ? _growth.value = 1 : _growth.forward();
+    });
   }
 
   void _onPageChanged(int page) {
@@ -143,9 +164,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final translations = ref.watch(translationsProvider).asData?.value;
     final currency = ref.watch(profileStreamProvider).asData?.value.currency ?? 'EUR';
 
+    final onLeft = ref.watch(sectionFabOnLeftProvider);
+    final sky = skyOf(context);
+
     return Scaffold(
+      floatingActionButtonLocation:
+          onLeft ? FloatingActionButtonLocation.startFloat : FloatingActionButtonLocation.endFloat,
+      // The button travels across by itself, from where the finger leaves it.
+      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
       floatingActionButton: _SectionFab(
         section: _section,
+        onLeft: onLeft,
+        onMove: (left) => ref.read(sectionFabOnLeftProvider.notifier).set(left),
         onTap: () => _openSectionMenu(translations),
         onSelect: _selectSection,
         onPreview: _onPreview,
@@ -154,16 +184,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         children: [
           Column(
             children: [
-              if (_section.monthScoped)
-                AppTopBar(
-                  month: _month,
-                  onChangeMonth: _changeMonth,
-                  pageController: _pageController,
-                  monthForPage: _monthForPage,
-                  fallbackPage: _kInitialPage,
-                )
-              else
-                AppTopBar(title: translations?.t(_section.labelKey()) ?? _section.fallbackLabel()),
+              SectionSurface(
+                color: sky.bg,
+                child: Theme(
+                  data: AppTheme.onHero(Theme.of(context), sky),
+                  child: _section.monthScoped
+                      ? AppTopBar(
+                          month: _month,
+                          onChangeMonth: _changeMonth,
+                          pageController: _pageController,
+                          monthForPage: _monthForPage,
+                          fallbackPage: _kInitialPage,
+                        )
+                      : AppTopBar(title: translations?.t(_section.labelKey()) ?? _section.fallbackLabel()),
+                ),
+              ),
               Expanded(
                 // Month-scoped sections live in a swipeable [PageView] (swipe
                 // left/right = prev/next month, tracked by the header label).
@@ -175,11 +210,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
                     final month = _section.monthScoped ? _monthForPage(index) : _month;
+                    if (_section.monthScoped) {
+                      return _MonthSection(
+                        key: ValueKey(month),
+                        month: month,
+                        currency: currency,
+                        section: _section,
+                        view: _view,
+                      );
+                    }
                     return RefreshIndicator(
                       onRefresh: _onRefresh,
+                      edgeOffset: AppSpacing.md,
                       color: context.appColors.accent,
                       backgroundColor: context.appColors.surface,
-                      child: _buildSection(month, currency, translations),
+                      child: EventsSection(currency: currency),
                     );
                   },
                 ),
@@ -214,19 +259,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     );
   }
 
-  Widget _buildSection(DateTime month, String currency, Translations? translations) {
-    switch (_section) {
-      case AnalyticsSection.category:
-        return _CategorySection(month: month, currency: currency);
-      case AnalyticsSection.tags:
-        return _TagsSection(month: month, currency: currency);
-      case AnalyticsSection.budgets:
-        return BudgetsSection(month: month, currency: currency);
-      case AnalyticsSection.events:
-        return EventsSection(currency: currency);
-    }
-  }
-
   Future<void> _onRefresh() async {
     ref.read(hapticsProvider).light();
     ref.read(analyticsStalenessProvider).consume();
@@ -234,24 +266,32 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   }
 }
 
-/// Section-navigation FAB with two drag gestures:
-/// - **vertical** steps through every section one at a time (up = next, down =
-///   previous), and
-/// - **horizontal left** toggles between the two **preferred** sections
-///   (Categories ↔ Tags).
+/// Section-navigation FAB. Tap opens the [_SectionMenu]; dragging it:
+/// - **vertically** steps through every section one at a time (up = next, down =
+///   previous);
+/// - **a little towards the other side** toggles between the two **preferred**
+///   sections (Categories ↔ Tags);
+/// - **past the middle of the screen** moves the button to that side, where it
+///   stays.
 ///
-/// Tap opens the [_SectionMenu]. The vertical/horizontal recognizers are
-/// distinct so a drag commits to one axis; neither collides with the body's own
-/// horizontal month swipe (that lives in the [PageView], not on the FAB).
+/// The vertical/horizontal recognizers are distinct so a drag commits to one
+/// axis; neither collides with the body's own horizontal month swipe (that lives
+/// in the [PageView], not on the FAB).
 class _SectionFab extends ConsumerStatefulWidget {
   const _SectionFab({
     required this.section,
+    required this.onLeft,
+    required this.onMove,
     required this.onTap,
     required this.onSelect,
     required this.onPreview,
   });
 
   final AnalyticsSection section;
+  final bool onLeft;
+
+  /// Asks for the button to live on the left, or on the right.
+  final ValueChanged<bool> onMove;
   final VoidCallback onTap;
   final ValueChanged<AnalyticsSection> onSelect;
 
@@ -269,8 +309,11 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
   /// Signed drag distance past this (in either sense) arms a switch.
   static const double _kDragStep = 24;
 
-  /// The FAB follows the finger ever more slowly, never past this.
+  /// Vertically, and beyond its side, the FAB follows the finger ever more
+  /// slowly and never past this.
   static const double _kMaxFollow = 28;
+
+  static const double _kSize = 56;
 
   /// Slightly underdamped: a small settle when the FAB goes home.
   static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 420, ratio: 0.8);
@@ -291,7 +334,16 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
   /// Signed distance along the active axis (dy for vertical, dx for horizontal).
   double _drag = 0;
 
+  /// Whether the finger is past the middle of the screen, on the other side.
+  bool _crossed = false;
+
   bool get _dragging => _axis != _DragAxis.none;
+
+  /// Sense of the other side.
+  int get _across => widget.onLeft ? 1 : -1;
+
+  /// Between the places it has on each side.
+  double get _travel => MediaQuery.sizeOf(context).width - _kSize - 2 * kFloatingActionButtonMargin;
 
   @override
   void dispose() {
@@ -301,8 +353,7 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
 
   AnalyticsSection _sectionAt(int offset) {
     const values = AnalyticsSection.values;
-    final i = (widget.section.index + offset) % values.length;
-    return values[i < 0 ? i + values.length : i];
+    return values[(widget.section.index + offset) % values.length];
   }
 
   /// The other preferred section (defaults to the first preferred when the
@@ -311,13 +362,14 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
       widget.section == _preferred.first ? _preferred.last : _preferred.first;
 
   /// The section the current drag would land on; equals the current section
-  /// while below the arm threshold (so the FAB shows its own icon).
+  /// while below the arm threshold, or past the middle (so the FAB shows its
+  /// own icon).
   AnalyticsSection get _target {
     if (_axis == _DragAxis.vertical) {
       if (_drag <= -_kDragStep) return _sectionAt(1); // up → next
       if (_drag >= _kDragStep) return _sectionAt(-1); // down → previous
-    } else if (_axis == _DragAxis.horizontal) {
-      if (_drag <= -_kDragStep) return _otherPreferred; // left → toggle preferred
+    } else if (_axis == _DragAxis.horizontal && !_crossed) {
+      if (_drag * _across >= _kDragStep) return _otherPreferred;
     }
     return widget.section;
   }
@@ -328,33 +380,54 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
     setState(() {
       _axis = _followAxis = axis;
       _drag = 0;
+      _crossed = false;
     });
     _emitPreview();
   }
 
-  void _update(double delta) {
-    final before = _target;
-    _drag += delta;
-    _follow.value = _kMaxFollow * _drag / (_drag.abs() + _kMaxFollow);
+  static double _resisted(double drag) => _kMaxFollow * drag / (drag.abs() + _kMaxFollow);
+
+  void _update(DragUpdateDetails details) {
+    final before = (_target, _crossed);
+    if (_axis == _DragAxis.vertical) {
+      _drag += details.delta.dy;
+      _follow.value = _resisted(_drag);
+    } else {
+      _drag += details.delta.dx;
+      // With the finger from one side to the other, and hardly beyond.
+      final along = _drag * _across;
+      final reach = along.clamp(0.0, _travel);
+      _follow.value = _across * (reach + _resisted(along - reach));
+      final middle = MediaQuery.sizeOf(context).width / 2;
+      _crossed = widget.onLeft ? details.globalPosition.dx > middle : details.globalPosition.dx < middle;
+    }
     // The button only looks different when the target changes.
-    if (_target == before) return;
+    if ((_target, _crossed) == before) return;
     ref.read(hapticsProvider).selection();
     setState(() {});
     _emitPreview();
   }
 
-  void _end({bool cancelled = false}) {
+  void _end({double velocity = 0, bool cancelled = false}) {
     if (!_dragging) return;
     final target = cancelled ? widget.section : _target;
+    final moves = _crossed && !cancelled;
+    if (moves) {
+      // Its new place is home from now on: same spot on screen, measured from
+      // the other side.
+      _follow.value -= _across * _travel;
+      widget.onMove(!widget.onLeft);
+    }
     setState(() {
       _axis = _DragAxis.none;
       _drag = 0;
+      _crossed = false;
     });
     _emitPreview();
     if (MediaQuery.disableAnimationsOf(context)) {
       _follow.value = 0;
     } else {
-      _follow.animateWith(SpringSimulation(_spring, _follow.value, 0, 0));
+      _follow.animateWith(SpringSimulation(_spring, _follow.value, 0, moves ? velocity : 0));
     }
     if (target != widget.section) widget.onSelect(target);
   }
@@ -374,12 +447,12 @@ class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProvi
     return RepaintBoundary(
       child: GestureDetector(
       onVerticalDragStart: (_) => _start(_DragAxis.vertical),
-      onVerticalDragUpdate: (d) => _update(d.delta.dy),
+      onVerticalDragUpdate: _update,
       onVerticalDragEnd: (_) => _end(),
       onVerticalDragCancel: () => _end(cancelled: true),
       onHorizontalDragStart: (_) => _start(_DragAxis.horizontal),
-      onHorizontalDragUpdate: (d) => _update(d.delta.dx),
-      onHorizontalDragEnd: (_) => _end(),
+      onHorizontalDragUpdate: _update,
+      onHorizontalDragEnd: (d) => _end(velocity: d.primaryVelocity ?? 0),
       onHorizontalDragCancel: () => _end(cancelled: true),
       child: AnimatedScale(
         scale: armed ? 1.12 : 1,
@@ -518,156 +591,255 @@ class _SectionMenuRow extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Preferred views: Category + Tags (ported from Analytics v1 onto the v2 engine)
-// ---------------------------------------------------------------------------
-
-/// Root category level: donut of the root categories with the month total in
-/// the hole, then a breakdown card. Any slice or row opens its detail
-/// ([CategoryDetailScreen]: subcategories + transactions).
-class _CategorySection extends ConsumerWidget {
-  const _CategorySection({required this.month, required this.currency});
+/// Page of a month: the sky header with its spending, then its [content].
+class _MonthSection extends ConsumerWidget {
+  const _MonthSection({super.key, required this.month, required this.currency, required this.view, required this.section});
 
   final DateTime month;
   final String currency;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final args = (month: month, currency: currency, parentId: null);
-    return ref.watch(categorySectionProvider(args)).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => ErrorRetry(
-        onRetry: () => ref.invalidate(categorySectionProvider(args)),
-        message: ref.read(translationsProvider).asData?.value.t('analytics.error_section') ?? 'Could not load this section.',
-      ),
-      data: (data) {
-        final colors = context.appColors;
-        final t = data.translations;
-        final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents);
-        final count = data.slices.fold<int>(0, (s, e) => s + e.count);
-
-        if (data.slices.isEmpty) {
-          return AnalyticsEmpty(t.t('analytics.empty_category'), title: t.t('analytics.section_category'));
-        }
-
-        void open(int i) {
-          final c = data.categoryById[data.slices[i].categoryId];
-          if (c != null) CategoryDetailScreen.push(context, month: month, currency: currency, breadcrumb: [c]);
-        }
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
-          children: [
-            DetailSectionHeader(t.t('analytics.section_category'), info: t.t('analytics_info.category_donut')),
-            const SizedBox(height: AppSpacing.sm),
-            DonutChart(
-              slices: donutSlices(context, [for (final slice in data.slices) slice.amountCents]),
-              center: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AmountText(
-                    amountCents: total,
-                    currency: currency,
-                    style: appDisplay(colors, fontSize: 28),
-                    quietDecimals: false,
-                  ),
-                  Text(transactionCountLabel(t, count), style: appHeaderStyle(colors)),
-                ],
-              ),
-              onTap: open,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            for (var i = 0; i < data.slices.length; i++)
-              BreakdownRow(
-                color: context.dataColors.at(i),
-                label: data.labels[data.slices[i].categoryId] ?? '',
-                amount: formatAmount(data.slices[i].amountCents, currency),
-                share: total == 0 ? 0 : data.slices[i].amountCents.abs() / total,
-                meta: transactionCountLabel(t, data.slices[i].count),
-                onTap: () => open(i),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Tag donut + breakdown card; any slice or row opens its [TagDetailScreen].
-class _TagsSection extends ConsumerWidget {
-  const _TagsSection({required this.month, required this.currency});
-
-  final DateTime month;
-  final String currency;
+  final _MonthView view;
+  final AnalyticsSection section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final args = (month: month, currency: currency);
-    return ref.watch(tagSectionProvider(args)).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => ErrorRetry(
-        onRetry: () => ref.invalidate(tagSectionProvider(args)),
-        message: ref.read(translationsProvider).asData?.value.t('analytics.error_section') ?? 'Could not load this section.',
+    final categoryArgs = (month: month, currency: currency, parentId: null);
+    final t = ref.watch(translationsProvider).asData?.value;
+    final history = ref.watch(spendingHistoryProvider(args));
+    final byCategory = section == AnalyticsSection.category;
+    final data = byCategory ? ref.watch(categorySectionProvider(categoryArgs)) : ref.watch(tagSectionProvider(args));
+
+    if (history.hasValue) view.onShown();
+
+    final List<Widget> content;
+    if (history.hasError || data.hasError) {
+      content = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: ErrorRetry(
+            onRetry: () {
+              ref.invalidate(spendingHistoryProvider(args));
+              byCategory ? ref.invalidate(categorySectionProvider(categoryArgs)) : ref.invalidate(tagSectionProvider(args));
+            },
+            message: t?.t('analytics.error_section') ?? 'Could not load this section.',
+          ),
+        ),
+      ];
+    } else if (!history.hasValue || !data.hasValue) {
+      content = const [
+        SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+      ];
+    } else {
+      final rows = switch (data.value) {
+        final CategorySectionData d => _categoryRows(context, ref, d, history.value!),
+        final TagSectionData d => _tagRows(context, d),
+        _ => const <Widget>[],
+      };
+      content = [
+        if (rows.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            sliver: SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                t?.t(byCategory ? 'analytics.empty_category' : 'analytics.empty_tag') ?? '',
+                scene: CanutScene.empty,
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.fabClearance),
+            sliver: SliverList.list(children: rows),
+          ),
+      ];
+    }
+
+    return RefreshIndicator(
+      onRefresh: view.onRefresh,
+      edgeOffset: SpendingHeader.heightOf(context),
+      color: context.appColors.accent,
+      backgroundColor: context.appColors.surface,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SpendingHeader(
+            history: history.valueOrNull,
+            currency: currency,
+            translations: t,
+            growth: view.growth,
+            onMonth: view.onMonth,
+          ),
+          ...content,
+        ],
       ),
-      data: (data) {
-        final colors = context.appColors;
-        final t = data.translations;
-        if (data.slices.isEmpty) {
-          return AnalyticsEmpty(t.t('analytics.empty_tag'), title: t.t('analytics.section_tags'));
-        }
-        final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents.abs());
+    );
+  }
 
-        void open(int i) {
-          final slice = data.slices[i];
-          TagDetailScreen.push(context, month: month, currency: currency, tagId: slice.tagId, label: data.labels[slice.tagId] ?? '');
-        }
+  /// What moved the most, then every category with its difference from the
+  /// average. What the categories leave out closes the list, so that it adds up
+  /// to the header's figure.
+  List<Widget> _categoryRows(BuildContext context, WidgetRef ref, CategorySectionData data, SpendingHistory history) {
+    final t = data.translations;
+    final marks = ref.watch(categoryMarksProvider);
+    final uncategorized = history.uncategorized;
+    final changes = history.changes(data.subtrees);
+    if (data.slices.isEmpty && uncategorized == 0 && changes.isEmpty) return const [];
+    final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents) + uncategorized;
+    double shareOf(int cents) => total == 0 ? 0 : cents / total;
+    Color colorOf(String id) => marks[id]?.colorIn(context) ?? context.dataColors.rest;
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
-          children: [
-            DetailSectionHeader(t.t('analytics.section_tags'), info: t.t('analytics_info.tags_donut')),
-            const SizedBox(height: AppSpacing.sm),
-            DonutChart(
-              slices: donutSlices(context, [for (final slice in data.slices) slice.amountCents]),
-              center: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AmountText(
-                    amountCents: total,
-                    currency: currency,
-                    style: appDisplay(colors, fontSize: 28),
-                    quietDecimals: false,
-                  ),
-                  Text(t.t('analytics.tags_label'), style: appHeaderStyle(colors)),
-                ],
-              ),
-              onTap: open,
+    String? comparison(CategorySlice slice) {
+      final average = history.averageOf(data.subtrees[slice.categoryId] ?? {slice.categoryId});
+      if (average == null) return null;
+      final change = slice.amountCents - average;
+      // Less than one unit away is on it.
+      if (change.abs() < 100) return t.t('analytics.on_average');
+      return t
+          .t(change > 0 ? 'analytics.over_average' : 'analytics.under_average')
+          .replaceAll('{{amount}}', formatAmount(change.abs(), currency));
+    }
+
+    return [
+      if (changes.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, AppSpacing.xs),
+          child: Text(t.t('analytics.changes'), style: Theme.of(context).textTheme.bodySmall),
+        ),
+        for (final (id, change) in changes)
+          _ChangeLine(
+            name: data.labels[id] ?? '',
+            text: t
+                .t(change > 0 ? 'analytics.change_more' : 'analytics.change_less')
+                .replaceAll('{{amount}}', formatAmount(change.abs(), currency)),
+            up: change > 0,
+          ),
+      ],
+      if (data.slices.isNotEmpty || uncategorized != 0) ...[
+        DetailSectionHeader(t.t('analytics.section_category'), info: t.t('analytics_info.category_split')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, AppSpacing.smMd),
+          child: SplitBar([
+            for (final slice in data.slices) (slice.amountCents, colorOf(slice.categoryId)),
+            if (uncategorized > 0) (uncategorized, context.dataColors.rest),
+          ]),
+        ),
+        for (final slice in data.slices)
+          BreakdownRow(
+            leading: CategoryMark(marks[slice.categoryId]),
+            label: data.labels[slice.categoryId] ?? '',
+            amount: formatAmount(slice.amountCents, currency),
+            share: shareOf(slice.amountCents),
+            meta: comparison(slice),
+            onTap: () {
+              final category = data.categoryById[slice.categoryId];
+              if (category == null) return;
+              CategoryDetailScreen.push(context, month: month, currency: currency, breadcrumb: [category]);
+            },
+          ),
+        if (uncategorized != 0)
+          BreakdownRow(
+            leading: const CategoryMark(null),
+            label: t.t('analytics.no_category'),
+            amount: formatAmount(uncategorized, currency),
+            share: shareOf(uncategorized),
+          ),
+      ],
+      if (history.refunds != 0)
+        BreakdownRow(
+          leading: const CategoryMark(null, icon: LucideIcons.undo2300),
+          label: t.t('analytics.refunds'),
+          amount: formatAmount(-history.refunds, currency),
+        ),
+    ];
+  }
+
+  List<Widget> _tagRows(BuildContext context, TagSectionData data) {
+    if (data.slices.isEmpty) return const [];
+    final t = data.translations;
+    final palette = context.dataColors;
+    final own = palette.series.length;
+    final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents.abs());
+    final rest = data.slices.skip(own).fold<int>(0, (s, e) => s + e.amountCents.abs());
+    return [
+      DetailSectionHeader(t.t('analytics.section_tags'), info: t.t('analytics_info.tags_split')),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, AppSpacing.smMd),
+        child: SplitBar([
+          for (final (i, slice) in data.slices.take(own).indexed) (slice.amountCents.abs(), palette.series[i]),
+          if (rest > 0) (rest, palette.rest),
+        ]),
+      ),
+      for (final (i, slice) in data.slices.indexed)
+        BreakdownRow(
+          color: palette.at(i),
+          label: data.labels[slice.tagId] ?? '',
+          amount: formatAmount(slice.amountCents, currency),
+          share: total == 0 ? 0 : slice.amountCents.abs() / total,
+          // Savings aren't spending: shown apart, outside the bar.
+          meta: [
+            transactionCountLabel(t, slice.count),
+            if (slice.savingsCents != 0)
+              '${t.t('expenses.type_ahorro')}: ${formatAmount(slice.savingsCents, currency)}',
+          ].join(' · '),
+          onTap: () => TagDetailScreen.push(
+            context,
+            month: month,
+            currency: currency,
+            tagId: slice.tagId,
+            label: data.labels[slice.tagId] ?? '',
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, 0),
+        child: Text(t.t('analytics.tag_disclaimer'), style: Theme.of(context).textTheme.bodySmall),
+      ),
+    ];
+  }
+}
+
+/// What a month's page needs from the screen.
+class _MonthView {
+  const _MonthView({required this.growth, required this.onShown, required this.onMonth, required this.onRefresh});
+
+  final Animation<double> growth;
+
+  /// The figures are on screen: the stacks may rise.
+  final VoidCallback onShown;
+  final ValueChanged<DateTime> onMonth;
+  final Future<void> Function() onRefresh;
+}
+
+/// One category that is away from its average.
+class _ChangeLine extends StatelessWidget {
+  const _ChangeLine({required this.name, required this.text, required this.up});
+
+  final String name;
+  final String text;
+  final bool up;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelLarge!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Icon(up ? LucideIcons.trendingUp300 : LucideIcons.trendingDown300, size: 20, color: context.appColors.textMuted),
+          const SizedBox(width: AppSpacing.smMd),
+          // The amount goes under a name it doesn't fit beside.
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.md,
+              children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                Text(text, style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              ],
             ),
-            const SizedBox(height: AppSpacing.lg),
-            for (var i = 0; i < data.slices.length; i++)
-              BreakdownRow(
-                color: context.dataColors.at(i),
-                label: data.labels[data.slices[i].tagId] ?? '',
-                amount: formatAmount(data.slices[i].amountCents, currency),
-                share: total == 0 ? 0 : data.slices[i].amountCents.abs() / total,
-                // Savings aren't spending: shown apart, outside the donut.
-                meta: [
-                  transactionCountLabel(t, data.slices[i].count),
-                  if (data.slices[i].savingsCents != 0)
-                    '${t.t('expenses.type_ahorro')}: ${formatAmount(data.slices[i].savingsCents, currency)}',
-                ].join(' · '),
-                onTap: () => open(i),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, 0),
-              child: Text(
-                t.t('analytics.tag_disclaimer'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
   }
 }

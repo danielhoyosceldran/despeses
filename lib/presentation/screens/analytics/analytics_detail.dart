@@ -11,11 +11,13 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/canut_art.dart';
+import '../../widgets/category_mark.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/charts/analytics_widgets.dart';
-import '../../widgets/charts/donut_chart.dart';
+import '../../widgets/charts/breakdown_row.dart';
+import '../../widgets/charts/month_stacks.dart';
 import '../../widgets/day_grouped_list.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/expense_row.dart';
@@ -149,6 +151,52 @@ class DetailSectionHeader extends StatelessWidget {
   }
 }
 
+/// The months around the one of a detail, in [color], with their [average].
+class _MonthByMonth extends StatelessWidget {
+  const _MonthByMonth({
+    required this.totals,
+    required this.average,
+    required this.month,
+    required this.currency,
+    required this.color,
+    required this.translations,
+    required this.onMonth,
+  });
+
+  final List<(DateTime, int)> totals;
+  final int? average;
+  final DateTime month;
+  final String currency;
+  final Color color;
+  final Translations? translations;
+  final ValueChanged<DateTime> onMonth;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          DetailSectionHeader(
+            translations?.t('analytics.month_by_month') ?? 'Month by month',
+            trailing: average == null
+                ? null
+                : (translations?.t('analytics.monthly_average') ?? '{{amount}} on average')
+                    .replaceAll('{{amount}}', formatAmount(average!, currency)),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: MonthStacks(
+              totals: totals,
+              selected: month,
+              currency: currency,
+              color: color,
+              restColor: Color.lerp(color, context.appColors.bg, 0.65)!,
+              onTap: onMonth,
+            ),
+          ),
+        ],
+      );
+}
+
 /// Transactions grouped under a per-day header (newest day first). Each row
 /// opens the transaction for editing.
 class TransactionsByDay extends ConsumerWidget {
@@ -185,10 +233,13 @@ class TransactionsByDay extends ConsumerWidget {
   }
 }
 
-Widget _detailScaffold(BuildContext context, {required String title, required Widget body}) => Scaffold(
+Widget detailScaffold({required String title, required Widget body}) => Scaffold(
       body: Column(
         children: [
-          AppTopBar(title: title, onBack: () => Navigator.of(context).maybePop(), showSettings: false),
+          Builder(
+            builder: (context) =>
+                AppTopBar(title: title, onBack: () => Navigator.of(context).maybePop(), showSettings: false),
+          ),
           Expanded(child: body),
         ],
       ),
@@ -200,7 +251,7 @@ Widget _detailScaffold(BuildContext context, {required String title, required Wi
 /// breakdown when it has children with spend, and every transaction in its
 /// subtree. Pushed as a real route so the OS back gesture steps back up the
 /// tree; tapping a subcategory pushes another instance.
-class CategoryDetailScreen extends ConsumerWidget {
+class CategoryDetailScreen extends ConsumerStatefulWidget {
   const CategoryDetailScreen({super.key, required this.month, required this.currency, required this.breadcrumb});
 
   final DateTime month;
@@ -216,7 +267,19 @@ class CategoryDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CategoryDetailScreen> createState() => _CategoryDetailScreenState();
+}
+
+class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
+  late DateTime _month = widget.month;
+
+  /// Last month shown, kept while the next one loads.
+  Widget? _body;
+
+  @override
+  Widget build(BuildContext context) {
+    final month = _month;
+    final CategoryDetailScreen(:currency, :breadcrumb) = widget;
     final t = ref.watch(translationsProvider).asData?.value;
     String name(Category c) => t == null ? c.name : displayNameFor(t, name: c.name, isDefault: c.isDefault);
     final category = breadcrumb.last;
@@ -224,24 +287,31 @@ class CategoryDetailScreen extends ConsumerWidget {
     final txArgs = (month: month, currency: currency, categoryId: category.id);
     final slicesAsync = ref.watch(categorySectionProvider(slicesArgs));
     final txAsync = ref.watch(categoryTransactionsProvider(txArgs));
+    final historyArgs = (month: month, currency: currency);
+    final historyAsync = ref.watch(spendingHistoryProvider(historyArgs));
+    final all = ref.watch(categoriesListProvider).valueOrNull ?? const <Category>[];
+    final mark = ref.watch(categoryMarksProvider.select((marks) => marks[category.id]));
 
     Widget body;
-    if (slicesAsync.hasError || txAsync.hasError) {
+    if (slicesAsync.hasError || txAsync.hasError || historyAsync.hasError) {
       body = ErrorRetry(
         onRetry: () {
           ref.invalidate(categorySectionProvider(slicesArgs));
           ref.invalidate(categoryTransactionsProvider(txArgs));
+          ref.invalidate(spendingHistoryProvider(historyArgs));
         },
         message: t?.t('analytics.error_section') ?? 'Could not load this section.',
       );
-    } else if (!slicesAsync.hasValue || !txAsync.hasValue) {
-      body = const Center(child: CircularProgressIndicator());
+    } else if (!slicesAsync.hasValue || !txAsync.hasValue || !historyAsync.hasValue) {
+      body = _body ?? const Center(child: CircularProgressIndicator());
     } else {
       final data = slicesAsync.value!;
       final expenses = txAsync.value!;
+      final history = historyAsync.value!;
+      final ids = categorySubtree(category.id, all);
       final total = expenses.fold<int>(0, (s, e) => s + e.amount);
       final sliceTotal = data.slices.fold<int>(0, (s, e) => s + e.amountCents);
-      body = ListView(
+      body = _body = ListView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xxl),
         children: [
           // Where it hangs from; the title already names it.
@@ -258,6 +328,15 @@ class CategoryDetailScreen extends ConsumerWidget {
               _countAndAverage(t, expenses.length, expenses.isEmpty ? null : (total / expenses.length).round(), currency),
             ],
           ),
+          _MonthByMonth(
+            totals: [for (final m in history.months) (m, history.categoriesIn(m, ids))],
+            average: history.monthlyAverageOf(ids),
+            month: month,
+            currency: currency,
+            color: mark?.colorIn(context) ?? context.appColors.accent,
+            translations: t,
+            onMonth: (m) => setState(() => _month = m),
+          ),
           if (data.slices.isNotEmpty) ...[
             DetailSectionHeader(t?.t('analytics.subcategories') ?? 'Subcategories'),
             for (final slice in data.slices)
@@ -266,7 +345,7 @@ class CategoryDetailScreen extends ConsumerWidget {
                 amount: formatAmount(slice.amountCents, currency),
                 share: sliceTotal == 0 ? 0 : slice.amountCents / sliceTotal,
                 meta: transactionCountLabel(t, slice.count),
-                onTap: () => _open(context, data.categoryById[slice.categoryId]),
+                onTap: () => _open(data.categoryById[slice.categoryId]),
               ),
           ],
           DetailSectionHeader(
@@ -277,12 +356,17 @@ class CategoryDetailScreen extends ConsumerWidget {
         ],
       );
     }
-    return _detailScaffold(context, title: name(category), body: body);
+    return detailScaffold(title: name(category), body: body);
   }
 
-  void _open(BuildContext context, Category? child) {
+  void _open(Category? child) {
     if (child == null) return;
-    push(context, month: month, currency: currency, breadcrumb: [...breadcrumb, child]);
+    CategoryDetailScreen.push(
+      context,
+      month: _month,
+      currency: widget.currency,
+      breadcrumb: [...widget.breadcrumb, child],
+    );
   }
 }
 
@@ -290,7 +374,7 @@ class CategoryDetailScreen extends ConsumerWidget {
 
 /// One tag for one month: summary (spent, savings apart), spend by category
 /// and every transaction carrying the tag.
-class TagDetailScreen extends ConsumerWidget {
+class TagDetailScreen extends ConsumerStatefulWidget {
   const TagDetailScreen({super.key, required this.month, required this.currency, required this.tagId, required this.label});
 
   final DateTime month;
@@ -305,11 +389,25 @@ class TagDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TagDetailScreen> createState() => _TagDetailScreenState();
+}
+
+class _TagDetailScreenState extends ConsumerState<TagDetailScreen> {
+  late DateTime _month = widget.month;
+
+  /// Last month shown, kept while the next one loads.
+  Widget? _body;
+
+  @override
+  Widget build(BuildContext context) {
+    final month = _month;
+    final TagDetailScreen(:currency, :tagId, :label) = widget;
     final t = ref.watch(translationsProvider).asData?.value;
     final args = (month: month, currency: currency, tagId: tagId);
+    final totals = ref.watch(tagHistoryProvider(args)).valueOrNull;
+    final history = ref.watch(spendingHistoryProvider((month: month, currency: currency))).valueOrNull;
     final body = ref.watch(tagDetailProvider(args)).when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => _body ?? const Center(child: CircularProgressIndicator()),
           error: (_, _) => ErrorRetry(
             onRetry: () => ref.invalidate(tagDetailProvider(args)),
             message: t?.t('analytics.error_section') ?? 'Could not load this section.',
@@ -317,7 +415,7 @@ class TagDetailScreen extends ConsumerWidget {
           data: (d) {
             final spendCount = d.expenses.where((e) => e.type == 'expense').length;
             final byCategoryTotal = d.byCategory.fold<int>(0, (s, e) => s + e.amountCents);
-            return ListView(
+            return _body = ListView(
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xxl),
               children: [
                 DetailSummary(
@@ -331,6 +429,16 @@ class TagDetailScreen extends ConsumerWidget {
                   savingsCents: d.savings,
                   translations: t,
                 ),
+                if (totals != null)
+                  _MonthByMonth(
+                    totals: totals,
+                    average: history?.monthlyAverage(totals),
+                    month: month,
+                    currency: currency,
+                    color: context.appColors.accent,
+                    translations: t,
+                    onMonth: (m) => setState(() => _month = m),
+                  ),
                 if (d.byCategory.isNotEmpty) ...[
                   DetailSectionHeader(t?.t('analytics.by_category') ?? 'By category'),
                   for (final slice in d.byCategory)
@@ -350,6 +458,6 @@ class TagDetailScreen extends ConsumerWidget {
             );
           },
         );
-    return _detailScaffold(context, title: label, body: body);
+    return detailScaffold(title: label, body: body);
   }
 }

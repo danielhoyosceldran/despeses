@@ -7,6 +7,7 @@ import '../../domain/backup/backup_service.dart';
 import '../../domain/repositories/analytics/analytics_budgets.dart';
 import '../../domain/repositories/analytics/analytics_category.dart';
 import '../../domain/repositories/analytics/analytics_events.dart';
+import '../../domain/repositories/analytics/analytics_history.dart';
 import '../../domain/repositories/analytics/analytics_tags.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/category_repository.dart';
@@ -120,6 +121,9 @@ final tagAnalyticsProvider = Provider<TagAnalytics>(
 );
 final eventAnalyticsProvider = Provider<EventAnalytics>(
   (ref) => EventAnalytics(ref.watch(databaseProvider)),
+);
+final historyAnalyticsProvider = Provider<HistoryAnalytics>(
+  (ref) => HistoryAnalytics(ref.watch(databaseProvider)),
 );
 final budgetAnalyticsProvider = Provider<BudgetAnalytics>(
   (ref) => BudgetAnalytics(ref.watch(budgetRepositoryProvider)),

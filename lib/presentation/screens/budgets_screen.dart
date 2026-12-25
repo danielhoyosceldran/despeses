@@ -293,6 +293,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         .toList();
     final visible = inTab.where((b) => _matches(b.name)).toList();
     final over = context.semanticColors.over;
+    final pace = ref.read(budgetAnalyticsProvider);
 
     final marks = ref.watch(categoryMarksProvider);
     Color colorOf(Budget b) => marks[b.categoryId]?.colorIn(context) ?? context.appColors.accent;
@@ -318,6 +319,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         final budget = visible[index];
         final spent = progress.spent[budget.id] ?? 0;
         final left = budget.amount - spent;
+        final projected = _showActiveOnly && spent > 0 ? pace.paceOf(budget, spent, asOf: now).projectedEndCents : null;
         return TargetRow(
           name: budget.name,
           detail: tr('budgets.spent_of')
@@ -329,6 +331,12 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           ratio: ratioOf(budget),
           barColor: left < 0 ? over : colorOf(budget),
           leading: BudgetMark(budget),
+          // Where it is heading at this pace; on the last day, it is there.
+          note: projected == null || projected == spent
+              ? null
+              : tr(budget.budgetType == 'monthly' ? 'budgets.projected_month' : 'budgets.projected_end')
+                  .replaceAll('{{amount}}', formatMoney(projected, budget.currency)),
+          noteColor: projected != null && projected > budget.amount ? over : null,
           selectionMode: _selectionMode,
           selected: _selectedIds.contains(budget.id),
           onLongPress: () => _toggleSelection(budget.id),

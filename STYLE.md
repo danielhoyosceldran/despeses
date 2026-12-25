@@ -13,7 +13,7 @@ bold ink figures, space instead of boxes, and one brand hue, **forest green**,
 for actions. Buttons are flat. Light and volume belong to the Dashboard's green
 hero and to the **canut figures** (tubes, coins, balls: a "canut" is the little
 tube coins were kept in). Each section is getting a header color: green on
-Dashboard, **honey** on Budgets; the rest are still plain. Categories carry their
+Dashboard, **honey** on Budgets, **sky** on Analytics; the rest are still plain. Categories carry their
 own color and shape. Red is only for warnings and exceeded limits.
 
 Everything is theme-aware (light + dark). Colors are read through
@@ -50,6 +50,10 @@ branching on brightness at the call site.
 - **`AppColors.onHoneyLight` / `onHoneyDark`** — roles for the Budgets header:
   ground `#F6D48C` / `#4D3910`, text `#3A2806` / `#FFF0CF`, muted `#654A12` /
   `#E3CD9A`. `surfaceAlt` is the tab track and `surface` the chosen tab.
+- **`AppColors.onSkyLight` / `onSkyDark`** — roles for the Analytics header:
+  ground `#C3DAF3` / `#1A3350`, text `#0E2A47` / `#E6F0FB`, muted `#33506E` /
+  `#B0C6DD`. `accent` (`#2F6FBA` / `#8FC1F7`) is the selected month's coins and
+  `textDisabled` (`#F1F7FD` / `#4F6F92`) the other months'.
 - Content on a colored header takes its theme from `AppTheme.onHero`.
 
 ### 1.2 Helpers (on `AppColors`)
@@ -90,8 +94,9 @@ a white-to-mint vertical gradient.
 | 7 | `#D4749A` | `#D67EA2` | pink |
 | rest | `#ADB3B0` | `#747C78` | neutral, shared from the eighth on |
 
-Used **only** for donut slices and their dots — never as a UI surface fill or as
-text. Assigned in this order and never cycled: neighbours around the ring stay
+Used **only** for the parts of a breakdown (tags), their dots, and categories
+without a color of their own — never as a UI surface fill or as
+text. Assigned in this order and never cycled: neighbours in the bar stay
 apart for colour-blind readers in this order only, so re-validate before
 changing or reordering a step.
 
@@ -285,7 +290,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`TargetRow`** (`target_row.dart`, Budgets and Goals) — no box, padding 8/12,
   8 between rows, selected on `mutedFill(0.7)`. Name and figure `labelLarge`,
   detail, caption and note `bodySmall`, all money tabular. Bar in its category's
-  color (`accent` without one; in Analytics as each section sets it);
+  color (`accent` without one); note `bodySmall`, `over` when a projection passes
+  the limit;
   bar, figure and caption turn `over` when exceeded. Once a goal is
   reached, bar, figure and caption turn `savings`.
 - **`SectionSurface`** — flat section color, bottom corners `radiusHero` 28 at
@@ -348,13 +354,23 @@ All use `colors.shadow` (pre-baked opacity per theme).
 Data-viz surface for the Analytics screen. Live color only on data; frames/UI
 stay ink/neutral.
 - No boxes: charts and rows sit on the background, aligned with the text (24).
-- **`DonutChart`** — `fl_chart` donut, 232 across, ring 18 thick, 3px gaps,
-  starting at the top; colors from `dataColors`. Center: total in `appDisplay`
-  28 over an `appHeaderStyle` caption, scaled down to stay inside the ring.
+- **Sky header** (`SpendingHeader`) — flat `onSky` ground, bottom radius 28.
+  Figure `appDisplay` 40, scaled to 26 when folded; `bodySmall` label; comparison
+  in `labelLarge` 14, in one line shrunk to fit (two lines with text over 1.3).
+  More or less than before is never red or green: red is for exceeded limits.
+- **`MonthStacks`** — the enamel token rendered for the tubes, stacked: 80 high,
+  up to 38 wide, tinted. The last coin rests exactly at the amount, so a stack is
+  as exact as a bar. Month names in `labelSmall`, the selected one bold. No amount:
+  a 3px dash. In details, the category's color (`accent` for tags), the other
+  months 65 % faded into `bg`.
+- **`SplitBar`** — 16 high, outer radius 5, inner 2, 2px gaps, no part under 3px.
+  Categories in their own color, tags in `dataColors`.
+- **Lines against the average** — `bodySmall` caption; trend icon 20 muted, name and
+  amount in `labelLarge`.
 - **`BreakdownRow`** — padding 8; `labelLarge` name (1 line, ellipsis) and
-  tabular amount; `bodySmall` meta and % (1 decimal under 10 %). Either a 10px
-  color dot (donut) or an ink `ThinProgressBar` (details). 16px muted chevron
-  when tappable.
+  tabular amount; `bodySmall` meta and % (1 decimal under 10 %). Led by a 40px
+  mark (categories, events) or a 10px color dot (tags), or with an ink
+  `ThinProgressBar` below (details). 16px muted chevron when tappable.
 - **`SpendTimeline`** — straight 2px `accent` line over an 8 % `accent` fill,
   hairline `border` baseline, `labelSmall` dates. Touch readout on `surfaceAlt`:
   `labelLarge` amount, `bodySmall` date.
@@ -362,10 +378,6 @@ stay ink/neutral.
   `bodySmall` lines; savings line in the `savings` color.
 - **`DetailSectionHeader`** — `titleLarge`, min height 48, trailing count in
   `appHeaderStyle`.
-- **Budget pace** — a `TargetRow` whose figure turns `over` when the projection
-  exceeds the limit, and its bar only once the spend does.
-- **Event picker** — `mutedFill(0.6)`, radius 16, min height 56, `labelLarge`,
-  `chevronDown` 20 muted.
 - **Section menu** — rows 56 high, icon 20; current one in ink `labelLarge` with
   an `accent` check, the rest `textMuted`.
 - **`StatInfoButton`** — `IconButton` (`info300`, 20px, `textMuted`,
@@ -440,17 +452,19 @@ tinted `accent`.
   `easeOutCubic`.
 - **Transaction saved** — `light` haptic + success toast.
 - **FAB press** — `PressableScale` (see §5).
-- **Analytics section-FAB drag** (`_SectionFab`) — the button follows the finger
-  along the committed axis with growing resistance (never past 28px) and springs
-  back home on release. Past the 24px arm threshold it scales to 1.12 (120ms
-  easeOut), its icon cross-fades (120ms) to the **target** section's, and each
-  change of target gives a `selection` haptic. Vertical steps one section;
-  horizontal-left toggles the two preferred ones. A cancelled gesture changes
-  nothing.
+- **Analytics section-FAB drag** (`_SectionFab`) — vertically the button follows the
+  finger ever more slowly, up to 28 px; horizontally it goes with it 1:1 across the
+  screen and only resists beyond either side. A spring (damping 0.8, stiffness 420)
+  takes it home, or to its new side from where the finger left it, at its speed.
+  Past the 24px arm threshold it scales to 1.12 (120ms easeOut), its icon
+  cross-fades (120ms) to the **target** section's, and each change of target, or of
+  side, gives a `selection` haptic. A cancelled gesture changes nothing.
   While armed, a centred floating preview card (`_SectionPreviewCard`) fades +
   scales in (`AnimatedSwitcher`, 140ms, 0.9→1) over the body showing the target
   section's icon (40) + name: `surface` fill (auto light/dark), hairline
   `borderSoft`, `radiusPanel` 24, `AppShadows.card`.
+- **Coin stacks** (`MonthStacks`) — rise once, the first time Analytics shows
+  figures: 1000 ms, each stack 80 ms after the one before, easeOutExpo.
 - **Motion tokens** (`AppDimens`): `animFast 200ms`, `animNormal 300ms`,
   `animCurve easeOutCubic`.
 

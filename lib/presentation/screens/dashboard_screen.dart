@@ -29,6 +29,7 @@ import '../widgets/error_retry.dart';
 import '../widgets/expense_row.dart';
 import '../widgets/forest_surface.dart';
 import '../widgets/month_strip.dart';
+import '../widgets/scaled_from_top_left.dart';
 import '../widgets/thin_progress_bar.dart';
 import 'expense_entry/expense_entry_screen.dart';
 import 'settings/backup_screen.dart' show RestoreNotice;
@@ -357,7 +358,7 @@ class _BalanceHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ScaledFromTopLeft(
+                    ScaledFromTopLeft(
                       scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
                       child: amount,
                     ),
@@ -369,25 +370,6 @@ class _BalanceHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Paints [child] scaled by [scale] from its top-left and occupies only the
-/// scaled height. The child is laid out once at full size (same constraints
-/// every frame, so layout is skipped); only the paint transform changes.
-class _ScaledFromTopLeft extends StatelessWidget {
-  const _ScaledFromTopLeft({required this.scale, required this.child});
-
-  final double scale;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topLeft,
-      heightFactor: scale,
-      child: Transform.scale(scale: scale, alignment: Alignment.topLeft, child: child),
     );
   }
 }

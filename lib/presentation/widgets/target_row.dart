@@ -19,6 +19,7 @@ class TargetRow extends StatelessWidget {
     this.onLongPress,
     this.figureColor,
     this.note,
+    this.noteColor,
     this.leading,
     this.selectionMode = false,
     this.selected = false,
@@ -40,6 +41,7 @@ class TargetRow extends StatelessWidget {
 
   /// Optional line under the bar.
   final String? note;
+  final Color? noteColor;
 
   /// Mark before the texts, hidden while selecting. The bar runs below both.
   final Widget? leading;
@@ -85,7 +87,7 @@ class TargetRow extends StatelessWidget {
                     ThinProgressBar(value: ratio, fillColor: barColor),
                     if (note != null) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      Text(note!, style: textTheme.bodySmall!.copyWith(fontFeatures: tabular)),
+                      Text(note!, style: textTheme.bodySmall!.copyWith(color: noteColor, fontFeatures: tabular)),
                     ],
                   ],
                 ),

@@ -10,10 +10,10 @@ import '../../../core/providers/keep_alive.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/analytics/analytics_category.dart';
 import '../../../domain/repositories/analytics/analytics_events.dart';
+import '../../../domain/repositories/analytics/analytics_history.dart';
 import '../../../domain/repositories/analytics/analytics_math.dart';
 import '../../../domain/repositories/analytics/analytics_query.dart';
 import '../../../domain/repositories/analytics/analytics_tags.dart';
-import '../../../domain/repositories/budget_repository.dart';
 
 /// Analytics section data, keyed by the section's inputs (month/currency/…).
 /// Moving the per-section `_load` off `build` and into a `FutureProvider.family`
@@ -48,7 +48,9 @@ void invalidateAnalyticsSections(WidgetRef ref) {
   ref.invalidate(tagSectionProvider);
   ref.invalidate(categoryTransactionsProvider);
   ref.invalidate(tagDetailProvider);
-  ref.invalidate(budgetSectionProvider);
+  ref.invalidate(spendingHistoryProvider);
+  ref.invalidate(tagHistoryProvider);
+  ref.invalidate(eventTotalsProvider);
   ref.invalidate(eventSectionProvider);
 }
 
@@ -76,7 +78,6 @@ final analyticsStalenessProvider = Provider<AnalyticsStaleness>((ref) {
       .tableUpdates(TableUpdateQuery.onAllTables([
         db.expenses,
         db.expenseTags,
-        db.budgets,
         db.categories,
         db.tags,
         db.events,
@@ -86,13 +87,32 @@ final analyticsStalenessProvider = Provider<AnalyticsStaleness>((ref) {
   return staleness;
 });
 
+/// Month to month --------------------------------------------------------------
+
+/// The month's spending next to the earlier ones, for the header of its page
+/// and for the averages of its categories.
+final spendingHistoryProvider =
+    FutureProvider.autoDispose.family<SpendingHistory, MonthCurrency>((ref, a) {
+  _keepAliveFor(ref);
+  return ref.watch(historyAnalyticsProvider).of(a.month, a.currency);
+});
+
+final tagHistoryProvider =
+    FutureProvider.autoDispose.family<List<(DateTime, int)>, TagDetailArgs>((ref, a) {
+  _keepAliveFor(ref);
+  return ref.watch(historyAnalyticsProvider).ofTag(a.tagId, a.month, a.currency);
+});
+
 /// Category ------------------------------------------------------------------
 
 class CategorySectionData {
-  CategorySectionData(this.slices, this.labels, this.hasChildren, this.categoryById, this.translations);
+  CategorySectionData(this.slices, this.labels, this.subtrees, this.categoryById, this.translations);
   final List<CategorySlice> slices;
   final Map<String, String> labels;
-  final Map<String, bool> hasChildren;
+
+  /// Every category of this level → itself and all the ones under it. Has also
+  /// the ones without spending this month.
+  final Map<String, Set<String>> subtrees;
   final Map<String, Category> categoryById;
   final Translations translations;
 }
@@ -112,14 +132,13 @@ final categorySectionProvider =
     ..sort((x, y) => y.amountCents.compareTo(x.amountCents));
   final byId = {for (final c in allCategories) c.id: c};
   final labels = <String, String>{};
-  final hasChildren = <String, bool>{};
-  for (final s in slices) {
-    final c = byId[s.categoryId];
-    if (c == null) continue;
-    labels[s.categoryId] = displayNameFor(translations, name: c.name, isDefault: c.isDefault);
-    hasChildren[s.categoryId] = allCategories.any((x) => x.parentId == s.categoryId);
+  final subtrees = <String, Set<String>>{};
+  for (final c in allCategories) {
+    if (c.type != 'expense' || c.parentId != a.parentId) continue;
+    labels[c.id] = displayNameFor(translations, name: c.name, isDefault: c.isDefault);
+    subtrees[c.id] = categorySubtree(c.id, allCategories);
   }
-  return CategorySectionData(slices, labels, hasChildren, byId, translations);
+  return CategorySectionData(slices, labels, subtrees, byId, translations);
 });
 
 /// Tags ----------------------------------------------------------------------
@@ -157,7 +176,7 @@ int _newestFirst(Expense a, Expense b) {
 }
 
 /// [rootId] plus every descendant id in [all].
-Set<String> _subtreeIds(String rootId, List<Category> all) {
+Set<String> categorySubtree(String rootId, List<Category> all) {
   final ids = {rootId};
   var frontier = {rootId};
   while (frontier.isNotEmpty) {
@@ -173,7 +192,7 @@ final categoryTransactionsProvider =
     FutureProvider.autoDispose.family<List<Expense>, CategoryDetailArgs>((ref, a) async {
   _keepAliveFor(ref);
   final db = ref.watch(databaseProvider);
-  final ids = _subtreeIds(a.categoryId, await ref.watch(referenceDataCacheProvider).categories());
+  final ids = categorySubtree(a.categoryId, await ref.watch(referenceDataCacheProvider).categories());
   final all = await expensesInRange(db, DateRange.month(a.month), a.currency);
   return all.where((e) => e.categoryId != null && ids.contains(e.categoryId)).toList()..sort(_newestFirst);
 });
@@ -230,51 +249,6 @@ final tagDetailProvider = FutureProvider.autoDispose.family<TagDetailData, TagDe
   return TagDetailData(expenses, byCategory, labels, expenseOutflow(expenses), savingsSetAside(expenses));
 });
 
-/// Budgets -------------------------------------------------------------------
-
-class BudgetRowData {
-  BudgetRowData({
-    required this.name,
-    required this.spent,
-    required this.limit,
-    required this.spentFraction,
-    required this.overPace,
-    required this.projected,
-  });
-  final String name;
-  final int spent;
-  final int limit;
-  final double spentFraction;
-  final bool overPace;
-  final int? projected;
-}
-
-final budgetSectionProvider =
-    FutureProvider.autoDispose.family<List<BudgetRowData>, MonthCurrency>((ref, a) async {
-  _keepAliveFor(ref);
-  final repo = ref.watch(budgetRepositoryProvider);
-  final analytics = ref.watch(budgetAnalyticsProvider);
-  final monthKey = monthKeyOf(DateTime(a.month.year, a.month.month));
-  // Pace is measured as of today, so the spent figures are the current
-  // month's; the shared reactive provider recomputes them on every write.
-  final now = DateTime.now();
-  final progress = await ref.watch(budgetProgressProvider(DateTime(now.year, now.month)).future);
-  final active = progress.budgets.where((b) => repo.isActiveForMonth(b, monthKey)).toList();
-  final rows = <BudgetRowData>[];
-  for (final b in active) {
-    final pace = analytics.paceOf(b, progress.spent[b.id] ?? 0, asOf: now);
-    rows.add(BudgetRowData(
-      name: b.name,
-      spent: pace.spentCents,
-      limit: pace.limitCents,
-      spentFraction: pace.spentFraction,
-      overPace: pace.overPace,
-      projected: pace.projectedEndCents,
-    ));
-  }
-  return rows;
-});
-
 /// Events --------------------------------------------------------------------
 
 /// Live, so it is not one of the sections [invalidateAnalyticsSections] drops.
@@ -287,4 +261,22 @@ final eventSectionProvider =
   return ref
       .watch(eventAnalyticsProvider)
       .summary(eventId: a.eventId, startsAt: a.startsAt, endsAt: a.endsAt);
+});
+
+/// Event id → what it cost, over all its transactions.
+final eventTotalsProvider = FutureProvider.autoDispose.family<Map<String, int>, String>((ref, currency) async {
+  _keepAliveFor(ref);
+  final groups = await aggregateExpenses(
+    ref.watch(databaseProvider),
+    currency: currency,
+    from: DateTime(1970),
+    before: DateTime(9999),
+    groupBy: const {AggregateBy.event},
+    types: spendTypes,
+  );
+  final totals = <String, int>{};
+  for (final g in groups) {
+    if (g.eventId case final id?) totals[id] = (totals[id] ?? 0) + spentContribution(g.type, g.total);
+  }
+  return totals;
 });

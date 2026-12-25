@@ -128,6 +128,38 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0x00000000),
   );
 
+  /// Roles for content on the sky header of Analytics, one per theme. `accent`
+  /// is the month being looked at and `textDisabled` the other ones.
+  static const onSkyLight = AppColors(
+    bg: Color(0xFFC3DAF3),
+    surface: Color(0xFFEFF6FD),
+    surfaceAlt: Color(0x170E2A47),
+    border: Color(0x330E2A47),
+    divider: Color(0x1A0E2A47),
+    text: Color(0xFF0E2A47),
+    textMuted: Color(0xFF33506E),
+    textDisabled: Color(0xFFF1F7FD),
+    accent: Color(0xFF2F6FBA),
+    accentFill: Color(0xFF1F5C40),
+    onAccent: Color(0xFFFFFFFF),
+    shadow: Color(0x00000000),
+  );
+
+  static const onSkyDark = AppColors(
+    bg: Color(0xFF1A3350),
+    surface: Color(0x38FFFFFF),
+    surfaceAlt: Color(0x1AFFFFFF),
+    border: Color(0x33FFFFFF),
+    divider: Color(0x1AFFFFFF),
+    text: Color(0xFFE6F0FB),
+    textMuted: Color(0xFFB0C6DD),
+    textDisabled: Color(0xFF4F6F92),
+    accent: Color(0xFF8FC1F7),
+    accentFill: Color(0xFF2C7450),
+    onAccent: Color(0xFFFFFFFF),
+    shadow: Color(0x00000000),
+  );
+
   @override
   AppColors copyWith({
     Color? bg,

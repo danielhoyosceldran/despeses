@@ -1,19 +1,22 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/canut_art.dart';
-import '../../widgets/empty_state.dart';
+import '../../widgets/category_mark.dart';
 import '../../widgets/charts/analytics_widgets.dart';
+import '../../widgets/charts/breakdown_row.dart';
 import '../../widgets/charts/spend_timeline.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/error_retry.dart';
-import '../../widgets/simple_picker_sheet.dart';
-import '../../widgets/target_row.dart';
 import 'analytics_data_providers.dart';
 import 'analytics_detail.dart';
+import 'spending_header.dart';
 
 /// Shared helpers -----------------------------------------------------------
 
@@ -28,173 +31,95 @@ ErrorRetry _sectionError(WidgetRef ref, VoidCallback onRetry) {
   );
 }
 
-/// Page of a section that has nothing to show: its title, then why.
-class AnalyticsEmpty extends StatelessWidget {
-  const AnalyticsEmpty(this.text, {super.key, this.title});
-
-  final String text;
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        children: [
-          if (title != null) DetailSectionHeader(title!),
-          EmptyState(text, scene: CanutScene.empty),
-        ],
-      );
-}
-
-/// Budgets ------------------------------------------------------------------
-
-class BudgetsSection extends ConsumerWidget {
-  const BudgetsSection({super.key, required this.month, required this.currency});
-
-  final DateTime month;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final args = (month: month, currency: currency);
-    final t = ref.watch(translationsProvider).asData?.value;
-    return ref.watch(budgetSectionProvider(args)).when(
-          loading: _loading,
-          error: (_, _) => _sectionError(ref, () => ref.invalidate(budgetSectionProvider(args))),
-          data: (rows) {
-            final title = t?.t('analytics.section_budgets') ?? 'Budgets';
-            if (rows.isEmpty) {
-              return AnalyticsEmpty(t?.t('analytics.empty_budgets') ?? 'No active budgets.', title: title);
-            }
-            final over = context.semanticColors.over;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
-              children: [
-                DetailSectionHeader(title, info: t?.t('analytics_info.budgets_progress')),
-                for (final r in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    // The bar is what is spent; the figure, where it is heading.
-                    child: TargetRow(
-                      name: r.name,
-                      detail: (t?.t('budgets.spent_of') ?? '{{amount}} of {{total}}')
-                          .replaceAll('{{amount}}', formatAmount(r.spent, currency))
-                          .replaceAll('{{total}}', formatAmount(r.limit, currency)),
-                      figure: formatAmount(r.projected ?? r.spent, currency),
-                      caption: r.projected == null
-                          ? t?.t('analytics.spent_label') ?? 'Spent'
-                          : t?.t('analytics.budget_projected') ?? 'projected',
-                      figureColor: r.overPace || r.spent > r.limit ? over : null,
-                      ratio: r.spentFraction,
-                      barColor: r.spent > r.limit ? over : context.appColors.text,
-                    ),
-                  ),
-              ],
-            );
-          },
-        );
-  }
-}
-
 /// Events -------------------------------------------------------------------
 
-class EventsSection extends ConsumerStatefulWidget {
+/// Every event with what it cost, latest first; one opens its detail.
+class EventsSection extends ConsumerWidget {
   const EventsSection({super.key, required this.currency});
   final String currency;
 
   @override
-  ConsumerState<EventsSection> createState() => _EventsSectionState();
-}
-
-class _EventsSectionState extends ConsumerState<EventsSection> {
-  String? _selectedEventId;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).asData?.value;
-    return ref.watch(eventListProvider).when(
-          loading: _loading,
-          error: (_, _) => _sectionError(ref, () => ref.invalidate(eventListProvider)),
-          data: (events) {
-            if (events.isEmpty) return AnalyticsEmpty(t?.t('analytics.empty_events') ?? 'No events yet.');
-            final selected = events.firstWhere((e) => e.id == _selectedEventId, orElse: () => events.first);
-            if (selected.id != _selectedEventId) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) setState(() => _selectedEventId = selected.id);
-              });
-            }
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
-              children: [
-                _EventPicker(
-                  label: t?.t('analytics.event_label') ?? 'Event',
-                  name: selected.name,
-                  onTap: () async {
-                    final picked = await showSimplePickerSheet<Event>(
-                      context,
-                      title: t?.t('analytics.event_label') ?? 'Event',
-                      items: events,
-                      labelOf: (e) => e.name,
-                    );
-                    if (picked != null && mounted) setState(() => _selectedEventId = picked.id);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _EventBody(
-                  key: ValueKey(_selectedEventId),
-                  eventId: selected.id,
-                  startsAt: selected.startsAt,
-                  endsAt: selected.endsAt,
-                  currency: widget.currency,
-                ),
-              ],
-            );
-          },
-        );
-  }
-}
-
-/// The event being looked at; tap to choose another.
-class _EventPicker extends StatelessWidget {
-  const _EventPicker({required this.label, required this.name, required this.onTap});
-
-  final String label;
-  final String name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final radius = BorderRadius.circular(AppDimens.radiusCard);
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: colors.mutedFill(0.6),
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 56),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
-                ),
-                Icon(LucideIcons.chevronDown300, size: 20, color: colors.textMuted),
-              ],
-            ),
+    final eventsAsync = ref.watch(eventListProvider);
+    final totalsAsync = ref.watch(eventTotalsProvider(currency));
+    final Widget content;
+    if (eventsAsync.hasError || totalsAsync.hasError) {
+      content = SliverFillRemaining(
+        hasScrollBody: false,
+        child: _sectionError(ref, () {
+          ref.invalidate(eventListProvider);
+          ref.invalidate(eventTotalsProvider(currency));
+        }),
+      );
+    } else if (!eventsAsync.hasValue || !totalsAsync.hasValue) {
+      content = SliverFillRemaining(hasScrollBody: false, child: _loading());
+    } else if (eventsAsync.value!.isEmpty) {
+      content = SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(t?.t('analytics.empty_events') ?? 'No events yet.', scene: CanutScene.empty),
+      );
+    } else {
+      // Those without dates go last.
+      final events = [...eventsAsync.value!]..sort((a, b) {
+          final byDate = (b.startsAt ?? DateTime(0)).compareTo(a.startsAt ?? DateTime(0));
+          return byDate != 0 ? byDate : a.name.compareTo(b.name);
+        });
+      final totals = totalsAsync.value!;
+      content = SliverPadding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.fabClearance),
+        sliver: SliverList.builder(
+          itemCount: events.length,
+          itemBuilder: (context, i) => BreakdownRow(
+            leading: const CategoryMark(null, icon: LucideIcons.calendar300),
+            label: events[i].name,
+            amount: formatAmount(totals[events[i].id] ?? 0, currency),
+            meta: _dates(events[i]),
+            onTap: () => EventDetailScreen.push(context, event: events[i], currency: currency),
           ),
         ),
-      ),
+      );
+    }
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [const SkyEdge(), content],
     );
   }
+
+  static String? _dates(Event event) {
+    final dates = [
+      if (event.startsAt case final from?) formatMediumDate(from),
+      if (event.endsAt case final to? when to != event.startsAt) formatMediumDate(to),
+    ];
+    return dates.isEmpty ? null : dates.join(' – ');
+  }
+}
+
+/// One event: what it cost, how it built up and its transactions.
+class EventDetailScreen extends StatelessWidget {
+  const EventDetailScreen({super.key, required this.event, required this.currency});
+
+  final Event event;
+  final String currency;
+
+  static void push(BuildContext context, {required Event event, required String currency}) {
+    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => EventDetailScreen(event: event, currency: currency)));
+  }
+
+  @override
+  Widget build(BuildContext context) => detailScaffold(
+        title: event.name,
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xxl),
+          children: [
+            _EventBody(eventId: event.id, startsAt: event.startsAt, endsAt: event.endsAt, currency: currency),
+          ],
+        ),
+      );
 }
 
 class _EventBody extends ConsumerWidget {
   const _EventBody({
-    super.key,
     required this.eventId,
     required this.startsAt,
     required this.endsAt,
