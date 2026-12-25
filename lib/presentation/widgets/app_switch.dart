@@ -5,7 +5,7 @@ import '../../core/haptics/haptics.dart';
 import '../../core/theme/app_theme.dart';
 
 /// App-styled toggle replacing Material [Switch]. Pill track fills with [accent]
-/// when on / [surfaceAlt] when off, thumb slides across with a soft shadow.
+/// when on / a gray when off, thumb slides across with a soft shadow.
 /// Animates on the shared [AppDimens.animFast]/[AppDimens.animCurve] tokens and
 /// routes its tick through [HapticsService].
 class AppSwitch extends ConsumerWidget {
@@ -34,10 +34,9 @@ class AppSwitch extends ConsumerWidget {
       onChanged!(!value);
     }
 
-    // On-track uses a softened accent (opposite-theme ink at reduced opacity)
-    // so the toggle reads as active without the full high-contrast fill.
+    // Off is a solid gray, so the switch is still seen on a plain background.
     final trackColor =
-        value ? colors.accentFill : colors.mutedFill(0.5);
+        value ? colors.accentFill : colors.textDisabled;
     final thumbColor = value ? colors.onAccent : colors.surface;
 
     return Semantics(

@@ -67,7 +67,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final t = ref.read(translationsProvider).asData?.value;
     showAppToast(
       context,
-      t?.t('backup.auto_failed_toast') ?? 'The automatic backup failed. Check it in Account › Backup.',
+      t?.t('backup.auto_failed_toast') ?? 'The automatic backup failed. Check it in Settings › Backup.',
       variant: ToastVariant.error,
     );
   }

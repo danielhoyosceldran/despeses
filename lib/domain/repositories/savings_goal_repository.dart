@@ -56,6 +56,17 @@ class SavingsGoalRepository {
     return (_db.select(_db.savingsGoals)..orderBy([(g) => OrderingTerm.asc(g.createdAt)])).get();
   }
 
+  /// Every goal with its progress, recomputed whenever goals, transactions or
+  /// categories change.
+  Stream<List<(SavingsGoal, GoalProgress)>> watchProgress() {
+    return _db
+        .customSelect('SELECT 1', readsFrom: {_db.savingsGoals, _db.expenses, _db.categories})
+        .watch()
+        .asyncMap((_) async => [
+              for (final goal in await listAll()) (goal, await calculateProgress(goal)),
+            ]);
+  }
+
   Future<SavingsGoal?> byId(String id) {
     return (_db.select(_db.savingsGoals)..where((g) => g.id.equals(id))).getSingleOrNull();
   }

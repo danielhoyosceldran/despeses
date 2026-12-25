@@ -1,180 +1,157 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Dumb shell for the settings CRUD list rows (categories, tags, tag groups,
-/// payment methods, events, projects).
-///
-/// Leading is a rounded-square avatar tinted with the entity color: it shows
-/// the entity's [icon] (a free-text emoji) when set, otherwise the title's
-/// initial. Two modes:
-/// - normal: tap opens/drills into the row ([onTap]); long-press enters
-///   selection mode ([onLongPress]).
-/// - selection ([selectionMode]): leading swaps to a checkbox, trailing shows
-///   an edit pencil and (when [reorderIndex] is set) a drag handle; tap
-///   toggles the checkbox instead of firing [onTap].
-///
-/// [favorite] shows a star at the trailing end in normal mode.
-class EntityListTile extends StatelessWidget {
-  const EntityListTile({
-    super.key,
-    required this.id,
-    required this.title,
-    this.subtitle,
-    this.leadingColor,
-    this.icon,
-    this.onEdit,
-    this.onTap,
-    this.onLongPress,
-    this.selectionMode = false,
-    this.selected = false,
-    this.onSelectedChanged,
-    this.reorderIndex,
-    this.showDivider = true,
-    this.favorite = false,
-  });
+/// Round mark of a catalog item: its [icon] (a free-text emoji) or its
+/// initial, over its color.
+class EntityAvatar extends StatelessWidget {
+  const EntityAvatar({super.key, required this.title, this.icon, this.color});
 
-  /// Stable entity id.
-  final String id;
   final String title;
-  final String? subtitle;
-
-  /// Entity color; tints the avatar and colors its initial. Falls back to the
-  /// app accent when null.
-  final Color? leadingColor;
-
-  /// Free-text emoji stored on the entity; rendered inside the avatar when set.
   final String? icon;
 
-  /// Opens the edit dialog for this row; shown as a trailing pencil in
-  /// selection mode. Null hides the pencil.
-  final VoidCallback? onEdit;
+  /// Null leaves it neutral.
+  final Color? color;
 
-  final VoidCallback? onTap;
-
-  /// Enters selection mode for the whole list, selecting this row. Ignored
-  /// while [selectionMode] is already true.
-  final VoidCallback? onLongPress;
-
-  final bool selectionMode;
-  final bool selected;
-  final ValueChanged<bool>? onSelectedChanged;
-
-  /// Index in the enclosing `ReorderableListView`; when set, a drag handle is
-  /// shown in selection mode. Null hides the handle (non-reorderable lists).
-  final int? reorderIndex;
-
-  /// Show a hairline divider below the row, inset to align under the text.
-  final bool showDivider;
-
-  /// Marks the row as the favorite (payment methods, BL-024): a star
-  /// in the trailing slot outside selection mode.
-  final bool favorite;
-
-  static const double _avatarSize = 44;
-  static const double _gap = AppSpacing.smMd;
+  static const double size = 40;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final tint = leadingColor ?? colors.accent;
-    final hasIcon = icon != null && icon!.trim().isNotEmpty;
-    final initial = title.trim().isEmpty ? '?' : title.trim().characters.first.toUpperCase();
+    final emoji = icon?.trim() ?? '';
+    final name = title.trim();
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: color?.withValues(alpha: 0.28) ?? colors.surfaceAlt, shape: BoxShape.circle),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            emoji.isNotEmpty ? emoji : (name.isEmpty ? '?' : name.characters.first.toUpperCase()),
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            // The initial stays in ink: picked colors are too light for text.
+            style: emoji.isNotEmpty
+                ? const TextStyle(fontSize: 20)
+                : Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
+/// Row of a Manage catalog, without a box: mark, name, and what a tap does.
+///
+/// A long press starts selecting. While [selectionMode] is on, the mark swaps
+/// to a checkbox, a tap toggles it, and the trailing side shows the edit
+/// pencil ([onEdit]) and the drag handle ([reorderIndex]).
+class EntityListTile extends StatelessWidget {
+  const EntityListTile({
+    super.key,
+    required this.title,
+    required this.onTap,
+    required this.onToggleSelected,
+    this.subtitle,
+    this.color,
+    this.icon,
+    this.opens = false,
+    this.onEdit,
+    this.editLabel,
+    this.favoriteLabel,
+    this.selectionMode = false,
+    this.selected = false,
+    this.reorderIndex,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Color? color;
+  final String? icon;
+
+  final VoidCallback? onTap;
+
+  /// Null for an item that can't be selected.
+  final VoidCallback? onToggleSelected;
+
+  /// Whether a tap goes one level down, which the row marks with a chevron.
+  final bool opens;
+
+  /// For rows whose tap doesn't edit them.
+  final VoidCallback? onEdit;
+  final String? editLabel;
+
+  /// Marks the row as the favorite, with this accessible name.
+  final String? favoriteLabel;
+
+  final bool selectionMode;
+  final bool selected;
+
+  /// Index in the enclosing `ReorderableListView`; null when it can't move.
+  final int? reorderIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    final toggle = onToggleSelected;
     return Material(
-      color: colors.surface,
+      color: selected ? colors.mutedFill(0.7) : Colors.transparent,
+      borderRadius: radius,
       child: InkWell(
-        onTap: selectionMode ? () => onSelectedChanged?.call(!selected) : onTap,
-        onLongPress: selectionMode ? null : onLongPress,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.smMd),
-              child: Row(
-                children: [
-                  if (selectionMode)
-                    Checkbox(
-                      value: selected,
-                      onChanged: onSelectedChanged == null ? null : (v) => onSelectedChanged!(v ?? false),
-                    )
-                  else
-                    Container(
-                      width: _avatarSize,
-                      height: _avatarSize,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: tint.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: hasIcon
-                          ? Text(icon!.trim(), style: const TextStyle(fontSize: 20))
-                          : Text(
-                              initial,
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: tint),
-                            ),
-                    ),
-                  const SizedBox(width: _gap),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (subtitle != null && subtitle!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                      ],
-                    ),
+        onTap: selectionMode ? toggle : onTap,
+        onLongPress: selectionMode ? null : toggle,
+        borderRadius: radius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: EntityAvatar.size,
+                  child: selectionMode
+                      ? Checkbox(value: selected, onChanged: toggle == null ? null : (_) => toggle())
+                      : EntityAvatar(title: title, icon: icon, color: color),
+                ),
+                const SizedBox(width: AppSpacing.smMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.bodySmall),
+                    ],
                   ),
-                  if (selectionMode) ...[
-                    if (onEdit != null)
-                      IconButton(
-                        icon: const Icon(LucideIcons.pencil300, size: 20),
-                        onPressed: onEdit,
-                      ),
-                    if (reorderIndex != null)
-                      ReorderableDragStartListener(
-                        index: reorderIndex!,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                          child: Icon(LucideIcons.gripVertical300, size: 20, color: colors.textMuted),
-                        ),
-                      ),
-                  ] else ...[
-                    if (favorite) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Icon(LucideIcons.star300, size: 20, color: colors.accent),
-                    ],
-                    if (onTap != null) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Icon(LucideIcons.chevronRight300, size: 20, color: colors.textMuted),
-                    ],
-                  ],
+                ),
+                if (favoriteLabel != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(LucideIcons.star300, size: 20, color: colors.accent, semanticLabel: favoriteLabel),
                 ],
-              ),
+                if (selectionMode) ...[
+                  if (onEdit != null)
+                    IconButton(icon: const Icon(LucideIcons.pencil300, size: 20), tooltip: editLabel, onPressed: onEdit),
+                  if (reorderIndex != null)
+                    ReorderableDragStartListener(
+                      index: reorderIndex!,
+                      child: SizedBox.square(
+                        dimension: 44,
+                        child: Icon(LucideIcons.gripVertical300, size: 20, color: colors.textMuted),
+                      ),
+                    ),
+                ] else if (opens) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
+                ],
+              ],
             ),
-            if (showDivider)
-              Divider(
-                color: colors.divider,
-                height: 1,
-                indent: AppSpacing.md + _avatarSize + _gap,
-                endIndent: AppSpacing.md,
-              ),
-          ],
+          ),
         ),
       ),
     );

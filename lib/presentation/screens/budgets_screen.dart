@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +10,16 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
-import '../../domain/repositories/savings_goal_repository.dart';
-import '../widgets/app_card.dart';
 import '../widgets/app_top_bar.dart';
+import '../widgets/canut_art.dart';
+import '../widgets/category_mark.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/drag_up_fab.dart';
-import '../widgets/entity_form_dialog.dart' show chartPalette;
-import '../widgets/thin_progress_bar.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/error_retry.dart';
+import '../widgets/search_field.dart';
+import '../widgets/section_surface.dart';
+import '../widgets/target_row.dart';
 import 'budget_entry/budget_entry_screen.dart';
 import 'goal_entry/goal_entry_screen.dart';
 
@@ -36,12 +41,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   _Tab _tab = _Tab.budgets;
 
   bool _showActiveOnly = true;
-  String _query = '';
+  final _searchController = TextEditingController();
 
-  List<SavingsGoal> _goals = [];
-  Map<String, GoalProgress> _goalProgress = {};
-
-  bool _loading = true;
   final Set<String> _selectedIds = {};
 
   // Both tabs live in a horizontal PageView (swipe budgets ↔ goals, mirroring
@@ -56,12 +57,12 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _tab.index);
-    _load();
   }
 
   @override
   void dispose() {
     _pageController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -93,37 +94,11 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     });
   }
 
-  /// Loads the goals. Budgets and their progress come live from
-  /// [budgetProgressProvider] (BL-063), so they need no reload.
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    final goalRepo = ref.read(savingsGoalRepositoryProvider);
-    final goals = await goalRepo.listAll();
-    final goalProgress = <String, GoalProgress>{};
-    for (final g in goals) {
-      goalProgress[g.id] = await goalRepo.calculateProgress(g);
-    }
-    if (!mounted) return;
-    setState(() {
-      _goals = goals;
-      _goalProgress = goalProgress;
-      _loading = false;
-    });
-  }
+  void _openBudgetEntry(Budget budget) =>
+      Navigator.of(context, rootNavigator: true).push<bool>(bottomUpRoute(BudgetEntryScreen(budget: budget)));
 
-  Future<void> _openBudgetEntry({Budget? budget}) async {
-    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
-      bottomUpRoute(BudgetEntryScreen(budget: budget)),
-    );
-    if (saved == true) _load();
-  }
-
-  Future<void> _openGoalEntry({SavingsGoal? goal}) async {
-    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
-      bottomUpRoute(GoalEntryScreen(goal: goal)),
-    );
-    if (saved == true) _load();
-  }
+  void _openGoalEntry(SavingsGoal goal) =>
+      Navigator.of(context, rootNavigator: true).push<bool>(bottomUpRoute(GoalEntryScreen(goal: goal)));
 
   Future<void> _deleteSelected(String Function(String) tr) async {
     final count = _selectedIds.length;
@@ -148,270 +123,397 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         await repo.delete(id);
       }
     }
+    if (!mounted) return;
     setState(() => _selectedIds.clear());
-    _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider).asData?.value;
     String tr(String k) => t?.t(k) ?? k;
+    final honey = _honeyOf(context);
 
     return Scaffold(
-      floatingActionButton: _tab == _Tab.budgets
-          ? DragUpFab(
-              pageBuilder: (_, close) => BudgetEntryScreen(onClose: close),
-              onResult: (saved) {
-                if (saved == true) _load();
-              },
-              child: const Icon(LucideIcons.plus300),
-            )
-          : DragUpFab(
-              pageBuilder: (_, close) => GoalEntryScreen(onClose: close),
-              onResult: (saved) {
-                if (saved == true) _load();
-              },
-              child: const Icon(LucideIcons.plus300),
-            ),
+      floatingActionButton: DragUpFab(
+        // One per tab: a sheet built for one must not open for the other.
+        key: ValueKey(_tab),
+        label: tr('common.add'),
+        pageBuilder: (_, close) => _tab == _Tab.budgets
+            ? BudgetEntryScreen(onClose: close)
+            : GoalEntryScreen(onClose: close),
+        child: const Icon(LucideIcons.plus300, size: 24),
+      ),
       body: Column(
         children: [
-          AppTopBar(
-            title: tr('nav.budgets'),
-            selectionCount: _selectedIds.length,
-            onClearSelection: () => setState(() => _selectedIds.clear()),
-            onDeleteSelection: () => _deleteSelected(tr),
-            actions: [
-              TopBarCircleButton(
-                icon: LucideIcons.refreshCw300,
-                onTap: _load,
-                semanticLabel: tr('a11y.refresh'),
-              ),
-            ],
-          ),
-          if (!_selectionMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<_Tab>(
-                  segments: [
-                    ButtonSegment(value: _Tab.budgets, label: Text(tr('budgets.tab_budgets'))),
-                    ButtonSegment(value: _Tab.goals, label: Text(tr('budgets.tab_goals'))),
-                  ],
-                  selected: {_tab},
-                  onSelectionChanged: (s) => _switchTab(s.first),
-                ),
-              ),
-            ),
-          // Fixed search + archive row, shared by both tabs. Its behaviour
-          // follows the active tab: search filters that tab's list by name, and
-          // the archive toggle swaps active↔expired budgets / in-progress↔done
-          // goals.
-          if (!_selectionMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-              child: Row(
+          SectionSurface(
+            color: honey.bg,
+            child: Theme(
+              data: AppTheme.onHero(Theme.of(context), honey),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: _SearchPill(
-                      hint: _tab == _Tab.budgets ? tr('budgets.search') : tr('goals.search'),
-                      onChanged: (v) => setState(() => _query = v),
+                  AppTopBar(
+                    title: tr('nav.budgets'),
+                    selectionCount: _selectedIds.length,
+                    onClearSelection: () => setState(() => _selectedIds.clear()),
+                    onDeleteSelection: () => _deleteSelected(tr),
+                    actions: [
+                      TopBarCircleButton(
+                        icon: LucideIcons.archive300,
+                        color: _showActiveOnly ? null : honey.accent,
+                        onTap: () => setState(() => _showActiveOnly = !_showActiveOnly),
+                        semanticLabel: _archiveLabel(tr),
+                      ),
+                    ],
+                  ),
+                  if (!_selectionMode)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<_Tab>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: _Tab.budgets, label: Text(tr('budgets.tab_budgets'))),
+                            ButtonSegment(value: _Tab.goals, label: Text(tr('budgets.tab_goals'))),
+                          ],
+                          selected: {_tab},
+                          onSelectionChanged: (s) => _switchTab(s.first),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  TopBarCircleButton(
-                    icon: LucideIcons.archive300,
-                    color: _showActiveOnly ? null : context.appColors.accent,
-                    onTap: () => setState(() => _showActiveOnly = !_showActiveOnly),
-                    semanticLabel: tr('a11y.archive_toggle'),
-                  ),
                 ],
               ),
             ),
+          ),
           Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : PageView(
-                    controller: _pageController,
-                    // No page swipe while selecting — the gesture would clash
-                    // with the row drag and mixing selections across tabs.
-                    physics: _selectionMode ? const NeverScrollableScrollPhysics() : null,
-                    onPageChanged: _onPageChanged,
-                    children: [
-                      _buildBudgetList(tr),
-                      _buildGoalList(tr),
-                    ],
-                  ),
+            child: PageView(
+              controller: _pageController,
+              // No page swipe while selecting — the gesture would clash
+              // with the row drag and mixing selections across tabs.
+              physics: _selectionMode ? const NeverScrollableScrollPhysics() : null,
+              onPageChanged: _onPageChanged,
+              children: [
+                _buildBudgetList(tr),
+                _buildGoalList(tr),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  /// What the archive button does next, on the active tab.
+  String _archiveLabel(String Function(String) tr) => tr(switch ((_tab, _showActiveOnly)) {
+        (_Tab.budgets, true) => 'budgets.show_expired',
+        (_Tab.budgets, false) => 'budgets.show_active',
+        (_Tab.goals, true) => 'goals.show_completed',
+        (_Tab.goals, false) => 'goals.show_in_progress',
+      });
+
+  bool _matches(String name) => name.toLowerCase().contains(_searchController.text.trim().toLowerCase());
+
+  /// One tab: the end of the honey header with its [summary], which leaves as
+  /// the list scrolls, then the search and the rows.
+  ///
+  /// [total] counts the whole tab and [count] what the search leaves of it.
+  /// Without any, there is nothing to sum up or to search.
+  Widget _page(
+    String Function(String) tr, {
+    required int total,
+    required int count,
+    required _Summary Function() summary,
+    required String empty,
+    required String noMatch,
+    required String? emptyHint,
+    required Widget Function(int index) row,
+  }) {
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        _HoneyHeader(summary: total == 0 ? null : summary()),
+        if (total > 0 && !_selectionMode)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
+            sliver: SliverToBoxAdapter(
+              child: SearchField(
+                controller: _searchController,
+                hint: tr(_tab == _Tab.budgets ? 'budgets.search' : 'goals.search'),
+                clearLabel: tr('a11y.clear_search'),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+          ),
+        if (count == 0)
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxxl),
+            sliver: SliverFillRemaining(
+              hasScrollBody: false,
+              child: total == 0
+                  ? EmptyState(empty, hint: emptyHint, scene: CanutScene.empty)
+                  : EmptyState(noMatch, scene: CanutScene.noMatch),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.fabClearance),
+            sliver: SliverList.builder(
+              itemCount: count,
+              itemBuilder: (context, index) =>
+                  Padding(padding: const EdgeInsets.only(bottom: AppSpacing.sm), child: row(index)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Without the list yet, or without it at all: the header doesn't blink.
+  Widget _bare(Widget child) => CustomScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        slivers: [const _HoneyHeader(), SliverFillRemaining(hasScrollBody: false, child: child)],
+      );
+
   Widget _buildBudgetList(String Function(String) tr) {
     final now = DateTime.now();
-    final progress = ref.watch(budgetProgressProvider(DateTime(now.year, now.month))).valueOrNull;
-    if (progress == null) return const Center(child: CircularProgressIndicator());
-    final repo = ref.read(budgetRepositoryProvider);
-    final query = _query.trim().toLowerCase();
-    final visible = progress.budgets.where((b) {
-      final active = repo.isActiveForMonth(b, _currentMonthKey);
-      if (_showActiveOnly ? !active : active) return false;
-      return query.isEmpty || b.name.toLowerCase().contains(query);
-    }).toList();
-
-    if (visible.isEmpty) {
-      return Center(child: Text(_showActiveOnly ? tr('budgets.empty') : tr('budgets.no_expired')));
+    final provider = budgetProgressProvider(DateTime(now.year, now.month));
+    final async = ref.watch(provider);
+    final progress = async.valueOrNull;
+    if (progress == null) {
+      return async.hasError
+          ? _bare(ErrorRetry(
+              onRetry: () => ref.invalidate(provider),
+              message: tr('budgets.error_load'),
+              retryLabel: tr('common.retry'),
+            ))
+          : _bare(const Center(child: CircularProgressIndicator()));
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.fabClearance),
-      itemCount: visible.length,
-      itemBuilder: (context, index) {
+    final repo = ref.read(budgetRepositoryProvider);
+    final inTab = progress.budgets
+        .where((b) => repo.isActiveForMonth(b, _currentMonthKey) == _showActiveOnly)
+        .toList();
+    final visible = inTab.where((b) => _matches(b.name)).toList();
+    final over = context.semanticColors.over;
+
+    final marks = ref.watch(categoryMarksProvider);
+    Color colorOf(Budget b) => marks[b.categoryId]?.colorIn(context) ?? context.appColors.accent;
+    double ratioOf(Budget b) => b.amount == 0 ? 0 : (progress.spent[b.id] ?? 0) / b.amount;
+
+    return _page(
+      tr,
+      total: inTab.length,
+      count: visible.length,
+      empty: tr(_showActiveOnly ? 'budgets.empty' : 'budgets.no_expired'),
+      emptyHint: _showActiveOnly ? tr('budgets.empty_hint') : null,
+      noMatch: tr('budgets.no_match'),
+      summary: () => _Summary(
+        figure: _showActiveOnly
+            ? tr('budgets.within_of')
+                .replaceAll('{{count}}', '${inTab.where((b) => (progress.spent[b.id] ?? 0) <= b.amount).length}')
+                .replaceAll('{{total}}', '${inTab.length}')
+            : '${inTab.length}',
+        caption: tr(_showActiveOnly ? 'budgets.within' : 'budgets.expired'),
+        fills: _fullest([for (final b in inTab) (ratioOf(b), ratioOf(b) > 1 ? over : colorOf(b))]),
+      ),
+      row: (index) {
         final budget = visible[index];
         final spent = progress.spent[budget.id] ?? 0;
-        final ratio = budget.amount == 0 ? 0.0 : (spent / budget.amount).clamp(0.0, 1.0);
-        final over = spent > budget.amount;
-        final semantic = context.semanticColors;
-        final categoryColor = chartPalette[(budget.categoryId ?? budget.id).hashCode % chartPalette.length];
-        final selected = _selectedIds.contains(budget.id);
-        return AppCard(
-          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            selected: selected,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusCard)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-            leading: _selectionMode ? Checkbox(value: selected, onChanged: (_) => _toggleSelection(budget.id)) : null,
-            title: Text(budget.name, style: Theme.of(context).textTheme.labelLarge),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: AppSpacing.sm),
-                ThinProgressBar(value: ratio, fillColor: over ? semantic.over : categoryColor),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${formatMoney(spent, budget.currency)} / ${formatMoney(budget.amount, budget.currency)}',
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                        color: over ? semantic.over : null,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-              ],
-            ),
-            onLongPress: () => _toggleSelection(budget.id),
-            onTap: () => _selectionMode ? _toggleSelection(budget.id) : _openBudgetEntry(budget: budget),
-          ),
+        final left = budget.amount - spent;
+        return TargetRow(
+          name: budget.name,
+          detail: tr('budgets.spent_of')
+              .replaceAll('{{amount}}', formatMoney(spent, budget.currency))
+              .replaceAll('{{total}}', formatMoney(budget.amount, budget.currency)),
+          figure: formatMoney(left.abs(), budget.currency),
+          caption: tr(left < 0 ? 'budgets.over' : (_showActiveOnly ? 'budgets.left' : 'budgets.unspent')),
+          figureColor: left < 0 ? over : null,
+          ratio: ratioOf(budget),
+          barColor: left < 0 ? over : colorOf(budget),
+          leading: BudgetMark(budget),
+          selectionMode: _selectionMode,
+          selected: _selectedIds.contains(budget.id),
+          onLongPress: () => _toggleSelection(budget.id),
+          onTap: () => _selectionMode ? _toggleSelection(budget.id) : _openBudgetEntry(budget),
         );
       },
     );
   }
 
   Widget _buildGoalList(String Function(String) tr) {
-    final query = _query.trim().toLowerCase();
-    // Archive toggle: on = in-progress goals, off = completed (reached) goals —
-    // the savings mirror of the budgets active/expired filter.
-    final visible = _goals.where((g) {
-      final reached = _goalProgress[g.id]?.reached ?? false;
-      if (_showActiveOnly ? reached : !reached) return false;
-      return query.isEmpty || g.name.toLowerCase().contains(query);
-    }).toList();
-
-    if (visible.isEmpty) {
-      return Center(child: Text(_showActiveOnly ? tr('goals.empty') : tr('goals.no_completed')));
+    final now = DateTime.now();
+    final provider = goalProgressProvider(DateTime(now.year, now.month, now.day));
+    final async = ref.watch(provider);
+    final goals = async.valueOrNull;
+    if (goals == null) {
+      return async.hasError
+          ? _bare(ErrorRetry(
+              onRetry: () => ref.invalidate(provider),
+              message: tr('goals.error_load'),
+              retryLabel: tr('common.retry'),
+            ))
+          : _bare(const Center(child: CircularProgressIndicator()));
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.fabClearance),
-      itemCount: visible.length,
-      itemBuilder: (context, index) {
-        final goal = visible[index];
-        final progress = _goalProgress[goal.id];
-        final saved = progress?.saved ?? 0;
-        final ratio = progress?.ratio ?? 0.0;
-        final reached = progress?.reached ?? false;
-        final semantic = context.semanticColors;
-        final categoryColor = chartPalette[goal.categoryId.hashCode % chartPalette.length];
-        final selected = _selectedIds.contains(goal.id);
+    // The savings mirror of the budgets active/expired filter.
+    final inTab = goals.where((g) => g.$2.reached != _showActiveOnly).toList();
+    final visible = inTab.where((g) => _matches(g.$1.name)).toList();
+    final savings = context.semanticColors.savings;
 
-        // Pace hint: how much per month is still needed to hit the deadline.
-        String? paceLine;
-        if (progress?.perMonthNeeded != null && !reached) {
-          paceLine = tr('goals.per_month')
-              .replaceAll('{{amount}}', formatMoney(progress!.perMonthNeeded!, goal.currency));
-        }
+    final marks = ref.watch(categoryMarksProvider);
+    Color colorOf(SavingsGoal g) => marks[g.categoryId]?.colorIn(context) ?? savings;
 
-        return AppCard(
-          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            selected: selected,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusCard)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-            leading: _selectionMode ? Checkbox(value: selected, onChanged: (_) => _toggleSelection(goal.id)) : null,
-            title: Row(
-              children: [
-                Expanded(child: Text(goal.name, style: Theme.of(context).textTheme.labelLarge)),
-                if (reached) Icon(LucideIcons.checkCircle2300, size: 16, color: semantic.savings),
-              ],
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: AppSpacing.sm),
-                ThinProgressBar(value: ratio, fillColor: reached ? semantic.savings : categoryColor),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${formatMoney(saved, goal.currency)} / ${formatMoney(goal.targetAmount, goal.currency)}',
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-                if (paceLine != null)
-                  Text(paceLine, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.appColors.textMuted)),
-              ],
-            ),
-            onLongPress: () => _toggleSelection(goal.id),
-            onTap: () => _selectionMode ? _toggleSelection(goal.id) : _openGoalEntry(goal: goal),
-          ),
+    return _page(
+      tr,
+      total: inTab.length,
+      count: visible.length,
+      empty: tr(_showActiveOnly ? 'goals.empty' : 'goals.no_completed'),
+      emptyHint: _showActiveOnly ? tr('goals.empty_hint') : null,
+      noMatch: tr('goals.no_match'),
+      summary: () => _Summary(
+        figure: '${inTab.length}',
+        caption: tr(_showActiveOnly
+            ? (inTab.length == 1 ? 'goals.in_progress_one' : 'goals.in_progress_other')
+            : 'goals.completed'),
+        fills: _fullest([for (final (goal, progress) in inTab) (progress.ratio, colorOf(goal))]),
+      ),
+      row: (index) {
+        final (goal, progress) = visible[index];
+        final perMonth = progress.perMonthNeeded;
+        return TargetRow(
+          name: goal.name,
+          detail: tr('goals.saved_of')
+              .replaceAll('{{amount}}', formatMoney(progress.saved, goal.currency))
+              .replaceAll('{{total}}', formatMoney(goal.targetAmount, goal.currency)),
+          figure: formatMoney(progress.reached ? progress.saved : progress.remaining, goal.currency),
+          caption: tr(progress.reached ? 'goals.reached' : 'goals.left'),
+          figureColor: progress.reached ? savings : null,
+          ratio: progress.ratio,
+          barColor: progress.reached ? savings : colorOf(goal),
+          leading: CategoryMark(marks[goal.categoryId]),
+          // How much per month is still needed to hit the deadline.
+          note: perMonth == null || progress.reached
+              ? null
+              : tr('goals.per_month').replaceAll('{{amount}}', formatMoney(perMonth, goal.currency)),
+          selectionMode: _selectionMode,
+          selected: _selectedIds.contains(goal.id),
+          onLongPress: () => _toggleSelection(goal.id),
+          onTap: () => _selectionMode ? _toggleSelection(goal.id) : _openGoalEntry(goal),
         );
       },
     );
   }
 }
 
-/// Rounded search field (mock: `bg-muted/50 rounded-full`, leading search icon).
-class _SearchPill extends StatelessWidget {
-  const _SearchPill({required this.onChanged, required this.hint});
+AppColors _honeyOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? AppColors.onHoneyDark : AppColors.onHoneyLight;
 
-  final ValueChanged<String> onChanged;
-  final String hint;
+/// The three nearest their target, for the header's tubes.
+List<(double, Color)> _fullest(List<(double, Color)> fills) =>
+    (fills..sort((a, b) => b.$1.compareTo(a.$1))).take(3).toList();
+
+/// How a tab is doing, on its header.
+class _Summary {
+  const _Summary({required this.figure, required this.caption, required this.fills});
+
+  final String figure;
+  final String caption;
+  final List<(double, Color)> fills;
+}
+
+/// The end of the honey header. Its [summary] scrolls away under the tabs and
+/// leaves only the rounded edge, pinned.
+class _HoneyHeader extends StatelessWidget {
+  const _HoneyHeader({this.summary});
+
+  final _Summary? summary;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return TextField(
-      onChanged: onChanged,
-      style: Theme.of(context).textTheme.bodyMedium,
-      decoration: InputDecoration(
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: colors.mutedFill(0.5),
-        prefixIcon: Icon(LucideIcons.search300, size: 16, color: colors.textMuted),
-        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide(color: colors.accent, width: 1),
-        ),
+    final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _HoneyHeaderDelegate(
+        summary: summary,
+        colors: _honeyOf(context),
+        // A large text needs the whole width.
+        showTubes: scale <= 1.3,
+        // Figure and a caption of up to two lines, or the tubes.
+        height: summary == null ? 0 : math.max(CanutTubes.size.height + AppSpacing.sm, AppSpacing.lg + scale * 86),
       ),
     );
   }
+}
+
+class _HoneyHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _HoneyHeaderDelegate({
+    required this.summary,
+    required this.colors,
+    required this.showTubes,
+    required this.height,
+  });
+
+  final _Summary? summary;
+  final AppColors colors;
+  final bool showTubes;
+  final double height;
+
+  @override
+  double get minExtent => AppSpacing.md;
+  @override
+  double get maxExtent => minExtent + height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final summary = this.summary;
+    return SectionSurface(
+      color: colors.bg,
+      bottomRadius: AppDimens.radiusHero,
+      child: SizedBox.expand(
+        child: summary == null || shrinkOffset >= height
+            ? null
+            : ClipRect(
+                child: Stack(
+                  children: [
+                    // Goes up with the list, at its pace.
+                    Positioned(
+                      top: -shrinkOffset,
+                      left: AppSpacing.lg,
+                      right: AppSpacing.lg,
+                      height: height,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(summary.figure, maxLines: 1, style: appDisplay(colors, fontSize: 34)),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  summary.caption,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (showTubes) ...[
+                            const SizedBox(width: AppSpacing.md),
+                            CanutTubes(summary.fills),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_HoneyHeaderDelegate old) =>
+      old.summary != summary || old.colors != colors || old.showTubes != showTubes || old.height != height;
 }

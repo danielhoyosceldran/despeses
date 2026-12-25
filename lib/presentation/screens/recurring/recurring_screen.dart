@@ -3,19 +3,20 @@ import 'dart:developer' as developer;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/navigation/bottom_up_route.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/recurring_repository.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_switch.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/drag_up_fab.dart';
+import '../../widgets/canut_art.dart';
 import '../../widgets/empty_state.dart';
 import '../expense_entry/expense_entry_screen.dart';
 import 'recurring_entry_screen.dart';
@@ -113,7 +114,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
   Future<void> _confirmOccurrence(RecurringOccurrence occ, String Function(String) tr) =>
       _guardOcc(occ, () async {
         final expenseId = await ref.read(recurringRepositoryProvider).confirm(occ);
-        if (expenseId != null && mounted) _showToast(tr('recurring.confirmed'));
+        if (expenseId != null && mounted) showAppToast(context, tr('recurring.confirmed'), variant: ToastVariant.success);
       });
 
   Future<void> _editOccurrence(RecurringOccurrence occ) => _guardOcc(occ, () => _doEditOccurrence(occ));
@@ -146,7 +147,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
   Future<void> _skipOccurrence(RecurringOccurrence occ, String Function(String) tr) =>
       _guardOcc(occ, () async {
         await ref.read(recurringRepositoryProvider).skip(occ.id);
-        if (mounted) _showToast(tr('recurring.skipped'));
+        if (mounted) showAppToast(context, tr('recurring.skipped'));
       });
 
   Future<void> _confirmAll(List<RecurringOccurrence> pending, String Function(String) tr) async {
@@ -157,38 +158,24 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
       final batch = pending.where((o) => !_busyOccIds.contains(o.id)).toList();
       // All-or-nothing: one failure rolls the whole batch back.
       final created = await ref.read(recurringRepositoryProvider).confirmAll(batch);
-      if (created > 0 && mounted) _showToast(tr('recurring.confirmed'));
+      if (created > 0 && mounted) showAppToast(context, tr('recurring.confirmed'), variant: ToastVariant.success);
     } catch (e, st) {
       developer.log('confirmAll failed', name: 'RecurringScreen', error: e, stackTrace: st);
-      if (mounted) _showToast(tr('recurring.confirm_all_failed'));
+      if (mounted) showAppToast(context, tr('recurring.confirm_all_failed'), variant: ToastVariant.error);
     } finally {
       if (mounted) setState(() => _confirmingAll = false);
     }
   }
-
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)));
-  }
-
-  Color _typeColor(String type, AppSemanticColors s) => switch (type) {
-        'income' => s.income,
-        'refund' => s.refund,
-        'ahorro' => s.savings,
-        _ => s.expense,
-      };
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider).asData?.value;
     String tr(String k) => t?.t(k) ?? k;
     final pending = ref.watch(pendingRecurringProvider).asData?.value ?? const [];
-    final colors = context.appColors;
-    final semantic = context.semanticColors;
 
     return Scaffold(
       floatingActionButton: DragUpFab(
+        label: tr('common.add'),
         pageBuilder: (_, close) => RecurringEntryScreen(onClose: close),
         onResult: (saved) {
           if (saved == true) _load();
@@ -199,6 +186,8 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
         children: [
           AppTopBar(
             title: tr('recurring.title'),
+            onBack: () => Navigator.of(context).maybePop(),
+            showSettings: false,
             selectionCount: _selectedIds.length,
             onClearSelection: () => setState(() => _selectedIds.clear()),
             onDeleteSelection: () => _deleteSelected(tr),
@@ -213,12 +202,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                       if (pending.isNotEmpty) ...[
                         Row(
                           children: [
-                            Expanded(
-                              child: Text(
-                                tr('recurring.pending'),
-                                style: appSectionStyle(colors),
-                              ),
-                            ),
+                            Expanded(child: _SectionTitle(tr('recurring.pending'))),
                             if (pending.length > 1)
                               TextButton(
                                 onPressed: _confirmingAll ? null : () => _confirmAll(pending, tr),
@@ -226,12 +210,9 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.sm),
                         for (final occ in pending)
-                          _PendingCard(
+                          _PendingRow(
                             occ: occ,
-                            currency: occ.currency,
-                            amountColor: _typeColor(occ.type, semantic),
                             skipLabel: tr('recurring.skip'),
                             editLabel: tr('common.edit'),
                             confirmLabel: tr('recurring.confirm'),
@@ -242,20 +223,17 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                           ),
                         const SizedBox(height: AppSpacing.lg),
                       ],
-                      Text(tr('recurring.templates'), style: appSectionStyle(colors)),
-                      const SizedBox(height: AppSpacing.sm),
+                      _SectionTitle(tr('recurring.templates')),
                       if (_templates.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpacing.xl),
-                          child: EmptyState(tr('recurring.empty')),
+                          child: EmptyState(tr('recurring.empty'), scene: CanutScene.empty),
                         )
                       else
                         for (final r in _templates)
-                          _TemplateCard(
+                          _TemplateRow(
                             key: ValueKey(r.id),
                             recurring: r,
-                            currency: r.currency,
-                            amountColor: _typeColor(r.type, semantic),
                             selected: _selectedIds.contains(r.id),
                             selectionMode: _selectionMode,
                             frequencyLabel: tr('recurring.freq_${r.frequency}'),
@@ -291,12 +269,43 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
   }
 }
 
-/// A pending occurrence row: due date + amount, with confirm / edit / skip.
-class _PendingCard extends StatelessWidget {
-  const _PendingCard({
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        alignment: Alignment.centerLeft,
+        child: Text(text, style: appSectionStyle(context.appColors)),
+      );
+}
+
+/// Signed amount, colored as in the transaction lists.
+class _Amount extends StatelessWidget {
+  const _Amount(this.cents, this.currency, this.type, {this.color});
+
+  final int cents;
+  final String currency;
+  final String type;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        '${type == 'income' || type == 'refund' ? '+' : '-'}${formatMoney(cents, currency)}',
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+              color: color ?? context.amountColorForType(type),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+      );
+}
+
+/// A pending occurrence: what, when and how much, over confirm / edit / skip.
+class _PendingRow extends StatelessWidget {
+  const _PendingRow({
     required this.occ,
-    required this.currency,
-    required this.amountColor,
     required this.skipLabel,
     required this.editLabel,
     required this.confirmLabel,
@@ -307,8 +316,6 @@ class _PendingCard extends StatelessWidget {
   });
 
   final RecurringOccurrence occ;
-  final String currency;
-  final Color amountColor;
   final String skipLabel;
   final String editLabel;
   final String confirmLabel;
@@ -321,10 +328,16 @@ class _PendingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+    final textTheme = Theme.of(context).textTheme;
+    const compact = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(48, 44)),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpacing.md)),
+      textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600)),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.md),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -332,46 +345,34 @@ class _PendingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(occ.description ?? '—', style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(height: 2),
-                    Text(
-                      DateFormat.yMMMd().format(occ.dueDate),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.textMuted),
-                    ),
+                    Text(occ.description ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
+                    Text(formatMediumDate(occ.dueDate), style: textTheme.bodySmall),
                   ],
                 ),
               ),
-              Text(
-                formatMoney(occ.amount, currency),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: amountColor,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-              ),
+              const SizedBox(width: AppSpacing.md),
+              _Amount(occ.amount, occ.currency, occ.type),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
             children: [
-              TextButton.icon(
+              TextButton(
                 onPressed: busy ? null : onSkip,
-                icon: const Icon(LucideIcons.x300, size: 16),
-                label: Text(skipLabel),
-                style: TextButton.styleFrom(foregroundColor: colors.textMuted),
+                style: compact.merge(TextButton.styleFrom(foregroundColor: colors.textMuted)),
+                child: Text(skipLabel),
               ),
-              OutlinedButton.icon(
-                onPressed: busy ? null : onEdit,
-                icon: const Icon(LucideIcons.pencil300, size: 16),
-                label: Text(editLabel),
-              ),
-              FilledButton.icon(
+              TextButton(onPressed: busy ? null : onEdit, style: compact, child: Text(editLabel)),
+              FilledButton(
                 onPressed: busy ? null : onConfirm,
-                icon: const Icon(LucideIcons.check300, size: 16),
-                label: Text(confirmLabel),
+                // Tonal: several of these can be stacked.
+                style: compact.merge(FilledButton.styleFrom(
+                  backgroundColor: pillBackground(colors.accent),
+                  foregroundColor: colors.accent,
+                )),
+                child: Text(confirmLabel),
               ),
             ],
           ),
@@ -381,13 +382,12 @@ class _PendingCard extends StatelessWidget {
   }
 }
 
-/// A recurring template row: name + schedule summary, amount, active switch.
-class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({
+/// A recurring template: name and amount over its schedule, and the switch
+/// that pauses it (or, once finished, the way to start it again).
+class _TemplateRow extends StatelessWidget {
+  const _TemplateRow({
     super.key,
     required this.recurring,
-    required this.currency,
-    required this.amountColor,
     required this.selected,
     required this.selectionMode,
     required this.frequencyLabel,
@@ -403,8 +403,6 @@ class _TemplateCard extends StatelessWidget {
   });
 
   final Recurring recurring;
-  final String currency;
-  final Color amountColor;
   final bool selected;
   final bool selectionMode;
   final String frequencyLabel;
@@ -423,54 +421,65 @@ class _TemplateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     final finished = RecurringRepository.isFinished(recurring);
     final subtitle = finished
         ? finishedLabel
         : recurring.active
-            ? '$frequencyLabel · $nextLabel ${DateFormat.yMMMd().format(recurring.nextDate)}'
+            ? '$frequencyLabel · $nextLabel ${formatMediumDate(recurring.nextDate)}'
             : pausedLabel;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        selected: selected,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusCard)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-        leading: selectionMode
-            ? Checkbox(value: selected, onChanged: (_) => onCheckbox())
-            : null,
-        title: Text(
-          recurring.description ?? '—',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: recurring.active ? null : colors.textMuted,
-              ),
-        ),
-        subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              formatMoney(recurring.amount, currency),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: recurring.active ? amountColor : colors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-            ),
-            if (!selectionMode && finished) ...[
-              const SizedBox(width: AppSpacing.xs),
-              TextButton(onPressed: onReactivate, child: Text(reactivateLabel)),
-            ] else if (!selectionMode) ...[
-              const SizedBox(width: AppSpacing.md),
-              AppSwitch(
-                value: recurring.active,
-                onChanged: onToggleActive,
-                semanticLabel: recurring.description ?? '',
-              ),
-            ],
-          ],
-        ),
+    final dimmed = recurring.active ? null : colors.textMuted;
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    return Material(
+      color: selected ? colors.mutedFill(0.7) : Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.smMd),
+          child: Row(
+            children: [
+              if (selectionMode) ...[
+                Checkbox(value: selected, onChanged: (_) => onCheckbox()),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            recurring.description ?? '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelLarge!.copyWith(color: dimmed),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        _Amount(recurring.amount, recurring.currency, recurring.type, color: dimmed),
+                      ],
+                    ),
+                    Text(subtitle, style: textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (!selectionMode && finished)
+                TextButton(onPressed: onReactivate, child: Text(reactivateLabel))
+              else if (!selectionMode) ...[
+                const SizedBox(width: AppSpacing.smMd),
+                AppSwitch(
+                  value: recurring.active,
+                  onChanged: onToggleActive,
+                  semanticLabel: recurring.description ?? '',
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

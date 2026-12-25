@@ -27,6 +27,7 @@ class AppTopBar extends ConsumerWidget {
     this.monthForPage,
     this.fallbackPage = 0,
     this.title,
+    this.onBack,
     this.actions = const [],
     this.selectionCount = 0,
     this.onClearSelection,
@@ -48,6 +49,9 @@ class AppTopBar extends ConsumerWidget {
 
   /// When set (and no [month]), the left side shows this display title.
   final String? title;
+
+  /// When set, a back button leads the title (pushed detail screens).
+  final VoidCallback? onBack;
 
   /// Extra trailing actions rendered before the settings gear.
   final List<Widget> actions;
@@ -71,7 +75,7 @@ class AppTopBar extends ConsumerWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.smMd, AppSpacing.sm),
+        padding: EdgeInsets.fromLTRB(onBack == null ? AppSpacing.lg : AppSpacing.smMd, AppSpacing.sm, AppSpacing.smMd, AppSpacing.sm),
         child: SizedBox(
           height: height,
           child: _selection ? _buildSelection(context, colors, t) : _buildDefault(context, colors, t),
@@ -83,6 +87,14 @@ class AppTopBar extends ConsumerWidget {
   Widget _buildDefault(BuildContext context, AppColors colors, Translations? t) {
     return Row(
       children: [
+        if (onBack != null) ...[
+          TopBarCircleButton(
+            icon: LucideIcons.arrowLeft300,
+            onTap: onBack!,
+            semanticLabel: MaterialLocalizations.of(context).backButtonTooltip,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         Expanded(child: _leftContent(context, colors, t)),
         for (final action in actions) ...[
           action,
@@ -127,7 +139,8 @@ class AppTopBar extends ConsumerWidget {
         title!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.headlineSmall,
+        // Room for descenders, which the ellipsis would clip.
+        style: Theme.of(context).textTheme.headlineSmall!.copyWith(height: 1.25),
       );
     }
     return const SizedBox.shrink();
@@ -144,7 +157,9 @@ class AppTopBar extends ConsumerWidget {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
-            '$selectionCount selected',
+            selectionCount == 1
+                ? t?.t('common.selected_one') ?? '1 selected'
+                : (t?.t('common.selected_count') ?? '{{count}} selected').replaceAll('{{count}}', '$selectionCount'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),

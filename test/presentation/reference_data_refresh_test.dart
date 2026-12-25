@@ -50,7 +50,8 @@ void main() {
   }
 
   Future<void> save(WidgetTester tester, String name) async {
-    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first, name);
+    await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).first, name);
+    await tester.pump(); // "Save" turns on once there is a name
     await tester.tap(find.text('Save'));
     await settle(tester);
   }

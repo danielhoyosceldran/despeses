@@ -141,6 +141,13 @@ final budgetProgressProvider =
   return ref.watch(budgetRepositoryProvider).watchMonthProgress(month);
 });
 
+/// Every savings goal with its progress, live. Keyed by today's date: savings
+/// scheduled ahead start counting on their day, and the pace depends on it.
+final goalProgressProvider =
+    StreamProvider.autoDispose.family<List<(SavingsGoal, GoalProgress)>, DateTime>((ref, today) {
+  return ref.watch(savingsGoalRepositoryProvider).watchProgress();
+});
+
 final referenceDataCacheProvider = Provider<ReferenceDataCache>((ref) {
   final cache = ReferenceDataCache(
     categories: ref.watch(categoryRepositoryProvider),

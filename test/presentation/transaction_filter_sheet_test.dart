@@ -68,18 +68,34 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('Type'));
-    await settle(tester);
     await tester.tap(find.widgetWithText(FilterChip, 'Expense'));
     await tester.tap(find.widgetWithText(FilterChip, 'Income'));
     await tester.pump();
-    await tester.enterText(find.widgetWithText(TextField, 'Min amount'), '20');
+    await tester.enterText(find.widgetWithText(TextField, 'Minimum'), '20');
     await tester.tap(find.text('Apply'));
     await settle(tester);
 
     expect(inScreen('Salary'), findsOneWidget);
     expect(inScreen('Supermarket'), findsOneWidget);
     expect(inScreen('Café Plaza'), findsNothing, reason: 'below the minimum amount');
+
+    // Each filter in use shows as a chip that removes only itself.
+    expect(find.widgetWithText(InputChip, 'Expense +1'), findsOneWidget);
+    final amount = find.widgetWithText(InputChip, '≥ €20.00');
+    await tester.tap(find.descendant(of: amount, matching: find.byTooltip('Remove filter')));
+    await settle(tester);
+    expect(amount, findsNothing);
+    expect(find.widgetWithText(InputChip, 'Expense +1'), findsOneWidget);
+    expect(inScreen('Café Plaza'), findsOneWidget);
+
+    // With nothing found, one button drops the search and every filter.
+    await tester.enterText(find.descendant(of: screen, matching: find.byType(TextField)), 'nothing like this');
+    await settle(tester);
+    expect(inScreen('0 results'), findsOneWidget);
+    await tester.tap(inScreen('Clear filters'));
+    await settle(tester);
+    expect(find.descendant(of: screen, matching: find.byType(InputChip)), findsNothing);
+    expect(inScreen('Salary'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

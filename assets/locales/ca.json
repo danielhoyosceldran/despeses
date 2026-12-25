@@ -29,20 +29,16 @@
     "section_tags": "Etiquetes",
     "section_budgets": "Pressupostos",
     "section_events": "Esdeveniments",
-    "tag_disclaimer": "Una transacció amb diverses etiquetes compta sencera a cadascuna: els trossos poden sumar més que el total.",
+    "tag_disclaimer": "Un moviment amb diverses etiquetes compta sencer a cadascuna: els trossos poden sumar més que el total.",
     "error_section": "No s'ha pogut carregar aquesta secció.",
     "kpi_total_cost": "Cost total",
     "kpi_cost_per_day": "Cost / dia",
     "stat_spend_timeline": "Cronologia de despesa",
-    "stat_out_of_range": "Transaccions fora de rang",
-    "out_of_range_body": "{{count}} transacció(ns) amb data fora del període de l'esdeveniment.",
+    "out_of_range_body": "{{count}} moviments amb data fora del període de l'esdeveniment.",
     "empty_budgets": "No hi ha pressupostos actius.",
     "empty_events": "Encara no hi ha esdeveniments.",
     "event_label": "Esdeveniment",
-    "budget_projected_close": "Tancament previst:",
-    "budget_over_pace": "⚠ fora de ritme",
-    "total_label": "TOTAL",
-    "tags_label": "ETIQUETES",
+    "tags_label": "Amb etiqueta",
     "transactions": "Moviments",
     "transactions_one": "{{count}} moviment",
     "transactions_other": "{{count}} moviments",
@@ -51,13 +47,16 @@
     "by_category": "Per categoria",
     "empty_transactions": "No hi ha moviments en aquest període.",
     "spent_label": "Gastat",
-    "no_category": "Sense categoria"
+    "no_category": "Sense categoria",
+    "budget_projected": "previst",
+    "out_of_range_one": "1 moviment amb data fora del període de l'esdeveniment.",
+    "total_label": "TOTAL"
   },
   "analytics_info": {
     "spend_timeline": "Com es va acumulant el cost d'aquest esdeveniment al llarg de la seva durada, per veure si el gasto es va repartir o concentrar en pocs dies.",
-    "budgets_progress": "La barra mostra quant has fet servir del límit del teu pressupost. El 'tancament projectat' estima el teu gasto total al final del període si continues al ritme actual; apareix un avís si supera el teu límit.",
+    "budgets_progress": "La barra mostra quant has fet servir del límit del teu pressupost. La xifra prevista estima el teu gasto total al final del període si continues al ritme actual; surt en vermell si supera el teu límit.",
     "category_donut": "Divideix el teu gasto en categories, segons quant vas gastar en cadascuna. Toca una porció (o la seva fila a la llegenda) amb una fletxa per entrar a les seves subcategories.",
-    "tags_donut": "Divideix el teu gasto per etiqueta. Com que una transacció pot tenir diverses etiquetes, pot comptar sencera en més d'una, així que les porcions poden sumar més que el teu gasto total.",
+    "tags_donut": "Divideix el teu gasto per etiqueta. Com que un moviment pot tenir diverses etiquetes, pot comptar sencer en més d'una, així que les porcions poden sumar més que el teu gasto total.",
     "total_cost": "L'import total gastat en aquest esdeveniment.",
     "cost_per_day": "El cost total de l'esdeveniment dividit entre els dies que va durar."
   },
@@ -121,7 +120,9 @@
     "description_optional": "Descripció (opcional)",
     "apply": "Aplicar",
     "amounts_swapped": "L'import mínim era més gran que el màxim: s'han intercanviat.",
-    "optional": "Opcional"
+    "optional": "Opcional",
+    "selected_count": "{{count}} seleccionats",
+    "selected_one": "1 seleccionat"
   },
   "categories": {
     "add": "Afegir categoria",
@@ -137,7 +138,8 @@
     "delete_with_budgets": "\"{{name}}\" (i les seves subcategories) té {{count}} pressupost(os) que també s'eliminaran. Continuar?",
     "delete_with_budgets_multi": "Les categories seleccionades (i les seves subcategories) tenen {{count}} pressupost(os) que també s'eliminaran. Continuar?",
     "others": "Altres",
-    "moved_to_others": "S'han mogut {{count}} element(s) a «{{name}}» perquè la categoria pare no tingui moviments."
+    "moved_to_others": "S'han mogut {{count}} element(s) a «{{name}}» perquè la categoria pare no tingui moviments.",
+    "empty_sub": "Encara no té subcategories."
   },
   "tags": {
     "add": "Afegir etiqueta",
@@ -231,7 +233,9 @@
     "delete_message": "Vols eliminar {{count}} plantilla/es recurrent(s)? També s'eliminaran els pendents.",
     "banner_one": "Tens 1 moviment recurrent pendent",
     "banner_many": "Tens {{count}} moviments recurrents pendents",
-    "review": "Revisa"
+    "review": "Revisa",
+    "pending_one": "1 pendent de confirmar",
+    "pending_many": "{{count}} pendents de confirmar"
   },
   "goals": {
     "new": "Nou objectiu",
@@ -247,7 +251,18 @@
     "per_month": "Estalvia {{amount}}/mes per arribar-hi a temps",
     "delete_title": "Elimina objectius",
     "delete_message": "Vols eliminar {{count}} objectiu(s) d'estalvi?",
-    "category_in_use": "L'objectiu «{{name}}» ja compta l'estalvi d'aquesta categoria (o d'una de relacionada). Tria'n una altra."
+    "category_in_use": "L'objectiu «{{name}}» ja compta l'estalvi d'aquesta categoria (o d'una de relacionada). Tria'n una altra.",
+    "left": "falten",
+    "reached": "aconseguit",
+    "saved_of": "{{amount}} de {{total}}",
+    "completed": "Completats",
+    "no_match": "Cap objectiu coincideix",
+    "error_load": "No s'han pogut carregar els objectius.",
+    "show_completed": "Veure completats",
+    "show_in_progress": "Veure en curs",
+    "in_progress_one": "objectiu en marxa",
+    "in_progress_other": "objectius en marxa",
+    "empty_hint": "Tria per a què vols estalviar i quant."
   },
   "budgets": {
     "add": "Afegir pressupost",
@@ -278,7 +293,17 @@
     "starts_month": "Des de",
     "ends_month": "Fins a",
     "period_auto_hint": "Fixat a la durada de l'esdeveniment o projecte.",
-    "entity_no_dates": "Aquest esdeveniment o projecte no té dates d'inici/fi. Afegeix-les primer per pressupostar-lo."
+    "entity_no_dates": "Aquest esdeveniment o projecte no té dates d'inici/fi. Afegeix-les primer per pressupostar-lo.",
+    "left": "queden",
+    "over": "de més",
+    "unspent": "sense gastar",
+    "spent_of": "{{amount}} de {{total}}",
+    "expired": "Expirats",
+    "no_match": "Cap pressupost coincideix",
+    "error_load": "No s'han pogut carregar els pressupostos.",
+    "within_of": "{{count}} de {{total}}",
+    "within": "dins del límit",
+    "empty_hint": "Posa un límit al que vulguis vigilar."
   },
   "export": {
     "title": "Exportar",
@@ -289,7 +314,7 @@
     "export_csv": "Exportar CSV",
     "export_pdf": "Exportar PDF",
     "export_failed": "No s'ha pogut exportar. Torna-ho a provar.",
-    "no_data": "Sense despeses al rang seleccionat.",
+    "no_data": "No hi ha moviments en aquestes dates.",
     "generating": "Generant…",
     "filename_csv": "despeses",
     "filename_pdf": "despeses",
@@ -318,9 +343,9 @@
     "total_balance": "Balanç total",
     "today": "Avui",
     "yesterday": "Ahir",
-    "no_transactions": "Sense transaccions",
-    "delete_title": "Eliminar transaccions",
-    "delete_message": "Eliminar {{count}} transacció(ns) seleccionada(es)?",
+    "no_transactions": "Sense moviments",
+    "delete_title": "Eliminar moviments",
+    "delete_message": "Eliminar {{count}} moviment(s) seleccionat(s)?",
     "error_load_month": "No s'ha pogut carregar aquest mes.",
     "delete_unlinks_refunds": "{{count}} reemborsament(s) associat(s) quedaran sense associar.",
     "left_of_income": "queden de {{amount}} ingressats",
@@ -338,7 +363,7 @@
     "auto_failed": "L'últim intent ha fallat",
     "auto_retry": "Toca per reintentar o canvia la carpeta",
     "auto_hint": "Les còpies es desen en aquest mòbil, sense xifrar, i no s'esborren en desinstal·lar l'app. Exporta'n una de tant en tant per si perds el mòbil.",
-    "auto_failed_toast": "Ha fallat la còpia automàtica. Revisa-la a Compte › Còpia de seguretat.",
+    "auto_failed_toast": "Ha fallat la còpia automàtica. Revisa-la a Ajustos › Còpia de seguretat.",
     "auto_folder_error": "No es pot fer servir aquesta carpeta. Tria'n una altra.",
     "export_title": "Exportar còpia",
     "export_subtitle": "Copia la base de dades local i obre el menú de compartir",
@@ -346,7 +371,7 @@
     "restore_subtitle": "Tria un fitxer .sqlite — això sobreescriu totes les dades actuals",
     "restore_confirm_message": "Això sobreescriu totes les dades actuals amb la còpia seleccionada. Abans es desaran les dades actuals perquè ho puguis desfer. Vols continuar?",
     "restore": "Restaurar",
-    "restored": "Còpia restaurada. Reinicia l'app per veure tots els canvis.",
+    "restored": "Còpia restaurada.",
     "export_failed": "No s'ha pogut fer la còpia. Torna-ho a provar.",
     "restore_failed": "No s'ha pogut restaurar la còpia.",
     "undo_title": "Desfés la restauració",
@@ -399,8 +424,8 @@
     "showing": "Mostrant {{count}} de {{total}}",
     "type_ahorro": "Estalvi",
     "tag": "Etiqueta",
-    "amount_min": "Import mínim",
-    "amount_max": "Import màxim",
+    "amount_min": "Mínim",
+    "amount_max": "Màxim",
     "linked_expenses": "Despeses associades",
     "linked_expenses_count": "{{count}} despesa(es) associada(es)",
     "linked_expenses_empty": "No hi ha despeses al mes d’aquest reemborsament.",
@@ -543,14 +568,15 @@
     "settings": "Ajustos",
     "clear_selection": "Desselecciona",
     "delete_selection": "Elimina seleccionats",
-    "archive_toggle": "Mostra/amaga arxivats",
     "color_swatch": "Color {{n}}",
-    "clear_search": "Esborra la cerca"
+    "clear_search": "Esborra la cerca",
+    "remove_filter": "Treu el filtre"
   },
   "transactions": {
     "search_hint": "Cerca (text, >50, <20…)",
     "this_month": "Aquest mes",
     "results": "{{count}} resultats",
-    "no_results": "Cap transacció coincideix"
+    "no_results": "Cap moviment coincideix",
+    "results_one": "1 resultat"
   }
 }

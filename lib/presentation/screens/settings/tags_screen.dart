@@ -8,11 +8,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/errors.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/confirm_dialog.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/entity_form_dialog.dart';
+import '../../widgets/catalog_scaffold.dart';
+import '../../widgets/entity_form_sheet.dart';
 import '../../widgets/entity_list_tile.dart';
-import '../../widgets/page_title_header.dart';
 
 class TagsScreen extends ConsumerStatefulWidget {
   const TagsScreen({super.key});
@@ -21,12 +19,10 @@ class TagsScreen extends ConsumerStatefulWidget {
   ConsumerState<TagsScreen> createState() => _TagsScreenState();
 }
 
-class _TagsScreenState extends ConsumerState<TagsScreen> {
+class _TagsScreenState extends ConsumerState<TagsScreen> with CatalogSelection {
   List<TagGroup> _groups = [];
   Map<String, List<Tag>> _tagsByGroup = {};
   bool _loading = true;
-  bool _selectionMode = false;
-  final Set<String> _selected = {};
 
   @override
   void initState() {
@@ -35,7 +31,6 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     final groupRepo = ref.read(tagGroupRepositoryProvider);
     final tagRepo = ref.read(tagRepositoryProvider);
     final groups = await groupRepo.listAll();
@@ -43,6 +38,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
     for (final group in groups) {
       byGroup[group.id] = await tagRepo.listByGroup(group.id);
     }
+    if (!mounted) return;
     setState(() {
       _groups = groups;
       _tagsByGroup = byGroup;
@@ -53,7 +49,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
   Future<void> _create(String groupId) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
-    final result = await showEntityFormDialog(
+    final result = await showEntityFormSheet(
       context,
       title: translations.t('tags.new'),
       translations: translations,
@@ -76,7 +72,7 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
   Future<void> _edit(Tag tag, String currentName) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
-    final result = await showEntityFormDialog(
+    final result = await showEntityFormSheet(
       context,
       title: translations.t('tags.edit'),
       translations: translations,
@@ -102,19 +98,14 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
     for (final tag in tags) {
       budgetCount += await repo.budgetCount(tag.id);
     }
+    final translations = await ref.read(translationsProvider.future);
     if (!mounted) return false;
-    final translations = ref.read(translationsProvider).asData?.value;
-    final message = budgetCount > 0
-        ? (translations?.t('common.delete_with_budgets_multi') ??
-                'Selected tags have {{count}} budget(s) that will also be deleted. Continue?')
-            .replaceAll('{{count}}', '$budgetCount')
-        : (translations?.t('common.delete_selected') ?? 'Delete {{count}} selected item(s)?')
-            .replaceAll('{{count}}', '${tags.length}');
-    return showConfirmDialog(
+    return confirmCatalogDelete(
       context,
-      title: translations?.t('tags.delete_title') ?? 'Delete tag',
-      message: message,
-      destructive: true,
+      translations,
+      section: 'tags',
+      names: [for (final tag in tags) displayNameFor(translations, name: tag.name, isDefault: tag.isDefault)],
+      budgetCount: budgetCount,
     );
   }
 
@@ -148,133 +139,82 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
     await ref.read(tagRepositoryProvider).reorder(groupId, reordered.map((t) => t.id).toList());
   }
 
-  void _enterSelection(String id) {
-    setState(() {
-      _selectionMode = true;
-      _selected.add(id);
-    });
-  }
-
-  void _exitSelection() {
-    setState(() {
-      _selectionMode = false;
-      _selected.clear();
-    });
-  }
-
-  void _setSelected(String id, bool value) {
-    setState(() {
-      if (value) {
-        _selected.add(id);
-      } else {
-        _selected.remove(id);
-      }
-    });
-  }
-
   Future<void> _deleteSelected() async {
-    final toDelete = _tagsByGroup.values.expand((tags) => tags).where((t) => _selected.contains(t.id)).toList();
+    final toDelete = _tagsByGroup.values.expand((tags) => tags).where((t) => selected.contains(t.id)).toList();
     if (!await _confirmDeleteSelected(toDelete)) return;
     for (final tag in toDelete) {
       await _delete(tag);
     }
-    _exitSelection();
+    if (mounted) clearSelection();
   }
 
   @override
   Widget build(BuildContext context) {
-    final translationsAsync = ref.watch(translationsProvider);
-    final translations = translationsAsync.asData?.value;
+    final translations = ref.watch(translationsProvider).asData?.value;
+    String tr(String key) => translations?.t(key) ?? key;
 
-    return Scaffold(
-      appBar: AppBar(
-        actions: _selectionMode
-            ? [
-                IconButton(
-                  icon: const Icon(LucideIcons.trash2300),
-                  onPressed: _selected.isEmpty ? null : _deleteSelected,
-                ),
-                TextButton(
-                  onPressed: _exitSelection,
-                  child: Text(translations?.t('common.done') ?? 'Done'),
-                ),
-              ]
-            : null,
-      ),
-      body: Column(
+    return CatalogScaffold(
+      title: tr('settings_nav.tags'),
+      selectionCount: selected.length,
+      onClearSelection: clearSelection,
+      onDeleteSelection: _deleteSelected,
+      loading: _loading,
+      emptyText: _groups.isEmpty ? tr('tags.empty') : null,
+      child: ListView(
+        padding: catalogListPadding.copyWith(bottom: AppSpacing.xxl),
         children: [
-          PageTitleHeader(translations?.t('settings_nav.tags') ?? 'Tags'),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _groups.isEmpty
-                    ? EmptyState(translations?.t('tags.empty') ?? 'No tags yet.')
-                    : ListView(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-                    children: [
-                      for (final group in _groups)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xs),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  translations == null
-                                      ? group.name
-                                      : tagGroupDisplayName(translations, group.name),
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(LucideIcons.plus300, size: 20),
-                                onPressed: () => _create(group.id),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if ((_tagsByGroup[group.id]?.isEmpty ?? true))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                            child: EmptyState(translations?.t('tags.empty_group') ?? 'No tags in this group.'),
-                          )
-                        else
-                          ReorderableListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          buildDefaultDragHandles: false,
-                          itemCount: _tagsByGroup[group.id]?.length ?? 0,
-                          onReorderItem: (oldIndex, newIndex) => _reorder(group.id, oldIndex, newIndex),
-                          itemBuilder: (context, index) {
-                            final tag = _tagsByGroup[group.id]![index];
-                            final label = translations == null
-                                ? tag.name
-                                : displayNameFor(translations, name: tag.name, isDefault: tag.isDefault);
-                            return EntityListTile(
-                              key: ValueKey(tag.id),
-                              id: tag.id,
-                              title: label,
-                              leadingColor: tag.color == null ? null : hexToColor(tag.color),
-                              icon: tag.icon,
-                              onEdit: () => _edit(tag, label),
-                              onLongPress: () => _enterSelection(tag.id),
-                              selectionMode: _selectionMode,
-                              selected: _selected.contains(tag.id),
-                              onSelectedChanged: (v) => _setSelected(tag.id, v),
-                              reorderIndex: index,
-                            );
-                          },
-                        ),
-                      ],
+          for (final group in _groups) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      translations == null ? group.name : tagGroupDisplayName(translations, group.name),
+                      style: appSectionStyle(context.appColors),
                     ),
                   ),
-                    ],
+                  IconButton(
+                    icon: Icon(LucideIcons.plus300, size: 20, color: context.appColors.accent),
+                    tooltip: tr('tags.new'),
+                    onPressed: () => _create(group.id),
                   ),
-          ),
+                ],
+              ),
+            ),
+            if (_tagsByGroup[group.id]?.isEmpty ?? true)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                child: Text(tr('tags.empty_group'), style: Theme.of(context).textTheme.bodySmall),
+              )
+            else
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                proxyDecorator: catalogDragDecorator,
+                itemCount: _tagsByGroup[group.id]!.length,
+                onReorderItem: (oldIndex, newIndex) => _reorder(group.id, oldIndex, newIndex),
+                itemBuilder: (context, index) {
+                  final tag = _tagsByGroup[group.id]![index];
+                  final label = translations == null
+                      ? tag.name
+                      : displayNameFor(translations, name: tag.name, isDefault: tag.isDefault);
+                  return EntityListTile(
+                    key: ValueKey(tag.id),
+                    title: label,
+                    color: hexToColor(tag.color),
+                    icon: tag.icon,
+                    onTap: () => _edit(tag, label),
+                    onToggleSelected: () => toggleSelected(tag.id),
+                    selectionMode: selecting,
+                    selected: selected.contains(tag.id),
+                    reorderIndex: index,
+                  );
+                },
+              ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
         ],
       ),
     );

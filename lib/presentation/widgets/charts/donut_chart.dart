@@ -2,8 +2,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
-import '../app_card.dart';
 import '../thin_progress_bar.dart';
 
 /// One donut slice: a color, its (absolute) value and identity for tap-through.
@@ -19,12 +19,14 @@ class DonutSlice {
 /// widget sits in the hole; [onTap] fires with the touched slice index when
 /// that slice is [DonutSlice.drillable] (i.e. opens a detail).
 class DonutChart extends StatelessWidget {
-  const DonutChart({super.key, required this.slices, this.center, this.onTap, this.size = 240});
+  const DonutChart({super.key, required this.slices, this.center, this.onTap, this.size = 232});
 
   final List<DonutSlice> slices;
   final Widget? center;
   final void Function(int index)? onTap;
   final double size;
+
+  static const _thickness = 18.0;
 
   @override
   Widget build(BuildContext context) {
@@ -37,20 +39,23 @@ class DonutChart extends StatelessWidget {
           RepaintBoundary(
             child: PieChart(
             PieChartData(
-              centerSpaceRadius: 60,
-              sectionsSpace: 5,
+              // From the top, clockwise: the order of the rows below.
+              startDegreeOffset: -90,
+              centerSpaceRadius: size / 2 - _thickness,
+              sectionsSpace: slices.length > 1 ? 3 : 0,
               sections: [
                 for (var i = 0; i < slices.length; i++)
                   PieChartSectionData(
                     value: slices[i].value.abs(),
                     color: slices[i].color,
                     title: '',
-                    radius: 20,
+                    radius: _thickness,
                   ),
               ],
               pieTouchData: PieTouchData(
                 touchCallback: (event, response) {
-                  if (onTap == null || !event.isInterestedForInteractions) return;
+                  // Only a finished tap: a scroll that starts on the ring isn't one.
+                  if (onTap == null || event is! FlTapUpEvent) return;
                   final index = response?.touchedSection?.touchedSectionIndex;
                   if (index == null || index < 0 || index >= slices.length) return;
                   if (slices[index].drillable) onTap!(index);
@@ -59,21 +64,39 @@ class DonutChart extends StatelessWidget {
             ),
           ),
           ),
-          ?center,
+          if (center != null)
+            // The widest box that stays inside the ring; larger text shrinks.
+            SizedBox(
+              width: (size - 2 * _thickness) * 0.8,
+              child: FittedBox(fit: BoxFit.scaleDown, child: center),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Breakdown row shared by the donut sections: color dot, label and amount on
-/// the first line, a proportional bar in the slice color, then an optional
-/// [meta] line (e.g. transaction count) and the [share] as a percentage. A
+/// Slices for amounts sorted largest first: one per colour of the palette, and
+/// whatever comes after them together in the last, neutral one.
+List<DonutSlice> donutSlices(BuildContext context, List<int> amounts) {
+  final palette = context.dataColors;
+  final own = palette.series.length;
+  final rest = amounts.skip(own).fold<int>(0, (sum, a) => sum + a.abs());
+  return [
+    for (final (i, amount) in amounts.take(own).indexed)
+      DonutSlice(color: palette.series[i], value: amount.toDouble(), drillable: true),
+    if (rest > 0) DonutSlice(color: palette.rest, value: rest.toDouble()),
+  ];
+}
+
+/// Row of a spending breakdown, without a box: name and amount, then an
+/// optional [meta] (transaction count, savings…) and the [share]. Either a
+/// [color] dot matches it to its donut slice, or a bar shows the share. A
 /// chevron shows when [onTap] is set (opens the item's detail).
 class BreakdownRow extends StatelessWidget {
   const BreakdownRow({
     super.key,
-    required this.color,
+    this.color,
     required this.label,
     required this.amount,
     required this.share,
@@ -81,31 +104,38 @@ class BreakdownRow extends StatelessWidget {
     this.onTap,
   });
 
-  final Color color;
+  /// Dot of the donut slice; null draws the share as a bar instead.
+  final Color? color;
   final String label;
   final String amount;
 
-  /// 0..1 of the breakdown total; drives the bar and the percentage.
+  /// 0..1 of the breakdown total.
   final double share;
-
-  /// Optional muted line under the bar (count, savings…).
   final String? meta;
   final VoidCallback? onTap;
+
+  /// "12 %", "4,9 %": one decimal under 10.
+  static String percent(double share) {
+    final text = (share * 100).toStringAsFixed(share < 0.1 ? 1 : 0);
+    return '${text.replaceFirst('.', decimalSeparatorFor())} %';
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final text = Theme.of(context).textTheme;
-    final muted = text.bodySmall!.copyWith(color: colors.textMuted);
+    const tabular = [FontFeature.tabularFigures()];
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppDimens.radiusButton),
+      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.smMd, horizontal: AppSpacing.xs),
+        padding: const EdgeInsets.all(AppSpacing.sm),
         child: Row(
           children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-            const SizedBox(width: AppSpacing.smMd),
+            if (color != null) ...[
+              Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: AppSpacing.smMd),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,27 +145,22 @@ class BreakdownRow extends StatelessWidget {
                       Expanded(
                         child: Text(label, style: text.labelLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        amount,
-                        style: text.labelLarge!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Text(amount, style: text.labelLarge!.copyWith(fontFeatures: tabular)),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  ThinProgressBar(value: share, fillColor: color, height: 4),
-                  const SizedBox(height: AppSpacing.xs),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(meta ?? '', style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                      Text(
-                        '${(share * 100).toStringAsFixed(share < 0.1 ? 1 : 0)}%',
-                        style: muted.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                      ),
+                      Expanded(child: Text(meta ?? '', style: text.bodySmall)),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(percent(share), style: text.bodySmall!.copyWith(fontFeatures: tabular)),
                     ],
                   ),
+                  if (color == null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    ThinProgressBar(value: share, fillColor: colors.text),
+                  ],
                 ],
               ),
             ),
@@ -145,37 +170,6 @@ class BreakdownRow extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Card holding a list of [BreakdownRow]s separated by hairlines, with an
-/// optional uppercase [title].
-class BreakdownCard extends StatelessWidget {
-  const BreakdownCard({super.key, required this.rows, this.title});
-
-  final List<Widget> rows;
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.smMd, AppSpacing.sm, AppSpacing.smMd, AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
-              child: Text(title!, style: appHeaderStyle(colors)),
-            ),
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: colors.borderSoft),
-            rows[i],
-          ],
-        ],
       ),
     );
   }

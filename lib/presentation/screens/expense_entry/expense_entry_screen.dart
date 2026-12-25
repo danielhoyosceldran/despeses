@@ -29,6 +29,7 @@ import '../../widgets/simple_picker_sheet.dart';
 import '../../widgets/swipe_down_to_close.dart';
 import '../../widgets/tag_picker_sheet.dart';
 import '../../widgets/unsaved_changes_guard.dart';
+import '../../widgets/type_tabs.dart';
 
 /// The rich transaction entry flow (plan §3): full-screen, amount field on
 /// the system numeric keyboard, field rows opening embedded bottom panels,
@@ -842,7 +843,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
           children: [
-            _buildTypeSelector(translations, colors),
+            TypeTabs(selected: _type, onSelected: _selectType, translations: translations),
             const SizedBox(height: AppSpacing.md),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -1059,44 +1060,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       _ => toBeginningOfSentenceCase(cachedDateFormat(DateFormat.ABBR_WEEKDAY).format(date)),
     };
     return '$name, $day';
-  }
-
-  /// The transaction types as plain text tabs: the selected one in ink, the
-  /// rest muted.
-  Widget _buildTypeSelector(Translations? translations, AppColors colors) {
-    final entries = [
-      ('expense', translations?.t('expenses.type_expense') ?? 'Expense'),
-      ('income', translations?.t('expenses.type_income') ?? 'Income'),
-      ('refund', translations?.t('expenses.type_refund') ?? 'Refund'),
-      ('ahorro', translations?.t('expenses.type_ahorro') ?? 'Savings'),
-    ];
-    return Wrap(
-      children: [
-        for (final (type, label) in entries)
-          Semantics(
-            button: true,
-            selected: _type == type,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _selectType(type),
-              // The padding makes the short text a finger-sized target.
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.smMd),
-                child: AnimatedDefaultTextStyle(
-                  duration: AppDimens.animFast,
-                  curve: AppDimens.animCurve,
-                  // Always bold so selecting an entry doesn't shift the layout.
-                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: _type == type ? colors.text : colors.textMuted,
-                      ),
-                  child: Text(label),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
   }
 
   void _selectType(String newType) {

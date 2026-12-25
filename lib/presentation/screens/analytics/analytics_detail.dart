@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/format/date.dart';
 import '../../../core/i18n/display_name.dart';
@@ -11,11 +10,13 @@ import '../../../core/navigation/bottom_up_route.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
+import '../../widgets/canut_art.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/amount_text.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/charts/analytics_widgets.dart';
 import '../../widgets/charts/donut_chart.dart';
+import '../../widgets/day_grouped_list.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/expense_row.dart';
 import '../expense_entry/expense_entry_screen.dart';
@@ -45,79 +46,104 @@ Future<void> openAnalyticsTransaction(BuildContext context, WidgetRef ref, Strin
   if (saved == true) invalidateAnalyticsSections(ref);
 }
 
-/// Big summary panel at the top of a detail: label, total, then a muted line
-/// with the transaction count and the average ticket (plus savings if any).
-class DetailSummaryCard extends StatelessWidget {
-  const DetailSummaryCard({
+/// Total at the top of a detail, large, over what it stands for and any
+/// [lines] about it (plus savings if any).
+class DetailSummary extends StatelessWidget {
+  const DetailSummary({
     super.key,
     required this.label,
     required this.totalCents,
     required this.currency,
-    required this.count,
-    this.averageCents,
+    this.lines = const [],
     this.savingsCents = 0,
     this.translations,
+    this.info,
   });
 
   final String label;
   final int totalCents;
   final String currency;
-  final int count;
-  final int? averageCents;
+  final List<String> lines;
   final int savingsCents;
   final Translations? translations;
+
+  /// Explanation of the figure, behind an info button beside it.
+  final String? info;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final muted = Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted);
-    final t = translations;
-    final parts = [
-      transactionCountLabel(t, count),
-      if (averageCents != null)
-        (t?.t('analytics.average_ticket') ?? 'avg {{amount}}')
-            .replaceAll('{{amount}}', formatAmount(averageCents!, currency)),
-    ];
-    return AppCard.large(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+    final muted = Theme.of(context).textTheme.bodySmall!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, 0, AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AmountText(
+                    amountCents: totalCents,
+                    currency: currency,
+                    style: appDisplay(colors, fontSize: 34),
+                    quietDecimals: false,
+                  ),
+                ),
+              ),
+              if (info != null) StatInfoButton(title: label, body: info!),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Text(label, style: appHeaderStyle(colors)),
-          const SizedBox(height: AppSpacing.sm),
-          AmountText(amountCents: totalCents, currency: currency, style: appDisplay(colors, fontSize: 32)),
-          const SizedBox(height: AppSpacing.sm),
-          Text(parts.join('  ·  '), style: muted),
-          if (savingsCents > 0) ...[
-            const SizedBox(height: AppSpacing.xs),
+          for (final line in lines) Text(line, style: muted),
+          if (savingsCents > 0)
             Text(
-              '${t?.t('expenses.type_ahorro') ?? 'Savings'}: ${formatAmount(savingsCents, currency)}',
+              '${translations?.t('expenses.type_ahorro') ?? 'Savings'}: ${formatAmount(savingsCents, currency)}',
               style: muted.copyWith(color: context.semanticColors.savings),
             ),
-          ],
         ],
       ),
     );
   }
 }
 
-/// Uppercase section header used between detail blocks.
+/// "3 transactions · avg €20.00".
+String _countAndAverage(Translations? t, int count, int? averageCents, String currency) => [
+      transactionCountLabel(t, count),
+      if (averageCents != null)
+        (t?.t('analytics.average_ticket') ?? 'avg {{amount}}')
+            .replaceAll('{{amount}}', formatAmount(averageCents, currency)),
+    ].join(' · ');
+
+String _spentInMonth(Translations? t, DateTime month) =>
+    '${t?.t('analytics.spent_label') ?? 'Spent'} · ${_monthTitle(month)}';
+
+/// Title of a stretch of an analytics page, with an optional [trailing] figure
+/// or an info button explaining what follows.
 class DetailSectionHeader extends StatelessWidget {
-  const DetailSectionHeader(this.title, {super.key, this.trailing});
+  const DetailSectionHeader(this.title, {super.key, this.trailing, this.info});
 
   final String title;
   final String? trailing;
+  final String? info;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.lg, AppSpacing.xs, AppSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(child: Text(title, style: appSectionStyle(colors))),
-          if (trailing != null) Text(trailing!, style: appHeaderStyle(colors)),
-        ],
+      padding: EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, trailing == null ? 0 : AppSpacing.sm, 0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+            if (trailing != null) Text(trailing!, style: appHeaderStyle(colors)),
+            if (info != null) StatInfoButton(title: title, body: info!),
+          ],
+        ),
       ),
     );
   }
@@ -126,94 +152,43 @@ class DetailSectionHeader extends StatelessWidget {
 /// Transactions grouped under a per-day header (newest day first). Each row
 /// opens the transaction for editing.
 class TransactionsByDay extends ConsumerWidget {
-  const TransactionsByDay({super.key, required this.expenses, required this.translations});
+  const TransactionsByDay({super.key, required this.expenses, required this.currency, required this.translations});
 
   /// Already sorted newest first.
   final List<Expense> expenses;
+  final String currency;
   final Translations? translations;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.appColors;
     if (expenses.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        child: Center(
-          child: Text(
-            translations?.t('analytics.empty_transactions') ?? 'No transactions in this period.',
-            style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
-          ),
-        ),
+      return EmptyState(
+        translations?.t('analytics.empty_transactions') ?? 'No transactions in this period.',
+        scene: CanutScene.empty,
       );
     }
-    final children = <Widget>[];
-    DateTime? day;
-    for (final e in expenses) {
-      final d = DateTime(e.date.year, e.date.month, e.date.day);
-      if (d != day) {
-        day = d;
-        children.add(Padding(
-          padding: EdgeInsets.fromLTRB(AppSpacing.xs, children.isEmpty ? 0 : AppSpacing.smMd, AppSpacing.xs, AppSpacing.sm),
-          child: Text(cachedDateFormat(DateFormat.ABBR_MONTH_WEEKDAY_DAY, locale: dateLocale).format(d), style: appHeaderStyle(colors)),
-        ));
-      }
-      children.add(ExpenseRow(
-        expense: e,
-        translations: translations,
-        onTap: () => openAnalyticsTransaction(context, ref, e.id),
-      ));
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-  }
-}
-
-/// Back circle + breadcrumb path + month, shown at the top of a detail.
-class DetailBreadcrumb extends StatelessWidget {
-  const DetailBreadcrumb({super.key, required this.path, required this.month});
-
-  final String path;
-  final DateTime? month;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          color: colors.surfaceAlt,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Icon(LucideIcons.arrowLeft300, size: 18, color: colors.text),
+        for (final group in groupByDay(expenses, currency, translations, yearIfNotCurrent: true)) ...[
+          DayGroupHeader(group: group, currency: currency),
+          for (final e in group.items)
+            ExpenseRow(
+              expense: e,
+              translations: translations,
+              onTap: () => openAnalyticsTransaction(context, ref, e.id),
             ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.smMd),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(path, style: Theme.of(context).textTheme.labelLarge, overflow: TextOverflow.ellipsis),
-              if (month != null)
-                Text(
-                  _monthTitle(month!),
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
-                ),
-            ],
-          ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+        ],
       ],
     );
   }
 }
 
-Widget _detailScaffold({required String title, required Widget body}) => Scaffold(
+Widget _detailScaffold(BuildContext context, {required String title, required Widget body}) => Scaffold(
       body: Column(
         children: [
-          AppTopBar(title: title),
+          AppTopBar(title: title, onBack: () => Navigator.of(context).maybePop(), showSettings: false),
           Expanded(child: body),
         ],
       ),
@@ -221,7 +196,7 @@ Widget _detailScaffold({required String title, required Widget body}) => Scaffol
 
 /// Category detail ------------------------------------------------------------
 
-/// One category (any depth) for one month: summary, a subcategory donut +
+/// One category (any depth) for one month: summary, a subcategory
 /// breakdown when it has children with spend, and every transaction in its
 /// subtree. Pushed as a real route so the OS back gesture steps back up the
 /// tree; tapping a subcategory pushes another instance.
@@ -266,63 +241,43 @@ class CategoryDetailScreen extends ConsumerWidget {
       final expenses = txAsync.value!;
       final total = expenses.fold<int>(0, (s, e) => s + e.amount);
       final sliceTotal = data.slices.fold<int>(0, (s, e) => s + e.amountCents);
-      final colors = context.appColors;
       body = ListView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xxl),
         children: [
-          DetailBreadcrumb(path: breadcrumb.map(name).join('  ›  '), month: month),
-          const SizedBox(height: AppSpacing.md),
-          DetailSummaryCard(
-            label: t?.t('analytics.spent_label') ?? 'Spent',
+          // Where it hangs from; the title already names it.
+          if (breadcrumb.length > 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Text(breadcrumb.map(name).join(' › '), style: Theme.of(context).textTheme.bodySmall),
+            ),
+          DetailSummary(
+            label: _spentInMonth(t, month),
             totalCents: total,
             currency: currency,
-            count: expenses.length,
-            averageCents: expenses.isEmpty ? null : (total / expenses.length).round(),
-            translations: t,
+            lines: [
+              _countAndAverage(t, expenses.length, expenses.isEmpty ? null : (total / expenses.length).round(), currency),
+            ],
           ),
           if (data.slices.isNotEmpty) ...[
             DetailSectionHeader(t?.t('analytics.subcategories') ?? 'Subcategories'),
-            AppCard.large(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: DonutChart(
-                size: 200,
-                slices: [
-                  for (var i = 0; i < data.slices.length; i++)
-                    DonutSlice(
-                      color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                      value: data.slices[i].amountCents.toDouble(),
-                      drillable: true,
-                    ),
-                ],
-                center: Text(
-                  '${data.slices.length}',
-                  style: appDisplay(colors, fontSize: 28),
-                ),
-                onTap: (i) => _open(context, data.categoryById[data.slices[i].categoryId]),
+            for (final slice in data.slices)
+              BreakdownRow(
+                label: data.labels[slice.categoryId] ?? '',
+                amount: formatAmount(slice.amountCents, currency),
+                share: sliceTotal == 0 ? 0 : slice.amountCents / sliceTotal,
+                meta: transactionCountLabel(t, slice.count),
+                onTap: () => _open(context, data.categoryById[slice.categoryId]),
               ),
-            ),
-            const SizedBox(height: AppSpacing.smMd),
-            BreakdownCard(rows: [
-              for (var i = 0; i < data.slices.length; i++)
-                BreakdownRow(
-                  color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                  label: data.labels[data.slices[i].categoryId] ?? '',
-                  amount: formatAmount(data.slices[i].amountCents, currency),
-                  share: sliceTotal == 0 ? 0 : data.slices[i].amountCents / sliceTotal,
-                  meta: transactionCountLabel(t, data.slices[i].count),
-                  onTap: () => _open(context, data.categoryById[data.slices[i].categoryId]),
-                ),
-            ]),
           ],
           DetailSectionHeader(
             t?.t('analytics.transactions') ?? 'Transactions',
             trailing: '${expenses.length}',
           ),
-          TransactionsByDay(expenses: expenses, translations: t),
+          TransactionsByDay(expenses: expenses, currency: currency, translations: t),
         ],
       );
     }
-    return _detailScaffold(title: name(category), body: body);
+    return _detailScaffold(context, title: name(category), body: body);
   }
 
   void _open(BuildContext context, Category? child) {
@@ -365,39 +320,36 @@ class TagDetailScreen extends ConsumerWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.xxl),
               children: [
-                DetailBreadcrumb(path: '#$label', month: month),
-                const SizedBox(height: AppSpacing.md),
-                DetailSummaryCard(
-                  label: t?.t('analytics.spent_label') ?? 'Spent',
+                DetailSummary(
+                  label: _spentInMonth(t, month),
                   totalCents: d.spent,
                   currency: currency,
-                  count: d.expenses.length,
-                  averageCents: spendCount == 0 ? null : (d.spent / spendCount).round(),
+                  lines: [
+                    _countAndAverage(
+                        t, d.expenses.length, spendCount == 0 ? null : (d.spent / spendCount).round(), currency),
+                  ],
                   savingsCents: d.savings,
                   translations: t,
                 ),
                 if (d.byCategory.isNotEmpty) ...[
                   DetailSectionHeader(t?.t('analytics.by_category') ?? 'By category'),
-                  BreakdownCard(rows: [
-                    for (var i = 0; i < d.byCategory.length; i++)
-                      BreakdownRow(
-                        color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                        label: d.labels[d.byCategory[i].categoryId] ?? '',
-                        amount: formatAmount(d.byCategory[i].amountCents, currency),
-                        share: byCategoryTotal == 0 ? 0 : d.byCategory[i].amountCents / byCategoryTotal,
-                        meta: transactionCountLabel(t, d.byCategory[i].count),
-                      ),
-                  ]),
+                  for (final slice in d.byCategory)
+                    BreakdownRow(
+                      label: d.labels[slice.categoryId] ?? '',
+                      amount: formatAmount(slice.amountCents, currency),
+                      share: byCategoryTotal == 0 ? 0 : slice.amountCents / byCategoryTotal,
+                      meta: transactionCountLabel(t, slice.count),
+                    ),
                 ],
                 DetailSectionHeader(
                   t?.t('analytics.transactions') ?? 'Transactions',
                   trailing: '${d.expenses.length}',
                 ),
-                TransactionsByDay(expenses: d.expenses, translations: t),
+                TransactionsByDay(expenses: d.expenses, currency: currency, translations: t),
               ],
             );
           },
         );
-    return _detailScaffold(title: label, body: body);
+    return _detailScaffold(context, title: label, body: body);
   }
 }

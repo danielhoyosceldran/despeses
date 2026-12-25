@@ -4,6 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/date.dart';
+import '../../core/format/money.dart';
+import '../../core/i18n/display_name.dart';
 import '../../core/i18n/transaction_title.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/navigation/bottom_up_route.dart';
@@ -15,12 +18,15 @@ import '../../domain/repositories/expense_repository.dart';
 import '../../domain/search/transaction_search.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/app_top_bar.dart';
+import '../widgets/canut_art.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/day_grouped_list.dart';
 import '../widgets/drag_up_fab.dart';
 import '../widgets/error_retry.dart';
 import '../widgets/expense_filter_sheet.dart';
 import '../widgets/expense_row.dart';
+import '../widgets/search_field.dart';
 import 'expense_entry/expense_entry_screen.dart';
 
 /// Transactions tab: free-text search + advanced filters over every
@@ -57,6 +63,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   final TextEditingController _searchController = TextEditingController();
   TransactionQuery? _query;
   final Set<String> _selectedIds = {};
+
+  /// Names of what the filter sheet offered, by id: filters are only set there.
+  Map<String, String> _filterNames = const {};
 
   bool get _selectionMode => _selectedIds.isNotEmpty;
 
@@ -177,6 +186,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final events = await cache.events();
     final projects = await cache.projects();
     if (!mounted) return;
+    String name(String name, bool isDefault) => displayNameFor(translations, name: name, isDefault: isDefault);
+    _filterNames = {
+      for (final type in const ['expense', 'income', 'refund', 'ahorro']) type: translations.t('expenses.type_$type'),
+      for (final x in categories) x.id: name(x.name, x.isDefault),
+      for (final x in tags) x.id: name(x.name, x.isDefault),
+      for (final x in paymentMethods) x.id: name(x.name, x.isDefault),
+      for (final x in events) x.id: x.name,
+      for (final x in projects) x.id: x.name,
+    };
     final result = await showExpenseFilterSheet(
       context,
       initial: _filters,
@@ -198,6 +216,84 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     if (!mounted) return;
     if (swapDates) showAppToast(context, translations.t('common.dates_swapped'), variant: ToastVariant.warning);
     if (swapAmounts) showAppToast(context, translations.t('common.amounts_swapped'), variant: ToastVariant.warning);
+  }
+
+  /// What is narrowing the list: the "This month" toggle, then one removable
+  /// chip per filter in use. Tapping a filter opens the sheet.
+  Widget _filterChips(Translations? t, String currency) {
+    return SizedBox(
+      height: 56,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        children: [
+          Center(
+            child: FilterChip(
+              label: Text(t?.t('transactions.this_month') ?? 'This month'),
+              selected: _isThisMonth,
+              onSelected: (_) => _toggleThisMonth(),
+            ),
+          ),
+          for (final (label, without) in _activeFilters(t, currency))
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: Center(
+                child: InputChip(
+                  label: Text(label),
+                  onPressed: _openFilters,
+                  onDeleted: () => _setFilters(without),
+                  deleteIcon: const Icon(LucideIcons.x300, size: 16),
+                  deleteButtonTooltipMessage: t?.t('a11y.remove_filter') ?? 'Remove filter',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Every filter in use beyond "This month": what it asks for, and the filters
+  /// that remain without it.
+  List<(String, ExpenseFilters)> _activeFilters(Translations? t, String currency) {
+    final f = _filters;
+    String names(Set<String> ids) {
+      final first = _filterNames[ids.first] ?? '';
+      return ids.length == 1 ? first : '$first +${ids.length - 1}';
+    }
+
+    String range(String? from, String? to, String fromWord, String toWord) =>
+        from != null && to != null ? '$from – $to' : (from != null ? '$fromWord $from' : '$toWord $to');
+
+    String? money(int? cents) => cents == null ? null : formatMoney(cents, currency);
+    String? day(DateTime? date) => date == null ? null : formatDate(date);
+
+    return [
+      if (!_isThisMonth && (f.dateFrom != null || f.dateTo != null))
+        (
+          range(day(f.dateFrom), day(f.dateTo), t?.t('expenses.date_from') ?? 'From',
+              t?.t('expenses.date_to') ?? 'To'),
+          f.copyWith(dateFrom: () => null, dateTo: () => null),
+        ),
+      if (f.types.isNotEmpty) (names(f.types), f.copyWith(types: const {})),
+      if (f.amountMin != null || f.amountMax != null)
+        (
+          range(money(f.amountMin), money(f.amountMax), '≥', '≤'),
+          f.copyWith(amountMin: () => null, amountMax: () => null),
+        ),
+      if (f.categoryIds.isNotEmpty) (names(f.categoryIds), f.copyWith(categoryIds: const {})),
+      if (f.tagIds.isNotEmpty) (names(f.tagIds), f.copyWith(tagIds: const {})),
+      if (f.paymentMethodIds.isNotEmpty) (names(f.paymentMethodIds), f.copyWith(paymentMethodIds: const {})),
+      if (f.eventIds.isNotEmpty) (names(f.eventIds), f.copyWith(eventIds: const {})),
+      if (f.projectIds.isNotEmpty) (names(f.projectIds), f.copyWith(projectIds: const {})),
+    ];
+  }
+
+  /// Drops the search and every filter, "This month" included.
+  void _clearAll() {
+    _searchTimer?.cancel();
+    _searchController.clear();
+    _query = null;
+    _setFilters(const ExpenseFilters());
   }
 
   Future<void> _openEntry({String? expenseId}) async {
@@ -240,8 +336,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return Scaffold(
       floatingActionButton: DragUpFab(
         tooltip: t?.t('expenses.add') ?? 'Add transaction',
+        label: t?.t('common.add') ?? 'Add',
         pageBuilder: (_, close) => ExpenseEntryScreen(onClose: close),
-        child: const Icon(LucideIcons.plus300),
+        child: const Icon(LucideIcons.plus300, size: 24),
       ),
       body: Column(
         children: [
@@ -259,27 +356,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
             ],
           ),
-          if (!_selectionMode)
+          if (!_selectionMode) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _SearchField(
-                      controller: _searchController,
-                      translations: t,
-                      onChanged: _onQueryChanged,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  FilterChip(
-                    label: Text(t?.t('transactions.this_month') ?? 'This month'),
-                    selected: _isThisMonth,
-                    onSelected: (_) => _toggleThisMonth(),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: SearchField(
+                controller: _searchController,
+                hint: t?.t('transactions.search_hint') ?? 'Search (text, >50, <20…)',
+                clearLabel: t?.t('a11y.clear_search') ?? 'Clear search',
+                onChanged: _onQueryChanged,
               ),
             ),
+            _filterChips(t, currency),
+          ],
           Expanded(
             child: StreamBuilder<List<SearchableExpense>>(
               stream: visible ? _stream : null,
@@ -302,6 +390,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   selectedIds: _selectedIds,
                   onTap: (e) => _selectionMode ? _toggleSelection(e) : _openEntry(expenseId: e.id),
                   onLongPress: _toggleSelection,
+                  onClearAll: _clearAll,
                   summary: window == null ? null : _summary(currency),
                 );
                 // Always wrapped, also when there is nothing left to load:
@@ -319,62 +408,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Search pill: leading search icon, hint with the query syntax, and a clear
-/// button while non-empty.
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.controller, required this.translations, required this.onChanged});
-
-  final TextEditingController controller;
-  final Translations? translations;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: Theme.of(context).textTheme.bodyMedium,
-      decoration: InputDecoration(
-        hintText: translations?.t('transactions.search_hint') ?? 'Search (text, >50, <20…)',
-        hintMaxLines: 1,
-        isDense: true,
-        filled: true,
-        fillColor: colors.mutedFill(0.5),
-        prefixIcon: Icon(LucideIcons.search300, size: 16, color: colors.textMuted),
-        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-        suffixIcon: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => controller.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  icon: Icon(LucideIcons.circleX300, size: 18, color: colors.textMuted),
-                  tooltip: translations?.t('a11y.clear_search') ?? 'Clear search',
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-          borderSide: BorderSide(color: colors.accent, width: 1),
-        ),
       ),
     );
   }
@@ -441,6 +474,7 @@ class _TransactionList extends StatelessWidget {
     required this.selectedIds,
     required this.onTap,
     required this.onLongPress,
+    required this.onClearAll,
     this.summary,
   });
 
@@ -456,6 +490,7 @@ class _TransactionList extends StatelessWidget {
   final Set<String> selectedIds;
   final ValueChanged<Expense> onTap;
   final ValueChanged<Expense> onLongPress;
+  final VoidCallback onClearAll;
 
   @override
   Widget build(BuildContext context) {
@@ -465,7 +500,7 @@ class _TransactionList extends StatelessWidget {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.fabClearance),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.smMd, AppSpacing.md, AppSpacing.fabClearance),
           sliver: SliverMainAxisGroup(
             slivers: [
               SliverToBoxAdapter(
@@ -484,15 +519,18 @@ class _TransactionList extends StatelessWidget {
               ),
               if (expenses.isEmpty)
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: Center(
-                      child: Text(
-                        filtering
-                            ? translations?.t('transactions.no_results') ?? 'No matching transactions'
-                            : translations?.t('dashboard.no_transactions') ?? 'No transactions',
-                      ),
-                    ),
+                  child: EmptyState(
+                    filtering
+                        ? translations?.t('transactions.no_results') ?? 'No matching transactions'
+                        : translations?.t('dashboard.no_transactions') ?? 'No transactions',
+                    scene: filtering ? CanutScene.noMatch : CanutScene.empty,
+                    action: filtering
+                        ? TextButton(
+                            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                            onPressed: onClearAll,
+                            child: Text(translations?.t('expenses.clear_filters') ?? 'Clear filters'),
+                          )
+                        : null,
                   ),
                 ),
               // Built lazily: only the day headers and rows on screen exist.

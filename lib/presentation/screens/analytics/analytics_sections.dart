@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../widgets/app_card.dart';
-import '../../widgets/charts/analytics_widgets.dart';
+import '../../../data/database.dart';
+import '../../widgets/canut_art.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/charts/analytics_widgets.dart';
+import '../../widgets/charts/spend_timeline.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/simple_picker_sheet.dart';
+import '../../widgets/target_row.dart';
 import 'analytics_data_providers.dart';
 import 'analytics_detail.dart';
 
@@ -23,46 +28,21 @@ ErrorRetry _sectionError(WidgetRef ref, VoidCallback onRetry) {
   );
 }
 
-/// A titled card wrapper for a single statistic (ref id + title + body).
-class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.title, required this.child, this.subtitle, this.infoBody, this.infoExample});
+/// Page of a section that has nothing to show: its title, then why.
+class AnalyticsEmpty extends StatelessWidget {
+  const AnalyticsEmpty(this.text, {super.key, this.title});
 
-  final String title;
-  final String? subtitle;
-  final Widget child;
-
-  /// Beginner-friendly explanation shown in a bottom sheet via an info button
-  /// next to the title. Omit to hide the button (e.g. per-budget cards).
-  final String? infoBody;
-
-  /// Optional sample widget (e.g. a mini chart) shown below [infoBody] in the sheet.
-  final Widget? infoExample;
+  final String text;
+  final String? title;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.labelLarge)),
-              if (infoBody != null) StatInfoButton(title: title, body: infoBody!, example: infoExample),
-            ],
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 2),
-            Text(subtitle!, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted)),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          child,
+          if (title != null) DetailSectionHeader(title!),
+          EmptyState(text, scene: CanutScene.empty),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// Budgets ------------------------------------------------------------------
@@ -81,45 +61,31 @@ class BudgetsSection extends ConsumerWidget {
           loading: _loading,
           error: (_, _) => _sectionError(ref, () => ref.invalidate(budgetSectionProvider(args))),
           data: (rows) {
-            if (rows.isEmpty) return EmptyState(t?.t('analytics.empty_budgets') ?? 'No active budgets.');
+            final title = t?.t('analytics.section_budgets') ?? 'Budgets';
+            if (rows.isEmpty) {
+              return AnalyticsEmpty(t?.t('analytics.empty_budgets') ?? 'No active budgets.', title: title);
+            }
+            final over = context.semanticColors.over;
             return ListView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.fabClearance),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
               children: [
+                DetailSectionHeader(title, info: t?.t('analytics_info.budgets_progress')),
                 for (final r in rows)
-                  StatCard(
-                    title: r.name,
-                    infoBody: t?.t('analytics_info.budgets_progress'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-                              child: LinearProgressIndicator(
-                                value: r.spentFraction.clamp(0.0, 1.0),
-                                minHeight: 6,
-                                backgroundColor: context.appColors.surfaceAlt,
-                                valueColor: AlwaysStoppedAnimation(
-                                  r.overPace ? context.semanticColors.over : context.semanticColors.savings,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.smMd),
-                          Text('${formatAmount(r.spent, currency)} / ${formatAmount(r.limit, currency)}',
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ]),
-                        if (r.projected != null) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            '${t?.t('analytics.budget_projected_close') ?? 'Projected close:'} ${formatAmount(r.projected!, currency)}${r.overPace ? '  ${t?.t('analytics.budget_over_pace') ?? '⚠ over pace'}' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                                  color: r.overPace ? context.semanticColors.over : context.appColors.textMuted,
-                                ),
-                          ),
-                        ],
-                      ],
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    // The bar is what is spent; the figure, where it is heading.
+                    child: TargetRow(
+                      name: r.name,
+                      detail: (t?.t('budgets.spent_of') ?? '{{amount}} of {{total}}')
+                          .replaceAll('{{amount}}', formatAmount(r.spent, currency))
+                          .replaceAll('{{total}}', formatAmount(r.limit, currency)),
+                      figure: formatAmount(r.projected ?? r.spent, currency),
+                      caption: r.projected == null
+                          ? t?.t('analytics.spent_label') ?? 'Spent'
+                          : t?.t('analytics.budget_projected') ?? 'projected',
+                      figureColor: r.overPace || r.spent > r.limit ? over : null,
+                      ratio: r.spentFraction,
+                      barColor: r.spent > r.limit ? over : context.appColors.text,
                     ),
                   ),
               ],
@@ -149,7 +115,7 @@ class _EventsSectionState extends ConsumerState<EventsSection> {
           loading: _loading,
           error: (_, _) => _sectionError(ref, () => ref.invalidate(eventListProvider)),
           data: (events) {
-            if (events.isEmpty) return EmptyState(t?.t('analytics.empty_events') ?? 'No events yet.');
+            if (events.isEmpty) return AnalyticsEmpty(t?.t('analytics.empty_events') ?? 'No events yet.');
             final selected = events.firstWhere((e) => e.id == _selectedEventId, orElse: () => events.first);
             if (selected.id != _selectedEventId) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -157,13 +123,20 @@ class _EventsSectionState extends ConsumerState<EventsSection> {
               });
             }
             return ListView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.fabClearance),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: selected.id,
-                  decoration: InputDecoration(labelText: t?.t('analytics.event_label') ?? 'Event'),
-                  items: [for (final e in events) DropdownMenuItem(value: e.id, child: Text(e.name))],
-                  onChanged: (v) => setState(() => _selectedEventId = v),
+                _EventPicker(
+                  label: t?.t('analytics.event_label') ?? 'Event',
+                  name: selected.name,
+                  onTap: () async {
+                    final picked = await showSimplePickerSheet<Event>(
+                      context,
+                      title: t?.t('analytics.event_label') ?? 'Event',
+                      items: events,
+                      labelOf: (e) => e.name,
+                    );
+                    if (picked != null && mounted) setState(() => _selectedEventId = picked.id);
+                  },
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _EventBody(
@@ -177,6 +150,45 @@ class _EventsSectionState extends ConsumerState<EventsSection> {
             );
           },
         );
+  }
+}
+
+/// The event being looked at; tap to choose another.
+class _EventPicker extends StatelessWidget {
+  const _EventPicker({required this.label, required this.name, required this.onTap});
+
+  final String label;
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: colors.mutedFill(0.6),
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge),
+                ),
+                Icon(LucideIcons.chevronDown300, size: 20, color: colors.textMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -203,58 +215,63 @@ class _EventBody extends ConsumerWidget {
           error: (_, _) => SizedBox(
               height: 120, child: _sectionError(ref, () => ref.invalidate(eventSectionProvider(args)))),
           data: (d) {
-            final colors = context.appColors;
+            final over = context.semanticColors.over;
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(children: [
-                  Expanded(
-                      child: KpiTile(
-                    label: t?.t('analytics.kpi_total_cost') ?? 'Total cost',
-                    value: formatAmount(d.total, currency),
-                    infoBody: t?.t('analytics_info.total_cost'),
-                  )),
-                  const SizedBox(width: AppSpacing.smMd),
-                  Expanded(
-                    child: KpiTile(
-                      label: t?.t('analytics.kpi_cost_per_day') ?? 'Cost / day',
-                      value: d.perDay == null ? '—' : formatAmount(d.perDay!.round(), currency),
-                      infoBody: t?.t('analytics_info.cost_per_day'),
-                    ),
-                  ),
-                ]),
-                // Savings aren't a cost: shown on their own, only when present.
-                if (d.savings > 0) ...[
-                  const SizedBox(height: AppSpacing.smMd),
-                  Row(children: [
-                    Expanded(
-                      child: KpiTile(
-                        label: t?.t('expenses.type_ahorro') ?? 'Savings',
-                        value: formatAmount(d.savings, currency),
-                      ),
-                    ),
-                  ]),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                StatCard(
-                  title: t?.t('analytics.stat_spend_timeline') ?? 'Spend timeline',
-                  infoBody: t?.t('analytics_info.spend_timeline'),
-                  child: TrendLines(series: [
-                    (color: colors.accent, values: [for (final p in d.timeline) p.$2 / 100])
-                  ]),
+                DetailSummary(
+                  label: t?.t('analytics.kpi_total_cost') ?? 'Total cost',
+                  totalCents: d.total,
+                  currency: currency,
+                  lines: [
+                    if (d.perDay != null)
+                      '${t?.t('analytics.kpi_cost_per_day') ?? 'Cost / day'}: ${formatAmount(d.perDay!.round(), currency)}',
+                  ],
+                  // Savings aren't a cost: shown apart, only when present.
+                  savingsCents: d.savings,
+                  translations: t,
+                  info: [
+                    t?.t('analytics_info.total_cost') ?? '',
+                    if (d.perDay != null)
+                      '${t?.t('analytics.kpi_cost_per_day') ?? 'Cost / day'}: ${t?.t('analytics_info.cost_per_day') ?? ''}',
+                  ].join('\n\n'),
                 ),
                 if (d.outOfRange > 0)
-                  StatCard(
-                    title: t?.t('analytics.stat_out_of_range') ?? 'Out-of-range transactions',
-                    child: Text(
-                        (t?.t('analytics.out_of_range_body') ?? '{{count}} transaction(s) dated outside the event period.')
-                            .replaceAll('{{count}}', '${d.outOfRange}'),
-                        style: TextStyle(color: context.semanticColors.over)),
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(LucideIcons.circleAlert300, size: 20, color: over),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            (d.outOfRange == 1
+                                    ? t?.t('analytics.out_of_range_one') ?? '1 transaction dated outside the event period.'
+                                    : t?.t('analytics.out_of_range_body') ??
+                                        '{{count}} transactions dated outside the event period.')
+                                .replaceAll('{{count}}', '${d.outOfRange}'),
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(color: over),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                if (d.timeline.isNotEmpty) ...[
+                  DetailSectionHeader(
+                    t?.t('analytics.stat_spend_timeline') ?? 'Spend timeline',
+                    info: t?.t('analytics_info.spend_timeline'),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                    child: SpendTimeline(points: d.timeline, currency: currency),
+                  ),
+                ],
                 DetailSectionHeader(
                   t?.t('analytics.transactions') ?? 'Transactions',
                   trailing: '${d.expenses.length}',
                 ),
-                TransactionsByDay(expenses: d.expenses, translations: t),
+                TransactionsByDay(expenses: d.expenses, currency: currency, translations: t),
               ],
             );
           },

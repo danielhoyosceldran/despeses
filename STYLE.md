@@ -8,11 +8,13 @@ file is style **only** (the "how it looks", not the "what's on screen").
 > the styling of a shared widget/component, update the matching section here in
 > the same change. See CLAUDE.md.
 
-The design is **calm and flat**: plain background, bold ink figures, space
-instead of boxes, and one brand hue, **forest green**, for actions. Buttons are
-flat. The only light in the app — gradient, reflection, shine — is on the
-Dashboard's green hero. Other live color is reserved for money and data (chart
-slices, over-budget bars, icon chips).
+The design is **calm and flat**, with a character of its own: plain background,
+bold ink figures, space instead of boxes, and one brand hue, **forest green**,
+for actions. Buttons are flat. Light and volume belong to the Dashboard's green
+hero and to the **canut figures** (tubes, coins, balls: a "canut" is the little
+tube coins were kept in). Each section is getting a header color: green on
+Dashboard, **honey** on Budgets; the rest are still plain. Categories carry their
+own color and shape. Red is only for warnings and exceeded limits.
 
 Everything is theme-aware (light + dark). Colors are read through
 `ThemeExtension`s via `context.appColors` / `context.semanticColors`, never by
@@ -45,6 +47,10 @@ branching on brightness at the call site.
   over any surface — do not flatten it against a solid color.
 - **`AppColors.onForest`** — the same roles for content on the green hero, in
   both themes: white text, `#D5E6DB` muted, translucent white fills.
+- **`AppColors.onHoneyLight` / `onHoneyDark`** — roles for the Budgets header:
+  ground `#F6D48C` / `#4D3910`, text `#3A2806` / `#FFF0CF`, muted `#654A12` /
+  `#E3CD9A`. `surfaceAlt` is the tab track and `surface` the chosen tab.
+- Content on a colored header takes its theme from `AppTheme.onHero`.
 
 ### 1.2 Helpers (on `AppColors`)
 
@@ -71,12 +77,23 @@ savings (`ahorro`) = slate, expense and refund = ink (`text`).
 30%), savings (white 58%), over (`#FFB4A8`), empty (white 12%). What is left is
 a white-to-mint vertical gradient.
 
-### 1.4 Data-accent palette — `AppDataColors` (Tailwind 500)
+### 1.4 Chart palette — `AppDataColors` (`context.dataColors`)
 
-`emerald #10B981 · rose #F43F5E · purple #8B5CF6 · amber #F59E0B · blue #3B82F6`.
-Used **only** for category icon chips, budget progress fills, and donut slices —
-never as a UI surface fill. `AppDataColors.cycle` = `[emerald, purple, amber,
-blue, rose]` for auto-assigning series colors.
+| # | Light | Dark | |
+|---|---|---|---|
+| 1 | `#1F7D4F` | `#35A06B` | green |
+| 2 | `#CC8010` | `#C9822B` | ochre |
+| 3 | `#3E74B8` | `#4F8AD8` | blue |
+| 4 | `#C4553B` | `#C24E38` | brick |
+| 5 | `#8FA32B` | `#96A62C` | olive |
+| 6 | `#8A5AA8` | `#8B5FBE` | violet |
+| 7 | `#D4749A` | `#D67EA2` | pink |
+| rest | `#ADB3B0` | `#747C78` | neutral, shared from the eighth on |
+
+Used **only** for donut slices and their dots — never as a UI surface fill or as
+text. Assigned in this order and never cycled: neighbours around the ring stay
+apart for colour-blind readers in this order only, so re-validate before
+changing or reordering a step.
 
 ### 1.5 Chip fills
 
@@ -108,9 +125,9 @@ a named `TextTheme` slot.
 | Slot | Size / weight | Use |
 |---|---|---|
 | `displayLarge` | 48 w700 | hero figure, entry amount |
-| `displayMedium` | 40 w700 | analytics total |
+| `displayMedium` | 40 w700 | unused for now |
 | `displaySmall` | 34 w700 | amount hero / big totals |
-| `headlineMedium` | 28 w700 | `PageTitleHeader` |
+| `headlineMedium` | 28 w700 | unused for now |
 | `headlineSmall` | 22 w700 | `AppTopBar` title and month |
 | `titleLarge` | 20 w700 | display section titles |
 | `titleMedium` | 17 w500 h1.5 | selection count, field labels |
@@ -129,7 +146,7 @@ muted, except with `quietDecimals: false` (hero).
 | Token | Value | Use |
 |---|---|---|
 | `radiusCard` | 16 | cards, inputs, ink and tint of rows |
-| `radiusPanel` | 24 | large panels (`AppCard.large`): analytics card, settings card |
+| `radiusPanel` | 24 | large panels (`AppCard.large`), section preview |
 | `radiusBudget` | 12 | budget card (slightly tighter) |
 | `radiusSheet` | 40 | top corners of bottom sheets / `BottomActionPanel` |
 | `radiusButton` | 18 | buttons, FAB, nav pill |
@@ -181,8 +198,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **FilledButton** (primary): **flat** `accentFill` / `onAccent`, height 56, no
   shadow, gradient or highlight, 17 w700, radius 18.
 - **TextButton**: `accent` foreground.
-- **SegmentedButton**: track `mutedFill(0.5)`, selected segment `surface`, text
-  Inter 14 w500, active `text` / inactive `textMuted`, container radius 14.
+- **SegmentedButton**: track `mutedFill(0.5)`, selected segment
+  `pillBackground(accent)` like a selected chip, text Inter 14 w500, active `text` / inactive `textMuted`, container radius 14.
 - **Track cell** (budget entry Tracks 2×2 grid): 48-high toggle, `radiusBudget`
   (12); selected = `accentFill` fill + border + `onAccent` w600 text,
   unselected = `surface` fill + `border` + `text` w400; disabled `textDisabled`.
@@ -190,8 +207,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Chip**: `surfaceAlt` bg, selected `pillBackground(accent)`, pill radius, no
   border, label Inter 14 w500.
 - **Switch** (`AppSwitch`): custom pill toggle (not Material `Switch`). Track
-  46×28 `radiusPill`; fills `accentFill` on / `mutedFill(0.5)`
-  off (low-contrast translucent muted). Thumb 22 circle
+  46×28 `radiusPill`; fills `accentFill` on / solid `textDisabled`
+  off, so it is still seen on a plain background. Thumb 22 circle
   (`onAccent` on / `surface` off) with a soft `shadow` drop, slides via
   `AnimatedAlign`+`AnimatedContainer` (`animFast` / `animCurve`). Disabled →
   50% opacity. Tick routed through `HapticsService`.
@@ -205,7 +222,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 ## 5. Shared-widget styling
 
 - **`AppCard`** (`app_card.dart`) — `surface`, hairline `borderSoft`, radius 16.
-  `AppCard.large` = radius 24 (analytics panel, settings card). No shadow by
+  `AppCard.large` = radius 24 (large panels). No shadow by
   default (hairline carries it). Children are only clipped to the rounded corners
   when `clip: true` (edge-drawing lists/ink); otherwise no clip, so inset content
   near a corner is never sliced.
@@ -215,19 +232,21 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`TopBarCircleButton`** — circular header action. Ghost: transparent,
   `text` icon 20, 44 across. Optional `color` override (e.g. `accent`
   when a filter is active).
-- **Search pill** (budgets `_SearchPill`) — `TextField`, `mutedFill(0.5)` fill,
-  `radiusPill`, leading `search` icon 16 muted, `bodyMedium` text, focus 1px
-  `accent` ring. Paired with a ghost `archive` `TopBarCircleButton` (accent tint
-  when showing archived/expired). The Transactions search field
-  (`_SearchField`) uses the same pill treatment (clear button: ghost `circleX`
-  icon 18 muted), paired with a default Material `FilterChip` ("This month",
-  selected when the range is the current month).
-- **Filter sheet** (`ExpenseFilterSheet`) — default Material modal sheet; each
-  dimension is an `ExpansionTile` with transparent dividers, its subtitle the
-  selection summary (`textMuted` when "Any", `accent` when something is
-  picked). Options are default Material `FilterChip`s; categories are dense
-  compact `CheckboxListTile`s under `appHeaderStyle` type headers.
-  Amount fields use the themed input decoration.
+- **`SearchField`** (`search_field.dart`) — `mutedFill(0.6)`, radius 16,
+  min height 48, `search` icon 20 muted, `bodyMedium`, the themed focus ring;
+  clear button: ghost `circleX` 18 muted.
+- **Archive toggle** (Budgets) — ghost `archive` `TopBarCircleButton`, `accent`
+  while the archived rows show; their title is `appSectionStyle`.
+- **Filter chips** (Transactions) — "This month" tonal green with a check when
+  on; filters in use on `surfaceAlt`, ink, `x` 16 muted.
+- **Results header** — net in `appDisplay` 34, ink whatever its sign, over the
+  count in `appHeaderStyle`.
+- **Filter sheet** (`ExpenseFilterSheet`) — title `headlineSmall`; field labels
+  `appHeaderStyle`; date bounds dressed as the themed inputs (`mutedFill(0.30)`,
+  radius 16, min height 56). Collapsible rows like the entry field rows: min
+  height 56, 1px `divider` above, name `textMuted`, selection `labelLarge`
+  (`textMuted` when "Any"), chevron 16 turning in `animFast`. Categories are
+  compact `CheckboxListTile`s in `bodyMedium`, 24 per level.
 - **Entry field row** (transaction entry) — no card; min height 56, padding
   `sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to the
   end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px `divider`
@@ -241,7 +260,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Entry secondary button** ("Next" beside "Save") — outlined, hairline
   `border`, `text` label in `titleMedium`, height 56, radius 18, at least
   96 wide; "Save" takes the rest and keeps the only green fill.
-- **Entry type selector** — `labelLarge` w700, selected in ink, the rest
+- **Type tabs** (`TypeTabs`, transaction entry and Categories) — `labelLarge` w700, selected in ink, the rest
   `textMuted` (color fades in `animFast`); `smMd` vertical padding as touch
   target.
 - **`ThinProgressBar`** (`thin_progress_bar.dart`) — 6px tall, track
@@ -263,8 +282,49 @@ All use `colors.shadow` (pre-baked opacity per theme).
   stretch's color, `bodySmall` label, `labelLarge` amount.
 - **`MonthStrip`** (`month_strip.dart`) — 20px tall, stretches radius 5, 3px
   apart, `AppStripColors`.
-- **Budget tile** (Budgets) — name `labelLarge`, `ThinProgressBar`, `spent /
-  limit` in `bodySmall` tabular (`over` color when exceeded).
+- **`TargetRow`** (`target_row.dart`, Budgets and Goals) — no box, padding 8/12,
+  8 between rows, selected on `mutedFill(0.7)`. Name and figure `labelLarge`,
+  detail, caption and note `bodySmall`, all money tabular. Bar in its category's
+  color (`accent` without one; in Analytics as each section sets it);
+  bar, figure and caption turn `over` when exceeded. Once a goal is
+  reached, bar, figure and caption turn `savings`.
+- **`SectionSurface`** — flat section color, bottom corners `radiusHero` 28 at
+  its end. Budgets summary on it: `appDisplay` 34, caption `bodySmall`.
+- **Canut figures** (`canut_art.dart`) — `CanutColors`: green `#3FA673`, honey
+  `#E9A93A`, coral `#EE7F5C`, cream `#F3E6CC`, the same in both themes. Lit from the
+  left with plain gradients; no images, no blur. In empty states they stand on a
+  faint ink ellipse. `CanutTubes` are cream, filled in the category's color or
+  `over`; they fill up once, 700ms easeOutQuart (at once with animations off).
+- **`CategoryMark`** — 40 square, `radiusMark` 12, its color at 15%. Emoji 20, or
+  one of five 20 shapes in the full color. Without a color of its own, a top
+  category takes `dataColors.series` by its place. Neutral: `surfaceAlt`, icon 18
+  `textMuted`.
+- **`EmptyState`** with a figure — text `titleMedium`, hint `bodySmall`, centered.
+- **Hub row** (`HairlineListTile`, Manage and Account) — min height 60, padding
+  `md`/`sm`; bare icon 22 in ink, title `labelLarge` (up to 2 lines), below it
+  `bodySmall` at height 1.35 (up to 4). A warning tints the icon or that line `over`;
+  chevron 16 `textMuted`. No tinted square behind the icon.
+- **Choice sheet** (`showChoiceSheet`) — title `titleLarge`, rows min height 56,
+  padding `lg`; current option `labelLarge` with an `accent` check 20, the rest
+  `bodyMedium`.
+- **`FieldRow`** — min height 56, name `bodyMedium` `textMuted`, value
+  `labelLarge` at the end, chevron 16 (or an 18 `x` when it can be cleared).
+- **Export buttons** — CSV `accentFill`; PDF tonal (`pillBackground(accent)` /
+  `accent`).
+- **Catalog row** (`EntityListTile`) — no box or divider; min height 60, padding
+  `sm`, `mutedFill(0.7)` radius 16 when selected. Name `labelLarge`, second line
+  `bodySmall`. While dragged: flat `surfaceAlt`, radius 16.
+- **`EntityAvatar`** — 40 circle, the item's color at 28% or `surfaceAlt`
+  without one; emoji 20 or initial in ink `labelLarge` (never in the color). It
+  doesn't grow with the text size.
+- **Form sheet** (`FormSheet`) — title `titleLarge`, padding `lg`; labels above
+  the fields in `appHeaderStyle`; fields on `mutedFill(0.6)`. Color swatches: 24
+  dots in 48 targets, the picked one inside a 2px ink ring. Date rows as the
+  entry field rows.
+- **Recurring rows** — no box. Amounts signed and colored as in transaction rows;
+  a paused or finished template in `textMuted`. Pending actions 44 high, label
+  15 w600: Skip `textMuted`, Edit `accent`, Confirm tonal
+  (`pillBackground(accent)` / `accent`).
 - **Budget preview** (Dashboard) — no box; name `labelLarge`, percentage
   `bodySmall` tabular, `ThinProgressBar` in ink. Bar and percentage turn `over`
   when exceeded.
@@ -282,33 +342,30 @@ All use `colors.shadow` (pre-baked opacity per theme).
 
 Data-viz surface for the Analytics screen. Live color only on data; frames/UI
 stay ink/neutral.
-- **Section tab strip** — pill chips (`radiusPill`). Selected = `accentFill` /
-  `onAccent` text; unselected = transparent with `borderSoft`. Preferred
-  sections (Categories, Tags) carry a `savings`-tinted border + star icon.
-- **`DonutChart`** — `fl_chart` donut, `centerSpaceRadius 60`, `sectionsSpace 5`,
-  slice radius 20, colors from `AppDataColors.cycle`; optional center widget
-  (total in `appDisplay`). Tap a `drillable` slice to drill.
-- **`StatCard`** — `AppCard` (hairline, `radiusCard`) with a `labelLarge` title,
-  optional muted `bodySmall` subtitle (the stat's Excel ref), then the chart.
-- **`KpiTile`** — `mutedFill(0.30)` fill, hairline, `radiusCard`; `appHeaderStyle`
-  label + `appDisplay` 22 value (optional accent color for emphasis).
-- **`TrendLines`** — lines 2.5px, curved, no dots, `accent` (or a semantic/data
-  color). Keeps ~12% vertical headroom and a small horizontal margin and sets
-  `preventCurveOverShooting`, so the curve/stroke never clip at the box edges.
-- **`BreakdownRow`** — 10px color dot; `labelLarge` name (1 line, ellipsis) and
-  tabular `labelLarge` amount; below, a 4px `ThinProgressBar` in the slice color
-  (share of total); then a `bodySmall` `textMuted` meta line (count / savings)
-  and the % (tabular, 1 decimal under 10%). 16px muted chevron when tappable.
-- **`BreakdownCard`** — `AppCard` (radius 16, hairline) wrapping `BreakdownRow`s
-  separated by 1px `borderSoft` dividers; optional `appHeaderStyle` title.
-- **Detail screens** — `DetailSummaryCard` is an `AppCard.large` (padding 24):
-  `appHeaderStyle` label, `appDisplay` 32 total, muted `bodySmall` "count · avg" line,
-  savings line in the `savings` color. `DetailSectionHeader` and the per-day
-  headers of `TransactionsByDay` use `appHeaderStyle`. Subcategory
-  donut is 200px tall with the count in `appDisplay` 28.
-- **`StatInfoButton`** — compact `IconButton` (`info300`, 18px, `textMuted`,
-  32×32 tap target) placed beside a stat's title. Opens `showStatInfoSheet`: a
-  `showDragHandle`/`isScrollControlled` bottom sheet with `titleMedium` (bold)
+- No boxes: charts and rows sit on the background, aligned with the text (24).
+- **`DonutChart`** — `fl_chart` donut, 232 across, ring 18 thick, 3px gaps,
+  starting at the top; colors from `dataColors`. Center: total in `appDisplay`
+  28 over an `appHeaderStyle` caption, scaled down to stay inside the ring.
+- **`BreakdownRow`** — padding 8; `labelLarge` name (1 line, ellipsis) and
+  tabular amount; `bodySmall` meta and % (1 decimal under 10 %). Either a 10px
+  color dot (donut) or an ink `ThinProgressBar` (details). 16px muted chevron
+  when tappable.
+- **`SpendTimeline`** — straight 2px `accent` line over an 8 % `accent` fill,
+  hairline `border` baseline, `labelSmall` dates. Touch readout on `surfaceAlt`:
+  `labelLarge` amount, `bodySmall` date.
+- **`DetailSummary`** — `appDisplay` 34 total over an `appHeaderStyle` label and
+  `bodySmall` lines; savings line in the `savings` color.
+- **`DetailSectionHeader`** — `titleLarge`, min height 48, trailing count in
+  `appHeaderStyle`.
+- **Budget pace** — a `TargetRow` whose figure turns `over` when the projection
+  exceeds the limit, and its bar only once the spend does.
+- **Event picker** — `mutedFill(0.6)`, radius 16, min height 56, `labelLarge`,
+  `chevronDown` 20 muted.
+- **Section menu** — rows 56 high, icon 20; current one in ink `labelLarge` with
+  an `accent` check, the rest `textMuted`.
+- **`StatInfoButton`** — `IconButton` (`info300`, 20px, `textMuted`,
+  48×48 tap target) placed beside a stat's title. Opens `showStatInfoSheet`: a
+  `showDragHandle`/`isScrollControlled` bottom sheet with `titleLarge`
   title, `bodyMedium` explanation, and an optional example widget below.
 
 ## 6. Iconography — lucide
@@ -319,7 +376,7 @@ primary `accent` (or `text`). Bottom-nav: Dashboard `house`, Transactions
 `receipt`, Budgets `pieChart`, Analytics `barChart2`, Settings/catalog `layers`.
 Header gear `settings`.
 
-Favorite marker (`EntityListTile.favorite`, Payment methods): `star` 20,
+Favorite marker (`EntityListTile.favoriteLabel`, Payment methods): `star` 20,
 tinted `accent`.
 
 ---
@@ -399,7 +456,9 @@ tinted `accent`.
 - Never encode style as magic numbers at call sites — add or reuse a token
   (`AppColors`, `AppSemanticColors`, `AppDataColors`, `AppDimens`, `AppSpacing`,
   `AppShadows`) or a `TextTheme` slot.
-- Forest green for actions; other live color only on money and data viz.
-- Buttons are flat. Light effects belong to `ForestSurface` and `MonthStrip`.
+- Forest green for actions; other live color on section headers, categories,
+  money and data viz.
+- Buttons are flat. Light effects belong to `ForestSurface`, `MonthStrip` and the
+  canut figures. No figures on entry screens or forms: speed comes first.
 - Both themes must be handled — go through the `ThemeExtension`s.
 - Code comments in English.

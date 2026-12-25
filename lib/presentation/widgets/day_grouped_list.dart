@@ -121,8 +121,8 @@ class DayGroupHeader extends StatelessWidget {
   }
 }
 
-/// Results header: result count (left) + the signed net of
-/// [expenses] in the profile currency (right), styled like a day header.
+/// Results header: the signed net of [expenses] in the profile currency, large,
+/// over the result count.
 ///
 /// When the list only holds a window of the results, [count] and [net] carry
 /// the totals of all of them and override the ones derived from [expenses].
@@ -148,25 +148,22 @@ class ResultsSummaryHeader extends StatelessWidget {
     final net = this.net ??
         expenses.where((e) => e.currency == currency).fold<int>(0, (sum, e) => sum + signedCents(e));
     final count = this.count ?? expenses.length;
+    final countText = count == 1
+        ? translations?.t('transactions.results_one') ?? '1 result'
+        : (translations?.t('transactions.results') ?? '{{count}} results').replaceAll('{{count}}', '$count');
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.sm),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            (translations?.t('transactions.results') ?? '{{count}} results')
-                .replaceAll('{{count}}', '$count'),
-            style: appHeaderStyle(colors),
-          ),
-          if (count > 0)
-            Text(
-              formatSigned(net, currency),
-              style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    color: net >= 0 ? context.semanticColors.income : colors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+          if (count > 0) ...[
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(formatSigned(net, currency), maxLines: 1, style: appDisplay(colors, fontSize: 34)),
             ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          Text(countText, style: appHeaderStyle(colors)),
         ],
       ),
     );

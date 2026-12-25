@@ -48,6 +48,20 @@ class AppTheme {
   static ThemeData light() => _build(AppColors.light, AppSemanticColors.light, Brightness.light);
   static ThemeData dark() => _build(AppColors.dark, AppSemanticColors.dark, Brightness.dark);
 
+  /// [theme] for content on a colored header, in the roles of [colors].
+  static ThemeData onHero(ThemeData theme, AppColors colors) => theme.copyWith(
+        extensions: [colors, ...theme.extensions.values.where((e) => e is! AppColors)],
+        textTheme: textThemeFor(colors),
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: SegmentedButton.styleFrom(
+            backgroundColor: colors.surfaceAlt,
+            selectedBackgroundColor: colors.surface,
+            foregroundColor: colors.textMuted,
+            selectedForegroundColor: colors.text,
+          ).merge(theme.segmentedButtonTheme.style),
+        ),
+      );
+
   static ThemeData _build(AppColors colors, AppSemanticColors semantic, Brightness brightness) {
     final textTheme = textThemeFor(colors);
 
@@ -162,7 +176,7 @@ class AppTheme {
         style: SegmentedButton.styleFrom(
           side: BorderSide.none,
           backgroundColor: colors.mutedFill(0.5), // bg-muted/50 track
-          selectedBackgroundColor: colors.surface, // active segment = bg-card
+          selectedBackgroundColor: pillBackground(colors.accent), // as a selected chip
           foregroundColor: colors.textMuted,
           selectedForegroundColor: colors.text,
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w500),
@@ -175,6 +189,7 @@ class AppTheme {
         backgroundColor: colors.surfaceAlt,
         selectedColor: pillBackground(colors.accent),
         checkmarkColor: colors.accent,
+        deleteIconColor: colors.textMuted,
         // A bare style would replace the default one and drop the app's font.
         labelStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w500, color: colors.text),
       ),

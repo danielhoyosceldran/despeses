@@ -1,17 +1,13 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
-import '../../../core/theme/app_dimens.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/errors.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/confirm_dialog.dart';
-import '../../widgets/empty_state.dart';
+import '../../widgets/catalog_scaffold.dart';
 import '../../widgets/entity_list_tile.dart';
-import '../../widgets/event_project_form_dialog.dart';
-import '../../widgets/page_title_header.dart';
+import '../../widgets/event_project_form_sheet.dart';
 
 class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
@@ -20,11 +16,9 @@ class EventsScreen extends ConsumerStatefulWidget {
   ConsumerState<EventsScreen> createState() => _EventsScreenState();
 }
 
-class _EventsScreenState extends ConsumerState<EventsScreen> {
+class _EventsScreenState extends ConsumerState<EventsScreen> with CatalogSelection {
   List<Event> _events = [];
   bool _loading = true;
-  bool _selectionMode = false;
-  final Set<String> _selected = {};
 
   @override
   void initState() {
@@ -33,8 +27,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     final events = await ref.read(eventRepositoryProvider).listAll();
+    if (!mounted) return;
     setState(() {
       _events = events;
       _loading = false;
@@ -44,7 +38,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   Future<void> _create() async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
-    final result = await showEventProjectFormDialog(
+    final result = await showEventProjectFormSheet(
       context,
       title: translations.t('events.new'),
       translations: translations,
@@ -67,7 +61,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   Future<void> _edit(Event event) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
-    final result = await showEventProjectFormDialog(
+    final result = await showEventProjectFormSheet(
       context,
       title: translations.t('events.edit'),
       translations: translations,
@@ -98,53 +92,24 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     for (final event in events) {
       budgetCount += await repo.budgetCount(event.id);
     }
+    final translations = await ref.read(translationsProvider.future);
     if (!mounted) return false;
-    final translations = ref.read(translationsProvider).asData?.value;
-    final message = budgetCount > 0
-        ? (translations?.t('common.delete_with_budgets_multi') ??
-                'Selected events have {{count}} budget(s) that will also be deleted. Continue?')
-            .replaceAll('{{count}}', '$budgetCount')
-        : (translations?.t('common.delete_selected') ?? 'Delete {{count}} selected item(s)?')
-            .replaceAll('{{count}}', '${events.length}');
-    return showConfirmDialog(
+    return confirmCatalogDelete(
       context,
-      title: translations?.t('events.delete_title') ?? 'Delete event',
-      message: message,
-      destructive: true,
+      translations,
+      section: 'events',
+      names: [for (final event in events) event.name],
+      budgetCount: budgetCount,
     );
   }
 
-  void _enterSelection(String id) {
-    setState(() {
-      _selectionMode = true;
-      _selected.add(id);
-    });
-  }
-
-  void _exitSelection() {
-    setState(() {
-      _selectionMode = false;
-      _selected.clear();
-    });
-  }
-
-  void _setSelected(String id, bool value) {
-    setState(() {
-      if (value) {
-        _selected.add(id);
-      } else {
-        _selected.remove(id);
-      }
-    });
-  }
-
   Future<void> _deleteSelected() async {
-    final toDelete = _events.where((e) => _selected.contains(e.id)).toList();
+    final toDelete = _events.where((e) => selected.contains(e.id)).toList();
     if (!await _confirmDeleteSelected(toDelete)) return;
     for (final event in toDelete) {
       await _delete(event);
     }
-    _exitSelection();
+    if (mounted) clearSelection();
   }
 
   Future<void> _delete(Event event) async {
@@ -171,51 +136,38 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   @override
   Widget build(BuildContext context) {
     final translations = ref.watch(translationsProvider).asData?.value;
-    return Scaffold(
-      appBar: AppBar(
-        actions: _selectionMode
-            ? [
-                IconButton(
-                  icon: const Icon(LucideIcons.trash2300),
-                  onPressed: _selected.isEmpty ? null : _deleteSelected,
-                ),
-                TextButton(
-                  onPressed: _exitSelection,
-                  child: Text(translations?.t('common.done') ?? 'Done'),
-                ),
-              ]
-            : null,
+    String tr(String key) => translations?.t(key) ?? key;
+
+    return CatalogScaffold(
+      title: tr('settings_nav.events'),
+      selectionCount: selected.length,
+      onClearSelection: clearSelection,
+      onDeleteSelection: _deleteSelected,
+      loading: _loading,
+      emptyText: _events.isEmpty ? tr('events.empty') : null,
+      onAdd: _create,
+      addLabel: tr('events.new'),
+      child: ListView.builder(
+        padding: catalogListPadding,
+        itemCount: _events.length,
+        itemBuilder: (context, index) {
+          final event = _events[index];
+          return EntityListTile(
+            key: ValueKey(event.id),
+            title: event.name,
+            subtitle: eventProjectSubtitle(
+              translations,
+              startsAt: event.startsAt,
+              endsAt: event.endsAt,
+              description: event.description,
+            ),
+            onTap: () => _edit(event),
+            onToggleSelected: () => toggleSelected(event.id),
+            selectionMode: selecting,
+            selected: selected.contains(event.id),
+          );
+        },
       ),
-      body: Column(
-        children: [
-          PageTitleHeader(translations?.t('settings_nav.events') ?? 'Events'),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _events.isEmpty
-                    ? EmptyState(translations?.t('events.empty') ?? 'No events yet.')
-                    : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.fabClearance),
-                    itemCount: _events.length,
-                    itemBuilder: (context, index) {
-                      final event = _events[index];
-                      return EntityListTile(
-                        key: ValueKey(event.id),
-                        id: event.id,
-                        title: event.name,
-                        subtitle: event.description,
-                        onEdit: () => _edit(event),
-                        onLongPress: () => _enterSelection(event.id),
-                        selectionMode: _selectionMode,
-                        selected: _selected.contains(event.id),
-                        onSelectedChanged: (v) => _setSelected(event.id, v),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(onPressed: _create, child: const Icon(LucideIcons.plus300)),
     );
   }
 }

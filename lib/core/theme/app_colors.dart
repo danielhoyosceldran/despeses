@@ -96,6 +96,38 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0x00000000),
   );
 
+  /// Roles for content on the honey header of Budgets, one per theme. `surface`
+  /// is the chosen tab.
+  static const onHoneyLight = AppColors(
+    bg: Color(0xFFF6D48C),
+    surface: Color(0xFFFFF7E6),
+    surfaceAlt: Color(0x173A2806),
+    border: Color(0x333A2806),
+    divider: Color(0x1A3A2806),
+    text: Color(0xFF3A2806),
+    textMuted: Color(0xFF654A12),
+    textDisabled: Color(0x803A2806),
+    accent: Color(0xFF1F5C40),
+    accentFill: Color(0xFF1F5C40),
+    onAccent: Color(0xFFFFFFFF),
+    shadow: Color(0x00000000),
+  );
+
+  static const onHoneyDark = AppColors(
+    bg: Color(0xFF4D3910),
+    surface: Color(0x38FFFFFF),
+    surfaceAlt: Color(0x1AFFFFFF),
+    border: Color(0x33FFFFFF),
+    divider: Color(0x1AFFFFFF),
+    text: Color(0xFFFFF0CF),
+    textMuted: Color(0xFFE3CD9A),
+    textDisabled: Color(0x80FFF0CF),
+    accent: Color(0xFF6FC497),
+    accentFill: Color(0xFF2C7450),
+    onAccent: Color(0xFFFFFFFF),
+    shadow: Color(0x00000000),
+  );
+
   @override
   AppColors copyWith({
     Color? bg,
@@ -224,18 +256,36 @@ Color pillBackground(Color semantic) => semantic.withValues(alpha: 0.15);
 /// as the icon tint (e.g. `bg-emerald-500/10`).
 Color iconChipBackground(Color c) => c.withValues(alpha: 0.10);
 
-/// Data-accent palette (Tailwind 500). Used only for category icon chips,
-/// budget progress fills and donut slices — never as a UI surface fill.
+/// Chart palette: up to seven series, told apart in this order around a ring
+/// (colour-blind readers included), its own steps per theme. Never cycled: what
+/// comes after the last one shares [rest]. Never a UI surface fill.
 class AppDataColors {
-  const AppDataColors._();
-  static const emerald = Color(0xFF10B981);
-  static const rose = Color(0xFFF43F5E);
-  static const purple = Color(0xFF8B5CF6);
-  static const amber = Color(0xFFF59E0B);
-  static const blue = Color(0xFF3B82F6);
+  const AppDataColors._(this.series, this.rest);
 
-  /// Cycle used when assigning colors to budgets/series without an explicit one.
-  static const cycle = [emerald, purple, amber, blue, rose];
+  final List<Color> series;
+  final Color rest;
+
+  static const light = AppDataColors._([
+    Color(0xFF1F7D4F), // green
+    Color(0xFFCC8010), // ochre
+    Color(0xFF3E74B8), // blue
+    Color(0xFFC4553B), // brick
+    Color(0xFF8FA32B), // olive
+    Color(0xFF8A5AA8), // violet
+    Color(0xFFD4749A), // pink
+  ], Color(0xFFADB3B0));
+
+  static const dark = AppDataColors._([
+    Color(0xFF35A06B),
+    Color(0xFFC9822B),
+    Color(0xFF4F8AD8),
+    Color(0xFFC24E38),
+    Color(0xFF96A62C),
+    Color(0xFF8B5FBE),
+    Color(0xFFD67EA2),
+  ], Color(0xFF747C78));
+
+  Color at(int index) => index < series.length ? series[index] : rest;
 }
 
 extension AppThemeContext on BuildContext {
@@ -244,6 +294,9 @@ extension AppThemeContext on BuildContext {
   AppColors get appColors =>
       Theme.of(this).extension<AppColors>() ??
       (Theme.of(this).brightness == Brightness.dark ? AppColors.dark : AppColors.light);
+
+  AppDataColors get dataColors =>
+      Theme.of(this).brightness == Brightness.dark ? AppDataColors.dark : AppDataColors.light;
 
   AppSemanticColors get semanticColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;

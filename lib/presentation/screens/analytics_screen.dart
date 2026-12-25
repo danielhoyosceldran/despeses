@@ -8,11 +8,9 @@ import '../../core/i18n/translations.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../widgets/amount_text.dart';
-import '../widgets/app_card.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/charts/analytics_widgets.dart';
 import '../widgets/charts/donut_chart.dart';
-import '../widgets/empty_state.dart';
 import '../widgets/error_retry.dart';
 import 'analytics/analytics_data_providers.dart';
 import 'analytics/analytics_detail.dart';
@@ -30,12 +28,10 @@ enum AnalyticsSection {
 extension AnalyticsSectionMeta on AnalyticsSection {
   bool get preferred => this == AnalyticsSection.category || this == AnalyticsSection.tags;
 
-  /// Whether this section is scoped to a single month (drives the header month
-  /// pager). Time-series sections (window selector) and Events (event selector)
-  /// are not, so they hide the month pager and show a plain title instead.
-  bool get monthScoped => switch (this) {
-        _ => true,
-      };
+  /// Whether this section is scoped to a single month: the header shows the
+  /// month pager and the body swipes between months. Events picks an event
+  /// instead, so it shows its title.
+  bool get monthScoped => this != AnalyticsSection.events;
 
   String labelKey() => switch (this) {
         AnalyticsSection.category => 'analytics.section_category',
@@ -165,13 +161,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   pageController: _pageController,
                   monthForPage: _monthForPage,
                   fallbackPage: _kInitialPage,
-                  actions: [TopBarCircleButton(icon: LucideIcons.refreshCw300, onTap: _onRefresh, semanticLabel: translations?.t('a11y.refresh') ?? 'Refresh')],
                 )
               else
-                AppTopBar(
-                  title: translations?.t(_section.labelKey()) ?? _section.fallbackLabel(),
-                  actions: [TopBarCircleButton(icon: LucideIcons.refreshCw300, onTap: _onRefresh, semanticLabel: translations?.t('a11y.refresh') ?? 'Refresh')],
-                ),
+                AppTopBar(title: translations?.t(_section.labelKey()) ?? _section.fallbackLabel()),
               Expanded(
                 // Month-scoped sections live in a swipeable [PageView] (swipe
                 // left/right = prev/next month, tracked by the header label).
@@ -183,7 +175,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
                     final month = _section.monthScoped ? _monthForPage(index) : _month;
-                    return _buildSection(month, currency, translations);
+                    return RefreshIndicator(
+                      onRefresh: _onRefresh,
+                      color: context.appColors.accent,
+                      backgroundColor: context.appColors.surface,
+                      child: _buildSection(month, currency, translations),
+                    );
                   },
                 ),
               ),
@@ -455,8 +452,8 @@ class _SectionPreviewCard extends StatelessWidget {
   }
 }
 
-/// Bottom-sheet list of every section, opened by tapping the [_SectionFab].
-/// Preferred sections carry a star; the current one is highlighted.
+/// Bottom-sheet list of every section, opened by tapping the [_SectionFab];
+/// the current one is highlighted.
 class _SectionMenu extends StatelessWidget {
   const _SectionMenu({required this.current, required this.translations, required this.onSelect});
 
@@ -478,7 +475,6 @@ class _SectionMenu extends StatelessWidget {
               label: translations?.t(s.labelKey()) ?? s.fallbackLabel(),
               icon: s.icon,
               selected: s == current,
-              preferred: s.preferred,
               colors: colors,
               onTap: () => onSelect(s),
             ),
@@ -493,7 +489,6 @@ class _SectionMenuRow extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.preferred,
     required this.colors,
     required this.onTap,
   });
@@ -501,28 +496,23 @@ class _SectionMenuRow extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool selected;
-  final bool preferred;
   final AppColors colors;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      minTileHeight: 56,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       selected: selected,
-      selectedTileColor: colors.surfaceAlt,
-      leading: Icon(
-        icon,
-        size: 18,
-        color: preferred ? context.semanticColors.savings : colors.textMuted,
-      ),
+      leading: Icon(icon, size: 20, color: selected ? colors.text : colors.textMuted),
       title: Text(
         label,
-        style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-              color: selected ? colors.text : colors.textMuted,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
+        style: selected
+            ? Theme.of(context).textTheme.labelLarge
+            : Theme.of(context).textTheme.bodyLarge!.copyWith(color: colors.textMuted),
       ),
-      trailing: selected ? Icon(LucideIcons.check300, size: 18, color: colors.accent) : null,
+      trailing: selected ? Icon(LucideIcons.check300, size: 20, color: colors.accent) : null,
       onTap: onTap,
     );
   }
@@ -557,7 +547,7 @@ class _CategorySection extends ConsumerWidget {
         final count = data.slices.fold<int>(0, (s, e) => s + e.count);
 
         if (data.slices.isEmpty) {
-          return EmptyState(t.t('analytics.empty_category'));
+          return AnalyticsEmpty(t.t('analytics.empty_category'), title: t.t('analytics.section_category'));
         }
 
         void open(int i) {
@@ -568,57 +558,34 @@ class _CategorySection extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
           children: [
-            AppCard.large(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Stack(
+            DetailSectionHeader(t.t('analytics.section_category'), info: t.t('analytics_info.category_donut')),
+            const SizedBox(height: AppSpacing.sm),
+            DonutChart(
+              slices: donutSlices(context, [for (final slice in data.slices) slice.amountCents]),
+              center: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  DonutChart(
-                    slices: [
-                      for (var i = 0; i < data.slices.length; i++)
-                        DonutSlice(
-                          color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                          value: data.slices[i].amountCents.toDouble(),
-                          drillable: true,
-                        ),
-                    ],
-                    center: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(t.t('analytics.total_label'), style: appHeaderStyle(colors)),
-                        const SizedBox(height: 2),
-                        AmountText(amountCents: total, currency: currency, style: appDisplay(colors, fontSize: 24)),
-                        const SizedBox(height: 2),
-                        Text(
-                          transactionCountLabel(t, count),
-                          style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
-                        ),
-                      ],
-                    ),
-                    onTap: open,
+                  AmountText(
+                    amountCents: total,
+                    currency: currency,
+                    style: appDisplay(colors, fontSize: 28),
+                    quietDecimals: false,
                   ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: StatInfoButton(
-                      title: t.t(AnalyticsSection.category.labelKey()),
-                      body: t.t('analytics_info.category_donut'),
-                    ),
-                  ),
+                  Text(transactionCountLabel(t, count), style: appHeaderStyle(colors)),
                 ],
               ),
+              onTap: open,
             ),
-            const SizedBox(height: AppSpacing.smMd),
-            BreakdownCard(rows: [
-              for (var i = 0; i < data.slices.length; i++)
-                BreakdownRow(
-                  color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                  label: data.labels[data.slices[i].categoryId] ?? '',
-                  amount: formatAmount(data.slices[i].amountCents, currency),
-                  share: total == 0 ? 0 : data.slices[i].amountCents / total,
-                  meta: transactionCountLabel(t, data.slices[i].count),
-                  onTap: () => open(i),
-                ),
-            ]),
+            const SizedBox(height: AppSpacing.lg),
+            for (var i = 0; i < data.slices.length; i++)
+              BreakdownRow(
+                color: context.dataColors.at(i),
+                label: data.labels[data.slices[i].categoryId] ?? '',
+                amount: formatAmount(data.slices[i].amountCents, currency),
+                share: total == 0 ? 0 : data.slices[i].amountCents.abs() / total,
+                meta: transactionCountLabel(t, data.slices[i].count),
+                onTap: () => open(i),
+              ),
           ],
         );
       },
@@ -646,7 +613,7 @@ class _TagsSection extends ConsumerWidget {
         final colors = context.appColors;
         final t = data.translations;
         if (data.slices.isEmpty) {
-          return EmptyState(t.t('analytics.empty_tag'));
+          return AnalyticsEmpty(t.t('analytics.empty_tag'), title: t.t('analytics.section_tags'));
         }
         final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents.abs());
 
@@ -658,62 +625,44 @@ class _TagsSection extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.fabClearance),
           children: [
-            AppCard.large(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Stack(
+            DetailSectionHeader(t.t('analytics.section_tags'), info: t.t('analytics_info.tags_donut')),
+            const SizedBox(height: AppSpacing.sm),
+            DonutChart(
+              slices: donutSlices(context, [for (final slice in data.slices) slice.amountCents]),
+              center: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  DonutChart(
-                    slices: [
-                      for (var i = 0; i < data.slices.length; i++)
-                        DonutSlice(
-                          color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                          value: data.slices[i].amountCents.toDouble(),
-                          drillable: true,
-                        ),
-                    ],
-                    center: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(t.t('analytics.tags_label'), style: appHeaderStyle(colors)),
-                        const SizedBox(height: 2),
-                        AmountText(amountCents: total, currency: currency, style: appDisplay(colors, fontSize: 22)),
-                      ],
-                    ),
-                    onTap: open,
+                  AmountText(
+                    amountCents: total,
+                    currency: currency,
+                    style: appDisplay(colors, fontSize: 28),
+                    quietDecimals: false,
                   ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: StatInfoButton(
-                      title: t.t(AnalyticsSection.tags.labelKey()),
-                      body: t.t('analytics_info.tags_donut'),
-                    ),
-                  ),
+                  Text(t.t('analytics.tags_label'), style: appHeaderStyle(colors)),
                 ],
               ),
+              onTap: open,
             ),
-            const SizedBox(height: AppSpacing.smMd),
-            BreakdownCard(rows: [
-              for (var i = 0; i < data.slices.length; i++)
-                BreakdownRow(
-                  color: AppDataColors.cycle[i % AppDataColors.cycle.length],
-                  label: data.labels[data.slices[i].tagId] ?? '',
-                  amount: formatAmount(data.slices[i].amountCents, currency),
-                  share: total == 0 ? 0 : data.slices[i].amountCents.abs() / total,
-                  // Savings aren't spending: shown apart, outside the donut.
-                  meta: [
-                    transactionCountLabel(t, data.slices[i].count),
-                    if (data.slices[i].savingsCents != 0)
-                      '${t.t('expenses.type_ahorro')}: ${formatAmount(data.slices[i].savingsCents, currency)}',
-                  ].join('  ·  '),
-                  onTap: () => open(i),
-                ),
-            ]),
+            const SizedBox(height: AppSpacing.lg),
+            for (var i = 0; i < data.slices.length; i++)
+              BreakdownRow(
+                color: context.dataColors.at(i),
+                label: data.labels[data.slices[i].tagId] ?? '',
+                amount: formatAmount(data.slices[i].amountCents, currency),
+                share: total == 0 ? 0 : data.slices[i].amountCents.abs() / total,
+                // Savings aren't spending: shown apart, outside the donut.
+                meta: [
+                  transactionCountLabel(t, data.slices[i].count),
+                  if (data.slices[i].savingsCents != 0)
+                    '${t.t('expenses.type_ahorro')}: ${formatAmount(data.slices[i].savingsCents, currency)}',
+                ].join(' · '),
+                onTap: () => open(i),
+              ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.smMd, AppSpacing.xs, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, 0),
               child: Text(
                 t.t('analytics.tag_disclaimer'),
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontStyle: FontStyle.italic, color: colors.textMuted),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           ],

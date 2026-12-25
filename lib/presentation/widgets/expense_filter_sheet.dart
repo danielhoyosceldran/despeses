@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/format/date.dart';
 import '../../core/format/money.dart';
@@ -96,41 +97,80 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
     setState(() => selected ? set.add(id) : set.remove(id));
   }
 
-  /// Collapsible section: label + summary of the current selection ("Any" or
-  /// the selected names), expanding to [children].
+  /// The section shown open; one at a time keeps the sheet short.
+  String? _openSection;
+
+  /// Collapsible row, like the entry screen's: name left, current selection
+  /// ("Any" or the selected names) right, opening in place to [children].
   Widget _section({
     required String title,
     required Set<String> selected,
     required Map<String, String> labelsById,
-    required List<Widget> children,
+    required List<Widget> Function() children,
   }) {
     final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    final open = _openSection == title;
     final summary = selected.isEmpty
         ? _t.t('common.any')
         : selected.map((id) => labelsById[id]).whereType<String>().join(', ');
-    return Theme(
-      // No divider lines above/below the expanded tile.
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        title: Text(title),
-        subtitle: Text(
-          summary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: selected.isEmpty ? colors.textMuted : colors.accent),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, color: colors.divider),
+        Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(
+            onTap: () => setState(() => _openSection = open ? null : title),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                children: [
+                  Text(title, style: textTheme.bodyMedium?.copyWith(color: colors.textMuted)),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: selected.isEmpty
+                          ? textTheme.bodyMedium?.copyWith(color: colors.textMuted)
+                          : textTheme.labelLarge,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: AppDimens.animFast,
+                    curve: AppDimens.animCurve,
+                    child: Icon(LucideIcons.chevronDown300, size: 16, color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        children: children,
-      ),
+        AnimatedSize(
+          duration: AppDimens.animFast,
+          curve: AppDimens.animCurve,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children()),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 
   Widget _chips(Set<String> selected, Iterable<(String, String)> items) {
     return Wrap(
+      // No run spacing: the chips' touch targets already keep the rows apart.
       spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
       children: [
         for (final (id, label) in items)
           FilterChip(
@@ -155,12 +195,11 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
     final rows = <Widget>[];
     void addSubtree(Category c, int depth) {
       rows.add(CheckboxListTile(
-        dense: true,
         visualDensity: VisualDensity.compact,
         controlAffinity: ListTileControlAffinity.leading,
-        contentPadding: EdgeInsets.only(left: AppSpacing.md * depth),
+        contentPadding: EdgeInsets.only(left: AppSpacing.lg * depth),
         value: _categoryIds.contains(c.id),
-        title: Text(_label(c)),
+        title: Text(_label(c), style: Theme.of(context).textTheme.bodyMedium),
         onChanged: (v) => _toggle(_categoryIds, c.id, v ?? false),
       ));
       for (final child in byParent[c.id] ?? const <Category>[]) {
@@ -182,11 +221,62 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
     return rows;
   }
 
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: Text(text, style: appHeaderStyle(context.appColors)),
+      );
+
   Widget _amountField(TextEditingController controller, String label) {
     return TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        // Floating, it would straddle the borderless field's edge.
+        floatingLabelBehavior: FloatingLabelBehavior.never,
+      ),
+    );
+  }
+
+  /// Date bound, dressed as the amount fields; once set it can be cleared.
+  Widget _dateField({required bool from}) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    final date = from ? _dateFrom : _dateTo;
+    final label = _t.t(from ? 'expenses.date_from' : 'expenses.date_to');
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    return Material(
+      color: colors.mutedFill(),
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => _pickDate(from: from),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(
+            children: [
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    date == null ? label : formatDate(date),
+                    semanticsLabel: date == null ? null : '$label ${formatDate(date)}',
+                    style: textTheme.bodyMedium?.copyWith(color: date == null ? colors.textMuted : colors.text),
+                  ),
+                ),
+              ),
+              if (date != null)
+                IconButton(
+                  icon: Icon(LucideIcons.x300, size: 16, color: colors.textMuted),
+                  tooltip: _t.t('a11y.remove_filter'),
+                  onPressed: () => setState(() => from ? _dateFrom = null : _dateTo = null),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -234,7 +324,7 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
                 child: Text(_t.t('expenses.filters'), style: Theme.of(context).textTheme.headlineSmall),
               ),
               Flexible(
@@ -243,69 +333,59 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _section(
-                        title: _t.t('expenses.type'),
-                        selected: _types,
-                        labelsById: typeLabels,
-                        children: [_chips(_types, typeLabels.entries.map((e) => (e.key, e.value)))],
+                      _fieldLabel(_t.t('expenses.type')),
+                      _chips(_types, typeLabels.entries.map((e) => (e.key, e.value))),
+                      const SizedBox(height: AppSpacing.smMd),
+                      _fieldLabel(_t.t('expenses.date')),
+                      Row(
+                        children: [
+                          Expanded(child: _dateField(from: true)),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: _dateField(from: false)),
+                        ],
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      _fieldLabel(_t.t('expenses.amount')),
+                      Row(
+                        children: [
+                          Expanded(child: _amountField(_amountMin, _t.t('expenses.amount_min'))),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: _amountField(_amountMax, _t.t('expenses.amount_max'))),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       _section(
                         title: _t.t('expenses.category'),
                         selected: _categoryIds,
                         labelsById: categoryLabels,
-                        children: _categoryTree(),
+                        children: _categoryTree,
                       ),
                       _section(
                         title: _t.t('expenses.tags'),
                         selected: _tagIds,
                         labelsById: tagLabels,
-                        children: [_chips(_tagIds, tagLabels.entries.map((e) => (e.key, e.value)))],
+                        children: () => [_chips(_tagIds, tagLabels.entries.map((e) => (e.key, e.value)))],
                       ),
                       _section(
                         title: _t.t('expenses.payment_method'),
                         selected: _paymentMethodIds,
                         labelsById: methodLabels,
-                        children: [_chips(_paymentMethodIds, methodLabels.entries.map((e) => (e.key, e.value)))],
+                        children: () => [_chips(_paymentMethodIds, methodLabels.entries.map((e) => (e.key, e.value)))],
                       ),
                       if (widget.events.isNotEmpty)
                         _section(
                           title: _t.t('expenses.event'),
                           selected: _eventIds,
                           labelsById: eventLabels,
-                          children: [_chips(_eventIds, eventLabels.entries.map((e) => (e.key, e.value)))],
+                          children: () => [_chips(_eventIds, eventLabels.entries.map((e) => (e.key, e.value)))],
                         ),
                       if (widget.projects.isNotEmpty)
                         _section(
                           title: _t.t('expenses.project'),
                           selected: _projectIds,
                           labelsById: projectLabels,
-                          children: [_chips(_projectIds, projectLabels.entries.map((e) => (e.key, e.value)))],
+                          children: () => [_chips(_projectIds, projectLabels.entries.map((e) => (e.key, e.value)))],
                         ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        children: [
-                          Expanded(child: _amountField(_amountMin, _t.t('expenses.amount_min'))),
-                          const SizedBox(width: AppSpacing.smMd),
-                          Expanded(child: _amountField(_amountMax, _t.t('expenses.amount_max'))),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.smMd),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () => _pickDate(from: true),
-                              child: Text(_dateFrom == null ? _t.t('expenses.date_from') : formatDate(_dateFrom!)),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () => _pickDate(from: false),
-                              child: Text(_dateTo == null ? _t.t('expenses.date_to') : formatDate(_dateTo!)),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
@@ -324,7 +404,7 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () => Navigator.of(context).pop(_result()),
-                        child: Text(_t.t('common.apply')),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(_t.t('common.apply'))),
                       ),
                     ),
                   ],

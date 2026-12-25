@@ -19,9 +19,12 @@ import '../../domain/repositories/expense_repository.dart';
 import '../widgets/amount_text.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/canut_art.dart';
+import '../widgets/category_mark.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/day_grouped_list.dart';
 import '../widgets/drag_up_fab.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/error_retry.dart';
 import '../widgets/expense_row.dart';
 import '../widgets/forest_surface.dart';
@@ -202,7 +205,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: ForestSurface(
               lightHeight: metrics.top + metrics.max,
               child: Theme(
-                data: _heroTheme(Theme.of(context)),
+                data: AppTheme.onHero(Theme.of(context), AppColors.onForest),
                 child: AppTopBar(
                   month: _month,
                   onChangeMonth: _changeMonth,
@@ -319,11 +322,17 @@ class _Totals {
 /// [_HeroHeaderDelegate] (BL-058): the texts are laid out once at their full
 /// size and then scaled at paint time, never re-measured per frame.
 class _BalanceHeader extends StatelessWidget {
-  const _BalanceHeader({required this.t, required this.amount, required this.details});
+  const _BalanceHeader({required this.t, required this.amount, required this.details, required this.showArt});
 
   final double t;
   final Widget amount;
   final Widget details;
+  final bool showArt;
+
+  /// Kept clear of the figure and its caption for the tube and its coins.
+  static const artRoom = 84.0;
+
+  static const _art = CanutArt(CanutScene.month);
 
   /// The details finish fading in the first half of the collapse; from there on
   /// opacity is 0 (nothing painted) and the fold alone hides them, so the
@@ -333,23 +342,32 @@ class _BalanceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRect(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-        child: OverflowBox(
-          alignment: Alignment.topLeft,
-          maxHeight: double.infinity,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _ScaledFromTopLeft(
-                scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
-                child: amount,
+      child: Stack(
+        children: [
+          // Leaves by the right edge as the hero folds: only its place changes.
+          if (showArt && t < 1)
+            Positioned(top: 0, right: -CanutScene.month.size.width * t, child: _art),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                maxHeight: double.infinity,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ScaledFromTopLeft(
+                      scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
+                      child: amount,
+                    ),
+                    Opacity(opacity: 1 - _fade.transform(t), child: details),
+                  ],
+                ),
               ),
-              Opacity(opacity: 1 - _fade.transform(t), child: details),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -377,11 +395,19 @@ class _ScaledFromTopLeft extends StatelessWidget {
 /// What the figure is made of: the income it is left from, the month strip, and
 /// the spent and saved amounts.
 class _HeroDetails extends StatelessWidget {
-  const _HeroDetails({required this.totals, required this.currency, required this.translations});
+  const _HeroDetails({
+    required this.totals,
+    required this.currency,
+    required this.translations,
+    required this.captionInset,
+  });
 
   final _Totals totals;
   final String currency;
   final Translations? translations;
+
+  /// Free space to the right of the caption.
+  final double captionInset;
 
   String get _caption {
     final t = translations;
@@ -398,9 +424,12 @@ class _HeroDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpacing.sm),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
+        Padding(
+          padding: EdgeInsets.only(right: captionInset),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         MonthStrip(income: totals.income, spent: totals.spent, savings: totals.savings),
@@ -548,11 +577,9 @@ class _MonthPage extends ConsumerWidget {
           if (!selectionMode) _RecurringDueRow(translations: translations),
           _ActiveBudgets(month: month, active: active, translations: translations),
           if (expenses.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Center(
-                child: Text(translations?.t('dashboard.no_transactions') ?? 'No transactions'),
-              ),
+            EmptyState(
+              translations?.t('dashboard.no_transactions') ?? 'No transactions',
+              scene: CanutScene.empty,
             ),
         ];
 
@@ -565,6 +592,7 @@ class _MonthPage extends ConsumerWidget {
             return ExpenseRow(
               key: ValueKey(item.id),
               expense: item,
+              showMark: true,
               translations: translations,
               selectionMode: selectionMode,
               selected: selectedIds.contains(item.id),
@@ -689,25 +717,29 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
     if (identical(theme, _builtForTheme)) return;
     _builtForTheme = theme;
     // Text styles carry the page's colors: take the dark theme's, light on dark.
-    _theme = _heroTheme(theme);
+    _theme = AppTheme.onHero(theme, AppColors.onForest);
     final totals = this.totals;
     if (totals == null) return;
-    _amount = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.topLeft,
-      child: AmountText(
-        amountCents: totals.balance,
-        currency: currency,
-        quietDecimals: false,
-        style: appDisplay(
-          AppColors.onForest,
-          fontSize: amountMaxSize,
-          color: totals.balance < 0 ? AppStripColors.over : null,
+    final inset = metrics.showArt ? _BalanceHeader.artRoom : 0.0;
+    _amount = Padding(
+      padding: EdgeInsets.only(right: inset),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topLeft,
+        child: AmountText(
+          amountCents: totals.balance,
+          currency: currency,
+          quietDecimals: false,
+          style: appDisplay(
+            AppColors.onForest,
+            fontSize: amountMaxSize,
+            color: totals.balance < 0 ? AppStripColors.over : null,
+          ),
         ),
       ),
     );
     _details = RepaintBoundary(
-      child: _HeroDetails(totals: totals, currency: currency, translations: translations),
+      child: _HeroDetails(totals: totals, currency: currency, translations: translations, captionInset: inset),
     );
   }
 
@@ -729,7 +761,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
         page: page,
         child: Theme(
           data: _theme,
-          child: SizedBox.expand(child: _BalanceHeader(t: t, amount: _amount, details: _details)),
+          child: SizedBox.expand(child: _BalanceHeader(t: t, amount: _amount, details: _details, showArt: metrics.showArt)),
         ),
       ),
     );
@@ -760,6 +792,9 @@ class _HeroMetrics {
   final double top;
   final double textScale;
 
+  /// A large text needs the whole width.
+  bool get showArt => textScale <= 1.3;
+
   // Gaps and strip, then the text lines: figure, caption, label and amount.
   double get max => 8 + 8 + 16 + MonthStrip.height + 12 + 24 + textScale * (48 + 21 + 21 + 22);
   double get min => 8 + 20 + textScale * _HeroHeaderDelegate.amountMinSize;
@@ -770,12 +805,6 @@ class _HeroMetrics {
   @override
   int get hashCode => Object.hash(top, textScale);
 }
-
-/// The app's theme in the light roles of the green header.
-ThemeData _heroTheme(ThemeData theme) => theme.copyWith(
-      extensions: [AppColors.onForest, ...theme.extensions.values.where((e) => e is! AppColors)],
-      textTheme: AppTheme.textThemeFor(AppColors.onForest),
-    );
 
 /// The month's active budgets, or nothing when there
 /// are none. Live via [budgetProgressProvider] (BL-063): saving or deleting a
@@ -852,14 +881,15 @@ class _BudgetGrid extends StatelessWidget {
   }
 }
 
-class _BudgetProgressTile extends StatelessWidget {
+class _BudgetProgressTile extends ConsumerWidget {
   const _BudgetProgressTile({required this.budget, required this.spent});
 
   final Budget budget;
   final int spent;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mark = ref.watch(categoryMarksProvider.select((marks) => marks[budget.categoryId]));
     final ratio = budget.amount == 0 ? 0.0 : (spent / budget.amount).clamp(0.0, 1.0);
     final over = spent > budget.amount;
     final semantic = context.semanticColors;
@@ -888,7 +918,7 @@ class _BudgetProgressTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : colors.text),
+            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : mark?.colorIn(context) ?? colors.accent),
           ],
         ),
       ),

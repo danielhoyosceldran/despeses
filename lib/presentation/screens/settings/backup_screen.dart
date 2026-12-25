@@ -5,18 +5,18 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/backup/auto_backup_service.dart';
 import '../../../domain/backup/backup_service.dart';
 import '../../../main.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_switch.dart';
 import '../../widgets/app_toast.dart';
+import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/hairline_list_tile.dart';
 
@@ -42,6 +42,9 @@ class BackupScreen extends ConsumerStatefulWidget {
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
+
+  /// Whether what keeps the screen busy is the copy to share.
+  bool _exporting = false;
 
   /// Safety copy of the data from before the last restore, if any; enables
   /// the "Undo restore" row.
@@ -90,7 +93,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   Future<void> _export() async {
     final translations = ref.read(translationsProvider).asData?.value;
-    setState(() => _busy = true);
+    setState(() => _busy = _exporting = true);
     try {
       final db = ref.read(databaseProvider);
       final backup = await ref.read(backupServiceProvider).createBackup(
@@ -110,7 +113,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = _exporting = false);
     }
   }
 
@@ -140,6 +143,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       message: translations?.t('backup.restore_confirm_message') ??
           'This overwrites all current data with the selected backup. Your current data is saved first so you can undo it. Continue?',
       confirmLabel: translations?.t('backup.restore') ?? 'Restore',
+      cancelLabel: translations?.t('common.cancel') ?? 'Cancel',
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -210,128 +214,126 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   String _takenAtLabel(File backup) {
     final at = BackupService.takenAt(backup);
-    return at == null ? '' : _dateTimeLabel(at);
+    return at == null ? '' : formatDateTime(at);
   }
 
-  String _dateTimeLabel(DateTime at) => DateFormat.yMMMd().add_Hm().format(at);
-
-  Widget _autoBackupCard(AutoBackupSettings settings, Translations? t) {
+  /// The automatic copies: the switch, and while they are on, where they go
+  /// and how the last one went.
+  List<Widget> _autoBackupRows(AutoBackupSettings settings, String Function(String) tr) {
     final last = settings.lastBackupAt;
-    final title = t?.t('backup.auto_title') ?? 'Automatic backups';
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Column(
-        children: [
-          HairlineListTile(
-            icon: LucideIcons.calendarClock300,
-            title: title,
-            subtitle: t?.t('backup.auto_subtitle') ?? 'One a day, the last 7 are kept',
-            trailing: AppSwitch(
-              value: settings.enabled,
-              semanticLabel: title,
-              onChanged: _busy ? null : (on) => _autoBackup((s) => s.setEnabled(on)),
-            ),
-            showDivider: settings.enabled,
-          ),
-          if (settings.enabled) ...[
-            HairlineListTile(
-              icon: LucideIcons.folder300,
-              title: t?.t('backup.auto_folder') ?? 'Folder',
-              subtitle: settings.folderName,
-              onTap: _busy ? null : () => _autoBackup((s) => s.chooseFolder()),
-            ),
-            HairlineListTile(
-              icon: LucideIcons.checkCircle2300,
-              title: t?.t('backup.auto_last') ?? 'Last copy',
-              subtitle: last == null ? (t?.t('backup.auto_none') ?? 'None yet') : _dateTimeLabel(last),
-              trailing: const SizedBox.shrink(),
-              showDivider: settings.lastFailed,
-            ),
-            if (settings.lastFailed)
-              HairlineListTile(
-                icon: LucideIcons.triangleAlert300,
-                title: t?.t('backup.auto_failed') ?? 'The last attempt failed',
-                subtitle: t?.t('backup.auto_retry') ?? 'Tap to retry, or change the folder',
-                onTap: _busy ? null : () => _autoBackup((s) => s.runIfDue()),
-                showDivider: false,
-              ),
-          ],
-        ],
+    final over = context.semanticColors.over;
+    return [
+      HairlineListTile(
+        icon: LucideIcons.calendarClock300,
+        title: tr('backup.auto_title'),
+        subtitle: tr('backup.auto_subtitle'),
+        trailing: AppSwitch(
+          value: settings.enabled,
+          semanticLabel: tr('backup.auto_title'),
+          onChanged: _busy ? null : (on) => _autoBackup((s) => s.setEnabled(on)),
+        ),
+        showDivider: false,
       ),
-    );
+      if (settings.enabled) ...[
+        if (settings.lastFailed)
+          HairlineListTile(
+            icon: LucideIcons.triangleAlert300,
+            iconColor: over,
+            title: tr('backup.auto_failed'),
+            subtitle: tr('backup.auto_retry'),
+            trailing: Icon(LucideIcons.refreshCw300, size: 18, color: context.appColors.textMuted),
+            onTap: _busy ? null : () => _autoBackup((s) => s.runIfDue()),
+            showDivider: false,
+          ),
+        HairlineListTile(
+          icon: LucideIcons.folder300,
+          title: tr('backup.auto_folder'),
+          subtitle: settings.folderName,
+          onTap: _busy ? null : () => _autoBackup((s) => s.chooseFolder()),
+          showDivider: false,
+        ),
+        HairlineListTile(
+          icon: LucideIcons.checkCircle2300,
+          title: tr('backup.auto_last'),
+          subtitle: last == null ? tr('backup.auto_none') : formatDateTime(last),
+          trailing: const SizedBox.shrink(),
+          showDivider: false,
+        ),
+      ],
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final translations = ref.watch(translationsProvider).asData?.value;
+    final t = ref.watch(translationsProvider).asData?.value;
+    String tr(String key) => t?.t(key) ?? key;
     final autoBackup = ref.watch(autoBackupServiceProvider);
     return Scaffold(
-      appBar: AppBar(),
-      body: AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
-          children: [
-            AppCard(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Column(
+      body: Column(
+        children: [
+          AppTopBar(
+            title: tr('settings_nav.backup'),
+            onBack: () => Navigator.of(context).maybePop(),
+            showSettings: false,
+          ),
+          Expanded(
+            child: AbsorbPointer(
+              absorbing: _busy,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.xxl),
                 children: [
                   HairlineListTile(
                     icon: LucideIcons.upload300,
-                    title: translations?.t('backup.export_title') ?? 'Export backup',
-                    subtitle: translations?.t('backup.export_subtitle') ??
-                        'Copies the local database and opens the share sheet',
-                    trailing: _busy
-                        ? const SizedBox(
-                            width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    title: tr('backup.export_title'),
+                    subtitle: tr('backup.export_subtitle'),
+                    trailing: _exporting
+                        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : null,
                     onTap: _busy ? null : _export,
+                    showDivider: false,
                   ),
                   HairlineListTile(
                     icon: LucideIcons.download300,
-                    title: translations?.t('backup.restore_title') ?? 'Restore backup',
-                    subtitle: translations?.t('backup.restore_subtitle') ??
-                        'Pick a .sqlite file — this overwrites all current data',
+                    title: tr('backup.restore_title'),
+                    subtitle: tr('backup.restore_subtitle'),
                     onTap: _busy ? null : _import,
-                    showDivider: _undoFile != null,
+                    showDivider: false,
                   ),
                   if (_undoFile != null)
                     HairlineListTile(
                       icon: LucideIcons.undo2300,
-                      title: translations?.t('backup.undo_title') ?? 'Undo restore',
-                      subtitle: (translations?.t('backup.undo_subtitle') ??
-                              'Go back to your data from before the last restore ({{date}})')
-                          .replaceAll('{{date}}', _takenAtLabel(_undoFile!)),
+                      title: tr('backup.undo_title'),
+                      subtitle: tr('backup.undo_subtitle').replaceAll('{{date}}', _takenAtLabel(_undoFile!)),
                       onTap: _busy ? null : () => _undoRestore(_undoFile!),
                       showDivider: false,
+                    ),
+                  if (autoBackup.isSupported)
+                    ValueListenableBuilder(
+                      valueListenable: autoBackup.settings,
+                      builder: (context, settings, _) => settings == null
+                          ? const SizedBox.shrink()
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Divider(
+                                  height: AppSpacing.xl,
+                                  indent: AppSpacing.md,
+                                  endIndent: AppSpacing.md,
+                                  color: context.appColors.divider,
+                                ),
+                                ..._autoBackupRows(settings, tr),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                                  child: Text(tr('backup.auto_hint'), style: Theme.of(context).textTheme.bodySmall),
+                                ),
+                              ],
+                            ),
                     ),
                 ],
               ),
             ),
-            if (autoBackup.isSupported)
-              ValueListenableBuilder(
-                valueListenable: autoBackup.settings,
-                builder: (context, settings, _) => settings == null
-                    ? const SizedBox.shrink()
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: AppSpacing.md),
-                          _autoBackupCard(settings, translations),
-                          Padding(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: Text(
-                              translations?.t('backup.auto_hint') ??
-                                  'Copies are kept on this phone, unencrypted, and survive uninstalling the app. '
-                                      'Export one now and then in case you lose the phone.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

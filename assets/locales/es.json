@@ -29,20 +29,16 @@
     "section_tags": "Etiquetas",
     "section_budgets": "Presupuestos",
     "section_events": "Eventos",
-    "tag_disclaimer": "Una transacción con varias etiquetas cuenta entera en cada una: los trozos pueden sumar más que el total.",
+    "tag_disclaimer": "Un movimiento con varias etiquetas cuenta entero en cada una: los trozos pueden sumar más que el total.",
     "error_section": "No se pudo cargar esta sección.",
     "kpi_total_cost": "Coste total",
     "kpi_cost_per_day": "Coste / día",
     "stat_spend_timeline": "Cronología de gasto",
-    "stat_out_of_range": "Transacciones fuera de rango",
-    "out_of_range_body": "{{count}} transacción(es) con fecha fuera del período del evento.",
+    "out_of_range_body": "{{count}} movimientos con fecha fuera del período del evento.",
     "empty_budgets": "No hay presupuestos activos.",
     "empty_events": "Aún no hay eventos.",
     "event_label": "Evento",
-    "budget_projected_close": "Cierre previsto:",
-    "budget_over_pace": "⚠ fuera de ritmo",
-    "total_label": "TOTAL",
-    "tags_label": "ETIQUETAS",
+    "tags_label": "Con etiqueta",
     "transactions": "Movimientos",
     "transactions_one": "{{count}} movimiento",
     "transactions_other": "{{count}} movimientos",
@@ -51,13 +47,16 @@
     "by_category": "Por categoría",
     "empty_transactions": "No hay movimientos en este periodo.",
     "spent_label": "Gastado",
-    "no_category": "Sin categoría"
+    "no_category": "Sin categoría",
+    "budget_projected": "previsto",
+    "out_of_range_one": "1 movimiento con fecha fuera del período del evento.",
+    "total_label": "TOTAL"
   },
   "analytics_info": {
     "spend_timeline": "Cómo se fue acumulando el coste de este evento a lo largo de su duración, para ver si el gasto se repartió o se concentró en pocos días.",
-    "budgets_progress": "La barra muestra cuánto has usado del límite de tu presupuesto. El 'cierre proyectado' estima tu gasto total al final del periodo si sigues al ritmo actual; aparece un aviso si supera tu límite.",
+    "budgets_progress": "La barra muestra cuánto has usado del límite de tu presupuesto. La cifra prevista estima tu gasto total al final del periodo si sigues al ritmo actual; sale en rojo si supera tu límite.",
     "category_donut": "Divide tu gasto en categorías, según cuánto gastaste en cada una. Toca una porción (o su fila en la leyenda) con una flecha para entrar en sus subcategorías.",
-    "tags_donut": "Divide tu gasto por etiqueta. Como una transacción puede tener varias etiquetas, puede contar entera en más de una, así que las porciones pueden sumar más que tu gasto total.",
+    "tags_donut": "Divide tu gasto por etiqueta. Como un movimiento puede tener varias etiquetas, puede contar entero en más de una, así que las porciones pueden sumar más que tu gasto total.",
     "total_cost": "El importe total gastado en este evento.",
     "cost_per_day": "El coste total del evento dividido entre los días que duró."
   },
@@ -121,7 +120,9 @@
     "description_optional": "Descripción (opcional)",
     "apply": "Aplicar",
     "amounts_swapped": "El importe mínimo era mayor que el máximo: se han intercambiado.",
-    "optional": "Opcional"
+    "optional": "Opcional",
+    "selected_count": "{{count}} seleccionados",
+    "selected_one": "1 seleccionado"
   },
   "categories": {
     "add": "Añadir categoría",
@@ -137,7 +138,8 @@
     "delete_with_budgets": "\"{{name}}\" (y sus subcategorías) tiene {{count}} presupuesto(s) que también se eliminarán. ¿Continuar?",
     "others": "Otros",
     "moved_to_others": "Se han movido {{count}} elemento(s) a «{{name}}» para que la categoría padre no tenga movimientos.",
-    "delete_with_budgets_multi": "Las categorías seleccionadas (y sus subcategorías) tienen {{count}} presupuesto(s) que también se eliminarán. ¿Continuar?"
+    "delete_with_budgets_multi": "Las categorías seleccionadas (y sus subcategorías) tienen {{count}} presupuesto(s) que también se eliminarán. ¿Continuar?",
+    "empty_sub": "Todavía no tiene subcategorías."
   },
   "tags": {
     "add": "Añadir etiqueta",
@@ -231,7 +233,9 @@
     "delete_message": "¿Eliminar {{count}} plantilla(s) recurrente(s)? También se quitarán los pendientes.",
     "banner_one": "Tienes 1 movimiento recurrente pendiente",
     "banner_many": "Tienes {{count}} movimientos recurrentes pendientes",
-    "review": "Revisar"
+    "review": "Revisar",
+    "pending_one": "1 pendiente de confirmar",
+    "pending_many": "{{count}} pendientes de confirmar"
   },
   "goals": {
     "new": "Nuevo objetivo",
@@ -247,7 +251,18 @@
     "per_month": "Ahorra {{amount}}/mes para llegar a tiempo",
     "delete_title": "Eliminar objetivo",
     "delete_message": "¿Eliminar {{count}} objetivo(s) de ahorro?",
-    "category_in_use": "El objetivo «{{name}}» ya cuenta el ahorro de esta categoría (o de una relacionada). Elige otra categoría."
+    "category_in_use": "El objetivo «{{name}}» ya cuenta el ahorro de esta categoría (o de una relacionada). Elige otra categoría.",
+    "left": "faltan",
+    "reached": "conseguido",
+    "saved_of": "{{amount}} de {{total}}",
+    "completed": "Completados",
+    "no_match": "Ningún objetivo coincide",
+    "error_load": "No se han podido cargar los objetivos.",
+    "show_completed": "Ver completados",
+    "show_in_progress": "Ver en curso",
+    "in_progress_one": "objetivo en marcha",
+    "in_progress_other": "objetivos en marcha",
+    "empty_hint": "Elige para qué quieres ahorrar y cuánto."
   },
   "budgets": {
     "add": "Añadir presupuesto",
@@ -278,7 +293,17 @@
     "starts_month": "Desde",
     "ends_month": "Hasta",
     "period_auto_hint": "Fijado a la duración del evento o proyecto.",
-    "entity_no_dates": "Este evento o proyecto no tiene fechas de inicio/fin. Añádelas primero para presupuestarlo."
+    "entity_no_dates": "Este evento o proyecto no tiene fechas de inicio/fin. Añádelas primero para presupuestarlo.",
+    "left": "quedan",
+    "over": "de más",
+    "unspent": "sin gastar",
+    "spent_of": "{{amount}} de {{total}}",
+    "expired": "Expirados",
+    "no_match": "Ningún presupuesto coincide",
+    "error_load": "No se han podido cargar los presupuestos.",
+    "within_of": "{{count}} de {{total}}",
+    "within": "dentro del límite",
+    "empty_hint": "Pon un límite a lo que quieras vigilar."
   },
   "export": {
     "title": "Exportar",
@@ -289,7 +314,7 @@
     "export_csv": "Exportar CSV",
     "export_pdf": "Exportar PDF",
     "export_failed": "No se pudo exportar. Inténtalo de nuevo.",
-    "no_data": "Sin gastos en el rango seleccionado.",
+    "no_data": "No hay movimientos en esas fechas.",
     "generating": "Generando…",
     "filename_csv": "gastos",
     "filename_pdf": "gastos",
@@ -318,9 +343,9 @@
     "total_balance": "Balance total",
     "today": "Hoy",
     "yesterday": "Ayer",
-    "no_transactions": "Sin transacciones",
-    "delete_title": "Eliminar transacciones",
-    "delete_message": "¿Eliminar {{count}} transacción(es) seleccionada(s)?",
+    "no_transactions": "Sin movimientos",
+    "delete_title": "Eliminar movimientos",
+    "delete_message": "¿Eliminar {{count}} movimiento(s) seleccionado(s)?",
     "error_load_month": "No se pudo cargar este mes.",
     "delete_unlinks_refunds": "{{count}} reembolso(s) asociado(s) quedarán sin asociar.",
     "left_of_income": "quedan de {{amount}} ingresados",
@@ -338,7 +363,7 @@
     "auto_failed": "El último intento falló",
     "auto_retry": "Toca para reintentar o cambia la carpeta",
     "auto_hint": "Las copias se guardan en este móvil, sin cifrar, y no se borran al desinstalar la app. Exporta una de vez en cuando por si pierdes el móvil.",
-    "auto_failed_toast": "Ha fallado la copia automática. Revísala en Cuenta › Copia de seguridad.",
+    "auto_failed_toast": "Ha fallado la copia automática. Revísala en Ajustes › Copia de seguridad.",
     "auto_folder_error": "No se puede usar esa carpeta. Elige otra.",
     "export_title": "Exportar copia",
     "export_subtitle": "Copia la base de datos local y abre el menú de compartir",
@@ -346,7 +371,7 @@
     "restore_subtitle": "Elige un archivo .sqlite — esto sobrescribe todos los datos actuales",
     "restore_confirm_message": "Esto sobrescribe todos los datos actuales con la copia seleccionada. Antes se guardará una copia de los datos actuales para que puedas deshacerlo. ¿Continuar?",
     "restore": "Restaurar",
-    "restored": "Copia restaurada. Reinicia la app para ver todos los cambios.",
+    "restored": "Copia restaurada.",
     "export_failed": "No se pudo crear la copia. Inténtalo de nuevo.",
     "restore_failed": "No se pudo restaurar la copia.",
     "undo_title": "Deshacer restauración",
@@ -399,8 +424,8 @@
     "showing": "Mostrando {{count}} de {{total}}",
     "type_ahorro": "Ahorro",
     "tag": "Etiqueta",
-    "amount_min": "Importe mínimo",
-    "amount_max": "Importe máximo",
+    "amount_min": "Mínimo",
+    "amount_max": "Máximo",
     "linked_expenses": "Gastos asociados",
     "linked_expenses_count": "{{count}} gasto(s) asociado(s)",
     "linked_expenses_empty": "No hay gastos en el mes de este reembolso.",
@@ -543,14 +568,15 @@
     "settings": "Ajustes",
     "clear_selection": "Deseleccionar",
     "delete_selection": "Eliminar seleccionados",
-    "archive_toggle": "Mostrar/ocultar archivados",
     "color_swatch": "Color {{n}}",
-    "clear_search": "Borrar búsqueda"
+    "clear_search": "Borrar búsqueda",
+    "remove_filter": "Quitar filtro"
   },
   "transactions": {
     "search_hint": "Buscar (texto, >50, <20…)",
     "this_month": "Este mes",
     "results": "{{count}} resultados",
-    "no_results": "No hay transacciones que coincidan"
+    "no_results": "No hay movimientos que coincidan",
+    "results_one": "1 resultado"
   }
 }

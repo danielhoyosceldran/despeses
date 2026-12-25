@@ -8,14 +8,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/errors.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/confirm_dialog.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/entity_form_dialog.dart';
+import '../../widgets/app_top_bar.dart';
+import '../../widgets/catalog_scaffold.dart';
+import '../../widgets/entity_form_sheet.dart';
 import '../../widgets/entity_list_tile.dart';
-import '../../widgets/page_title_header.dart';
+import '../../widgets/type_tabs.dart';
 
-/// Drill-down category manager (max 3 levels, plan §3.7): breadcrumb at the
-/// top, reorderable list of the current level's children.
+/// Drill-down category manager (max 3 levels, plan §3.7): the open category in
+/// the top bar, over the reorderable list of its children.
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
 
@@ -23,12 +23,11 @@ class CategoriesScreen extends ConsumerStatefulWidget {
   ConsumerState<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
-  final List<Category> _breadcrumb = [];
+class _CategoriesScreenState extends ConsumerState<CategoriesScreen> with CatalogSelection {
+  /// The open category and its ancestors, from the root.
+  List<Category> _path = [];
   List<Category> _children = [];
   bool _loading = true;
-  bool _selectionMode = false;
-  final Set<String> _selected = {};
 
   /// Which transaction-type category forest is being managed. Only switchable
   /// at the root level.
@@ -40,33 +39,29 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     _load();
   }
 
-  String? get _currentParentId => _breadcrumb.isEmpty ? null : _breadcrumb.last.id;
+  String? get _currentParentId => _path.isEmpty ? null : _path.last.id;
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    final repo = ref.read(categoryRepositoryProvider);
-    final children = await repo.listChildren(_currentParentId, type: _type);
+  /// Reads the children of [path]'s last category, then shows both together.
+  Future<void> _open(List<Category> path, {String? type}) async {
+    final parentId = path.isEmpty ? null : path.last.id;
+    final children = await ref.read(categoryRepositoryProvider).listChildren(parentId, type: type ?? _type);
+    if (!mounted) return;
     setState(() {
+      _path = path;
+      _type = type ?? _type;
       _children = children;
       _loading = false;
     });
   }
 
-  void _switchType(String type) {
-    if (type == _type) return;
-    setState(() {
-      _type = type;
-      _breadcrumb.clear();
-    });
-    _load();
-  }
+  Future<void> _load() => _open(_path);
 
   Future<void> _create() async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
-    final result = await showEntityFormDialog(
+    final result = await showEntityFormSheet(
       context,
-      title: translations.t('categories.new'),
+      title: translations.t(_path.isEmpty ? 'categories.new' : 'categories.add_sub'),
       translations: translations,
     );
     if (result == null) return;
@@ -109,7 +104,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
     final currentName = displayNameFor(translations, name: category.name, isDefault: category.isDefault);
-    final result = await showEntityFormDialog(
+    final result = await showEntityFormSheet(
       context,
       title: translations.t('categories.edit'),
       translations: translations,
@@ -126,7 +121,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       return;
     }
     await repo.updateAppearance(category.id, color: result.color, icon: result.icon);
-    _load();
+    // The open category can be edited too: show its new name.
+    final updated = await repo.byId(category.id);
+    _open([for (final c in _path) c.id == category.id ? updated ?? c : c]);
   }
 
   Future<bool> _confirmDeleteSelected(List<Category> categories) async {
@@ -135,19 +132,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     for (final category in categories) {
       budgetCount += await repo.budgetCount(category.id);
     }
+    final translations = await ref.read(translationsProvider.future);
     if (!mounted) return false;
-    final translations = ref.read(translationsProvider).asData?.value;
-    final message = budgetCount > 0
-        ? (translations?.t('categories.delete_with_budgets_multi') ??
-                'Selected categories (and their subcategories) have {{count}} budget(s) that will also be deleted. Continue?')
-            .replaceAll('{{count}}', '$budgetCount')
-        : (translations?.t('common.delete_selected') ?? 'Delete {{count}} selected item(s)?')
-            .replaceAll('{{count}}', '${categories.length}');
-    return showConfirmDialog(
+    return confirmCatalogDelete(
       context,
-      title: translations?.t('categories.delete_title') ?? 'Delete category',
-      message: message,
-      destructive: true,
+      translations,
+      section: 'categories',
+      names: [for (final category in categories) displayNameFor(translations, name: category.name, isDefault: category.isDefault)],
+      budgetCount: budgetCount,
     );
   }
 
@@ -182,152 +174,84 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         .reorder(_currentParentId, reordered.map((c) => c.id).toList());
   }
 
-  void _enterSelection(String id) {
-    setState(() {
-      _selectionMode = true;
-      _selected.add(id);
-    });
-  }
-
-  void _exitSelection() {
-    setState(() {
-      _selectionMode = false;
-      _selected.clear();
-    });
-  }
-
-  void _setSelected(String id, bool value) {
-    setState(() {
-      if (value) {
-        _selected.add(id);
-      } else {
-        _selected.remove(id);
-      }
-    });
-  }
-
   Future<void> _deleteSelected() async {
-    final toDelete = _children.where((c) => _selected.contains(c.id)).toList();
+    final toDelete = _children.where((c) => selected.contains(c.id)).toList();
     if (!await _confirmDeleteSelected(toDelete)) return;
     for (final category in toDelete) {
       await _delete(category);
     }
-    _exitSelection();
+    if (mounted) clearSelection();
   }
 
   @override
   Widget build(BuildContext context) {
-    final translationsAsync = ref.watch(translationsProvider);
-    final translations = translationsAsync.asData?.value;
+    final translations = ref.watch(translationsProvider).asData?.value;
+    String tr(String key) => translations?.t(key) ?? key;
+    String name(Category c) =>
+        translations == null ? c.name : displayNameFor(translations, name: c.name, isDefault: c.isDefault);
+    final atRoot = _path.isEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        actions: _selectionMode
-            ? [
-                IconButton(
-                  icon: const Icon(LucideIcons.trash2300),
-                  onPressed: _selected.isEmpty ? null : _deleteSelected,
-                ),
-                TextButton(
-                  onPressed: _exitSelection,
-                  child: Text(translations?.t('common.done') ?? 'Done'),
-                ),
-              ]
-            : null,
-      ),
-      body: Column(
-        children: [
-          if (_breadcrumb.isEmpty) ...[
-            PageTitleHeader(translations?.t('settings_nav.categories') ?? 'Categories'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: 'expense', label: Text(translations?.t('expenses.type_expense') ?? 'Expense')),
-                    ButtonSegment(value: 'income', label: Text(translations?.t('expenses.type_income') ?? 'Income')),
-                    ButtonSegment(value: 'refund', label: Text(translations?.t('expenses.type_refund') ?? 'Refund')),
-                    ButtonSegment(value: 'ahorro', label: Text(translations?.t('expenses.type_ahorro') ?? 'Savings')),
-                  ],
-                  selected: {_type},
-                  onSelectionChanged: (s) => _switchType(s.first),
-                ),
-              ),
-            ),
-          ] else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(LucideIcons.arrowLeft300, size: 20),
-                    style: IconButton.styleFrom(
-                      backgroundColor: context.appColors.surfaceAlt,
-                      foregroundColor: context.appColors.text,
-                      shape: const CircleBorder(),
-                    ),
-                    onPressed: () {
-                      setState(() => _breadcrumb.removeLast());
-                      _load();
-                    },
-                  ),
-                  const SizedBox(width: AppSpacing.smMd),
-                  Expanded(
-                    child: Text(
-                      _breadcrumb
-                          .map((c) => translations == null
-                              ? c.name
-                              : displayNameFor(translations, name: c.name, isDefault: c.isDefault))
-                          .join('  ›  '),
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _children.isEmpty
-                    ? EmptyState(translations?.t('categories.empty') ?? 'No categories yet.')
-                    : ReorderableListView.builder(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.fabClearance),
-                    buildDefaultDragHandles: false,
-                    itemCount: _children.length,
-                    onReorderItem: _reorder,
-                    itemBuilder: (context, index) {
-                      final category = _children[index];
-                      final label = translations == null
-                          ? category.name
-                          : displayNameFor(translations, name: category.name, isDefault: category.isDefault);
-                      return EntityListTile(
-                        key: ValueKey(category.id),
-                        id: category.id,
-                        title: label,
-                        leadingColor: category.color == null ? null : hexToColor(category.color),
-                        icon: category.icon,
-                        onEdit: () => _edit(category),
-                        onTap: () {
-                          setState(() => _breadcrumb.add(category));
-                          _load();
-                        },
-                        onLongPress: () => _enterSelection(category.id),
-                        selectionMode: _selectionMode,
-                        selected: _selected.contains(category.id),
-                        onSelectedChanged: (v) => _setSelected(category.id, v),
-                        reorderIndex: index,
-                      );
-                    },
-                  ),
+    return CatalogScaffold(
+      title: atRoot ? tr('settings_nav.categories') : name(_path.last),
+      onUp: atRoot ? null : () => _open(_path.sublist(0, _path.length - 1)),
+      actions: [
+        if (!atRoot)
+          TopBarCircleButton(
+            icon: LucideIcons.pencil300,
+            semanticLabel: tr('categories.edit'),
+            onTap: () => _edit(_path.last),
           ),
-        ],
+      ],
+      selectionCount: selected.length,
+      onClearSelection: clearSelection,
+      onDeleteSelection: _deleteSelected,
+      header: atRoot
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              // Switching type would leave the selection behind.
+              child: IgnorePointer(
+                ignoring: selecting,
+                child: TypeTabs(
+                  selected: _type,
+                  onSelected: (type) => _open(const [], type: type),
+                  translations: translations,
+                ),
+              ),
+            )
+          : _path.length > 1
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: Text(_path.map(name).join(' › '), style: Theme.of(context).textTheme.bodySmall),
+                )
+              : null,
+      loading: _loading,
+      emptyText: _children.isEmpty ? tr(atRoot ? 'categories.empty' : 'categories.empty_sub') : null,
+      onAdd: _path.length >= 3 ? null : _create,
+      addLabel: tr(atRoot ? 'categories.new' : 'categories.add_sub'),
+      child: ReorderableListView.builder(
+        padding: catalogListPadding,
+        buildDefaultDragHandles: false,
+        proxyDecorator: catalogDragDecorator,
+        itemCount: _children.length,
+        onReorderItem: _reorder,
+        itemBuilder: (context, index) {
+          final category = _children[index];
+          return EntityListTile(
+            key: ValueKey(category.id),
+            title: name(category),
+            color: hexToColor(category.color),
+            icon: category.icon,
+            opens: true,
+            onTap: () => _open([..._path, category]),
+            onEdit: () => _edit(category),
+            editLabel: tr('categories.edit'),
+            onToggleSelected: () => toggleSelected(category.id),
+            selectionMode: selecting,
+            selected: selected.contains(category.id),
+            reorderIndex: index,
+          );
+        },
       ),
-      floatingActionButton: _breadcrumb.length >= 3
-          ? null
-          : FloatingActionButton(onPressed: _create, child: const Icon(LucideIcons.plus300)),
     );
   }
 }

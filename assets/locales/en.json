@@ -34,15 +34,11 @@
     "kpi_total_cost": "Total cost",
     "kpi_cost_per_day": "Cost / day",
     "stat_spend_timeline": "Spend timeline",
-    "stat_out_of_range": "Out-of-range transactions",
-    "out_of_range_body": "{{count}} transaction(s) dated outside the event period.",
+    "out_of_range_body": "{{count}} transactions dated outside the event period.",
     "empty_budgets": "No active budgets.",
     "empty_events": "No events yet.",
     "event_label": "Event",
-    "budget_projected_close": "Projected close:",
-    "budget_over_pace": "⚠ over pace",
-    "total_label": "TOTAL",
-    "tags_label": "TAGS",
+    "tags_label": "Tagged",
     "transactions": "Transactions",
     "transactions_one": "{{count}} transaction",
     "transactions_other": "{{count}} transactions",
@@ -51,11 +47,14 @@
     "by_category": "By category",
     "empty_transactions": "No transactions in this period.",
     "spent_label": "Spent",
-    "no_category": "Uncategorized"
+    "no_category": "Uncategorized",
+    "budget_projected": "projected",
+    "out_of_range_one": "1 transaction dated outside the event period.",
+    "total_label": "TOTAL"
   },
   "analytics_info": {
     "spend_timeline": "How the cost of this event built up over its duration, so you can see if spending was spread evenly or concentrated on a few days.",
-    "budgets_progress": "The bar shows how much of your budget limit you've used. 'Projected close' estimates your total spend by the end of the period if you keep spending at the current pace — a warning appears if that's more than your limit.",
+    "budgets_progress": "The bar shows how much of your budget limit you've used. The projected figure estimates your total spend by the end of the period if you keep spending at the current pace; it turns red if that's more than your limit.",
     "category_donut": "Splits your spending into categories, sized by how much you spent in each. Tap a slice (or its legend row) with an arrow to drill into its subcategories.",
     "tags_donut": "Splits your spending by tag. Since a transaction can have several tags, it can count fully under more than one — so the slices may add up to more than your total spending.",
     "total_cost": "The total amount spent on this event.",
@@ -121,7 +120,9 @@
     "description_optional": "Description (optional)",
     "apply": "Apply",
     "amounts_swapped": "The minimum amount was above the maximum, so they were swapped.",
-    "optional": "Optional"
+    "optional": "Optional",
+    "selected_count": "{{count}} selected",
+    "selected_one": "1 selected"
   },
   "categories": {
     "add": "Add category",
@@ -137,7 +138,8 @@
     "delete_with_budgets": "\"{{name}}\" (and its subcategories) has {{count}} budget(s) that will also be deleted. Continue?",
     "others": "Others",
     "moved_to_others": "{{count}} item(s) were moved to \"{{name}}\" so the parent category has no transactions.",
-    "delete_with_budgets_multi": "Selected categories (and their subcategories) have {{count}} budget(s) that will also be deleted. Continue?"
+    "delete_with_budgets_multi": "Selected categories (and their subcategories) have {{count}} budget(s) that will also be deleted. Continue?",
+    "empty_sub": "No subcategories yet."
   },
   "tags": {
     "add": "Add tag",
@@ -231,7 +233,9 @@
     "delete_message": "Delete {{count}} recurring template(s)? Pending items will also be removed.",
     "banner_one": "1 recurring transaction is waiting",
     "banner_many": "{{count}} recurring transactions are waiting",
-    "review": "Review"
+    "review": "Review",
+    "pending_one": "1 waiting to be confirmed",
+    "pending_many": "{{count}} waiting to be confirmed"
   },
   "goals": {
     "new": "New goal",
@@ -247,7 +251,18 @@
     "per_month": "Save {{amount}}/month to reach it in time",
     "delete_title": "Delete goals",
     "delete_message": "Delete {{count}} savings goal(s)?",
-    "category_in_use": "The goal \"{{name}}\" already counts savings in this category (or a related one). Choose another category."
+    "category_in_use": "The goal \"{{name}}\" already counts savings in this category (or a related one). Choose another category.",
+    "left": "to go",
+    "reached": "reached",
+    "saved_of": "{{amount}} of {{total}}",
+    "completed": "Completed",
+    "no_match": "No matching goals",
+    "error_load": "Could not load the goals.",
+    "show_completed": "Show completed",
+    "show_in_progress": "Show in progress",
+    "in_progress_one": "goal in progress",
+    "in_progress_other": "goals in progress",
+    "empty_hint": "Choose what to save for, and how much."
   },
   "budgets": {
     "add": "Add budget",
@@ -278,7 +293,17 @@
     "starts_month": "From",
     "ends_month": "Until",
     "period_auto_hint": "Fixed to the event or project duration.",
-    "entity_no_dates": "This event or project has no start/end dates. Add them first to budget it."
+    "entity_no_dates": "This event or project has no start/end dates. Add them first to budget it.",
+    "left": "left",
+    "over": "over",
+    "unspent": "unspent",
+    "spent_of": "{{amount}} of {{total}}",
+    "expired": "Expired",
+    "no_match": "No matching budgets",
+    "error_load": "Could not load the budgets.",
+    "within_of": "{{count}} of {{total}}",
+    "within": "within the limit",
+    "empty_hint": "Set a limit on what you want to watch."
   },
   "export": {
     "title": "Export",
@@ -289,7 +314,7 @@
     "export_csv": "Export CSV",
     "export_pdf": "Export PDF",
     "export_failed": "Export failed. Please try again.",
-    "no_data": "No expenses in selected range.",
+    "no_data": "No transactions in those dates.",
     "generating": "Generating…",
     "filename_csv": "expenses",
     "filename_pdf": "expenses",
@@ -338,7 +363,7 @@
     "auto_failed": "The last attempt failed",
     "auto_retry": "Tap to retry, or change the folder",
     "auto_hint": "Copies are kept on this phone, unencrypted, and survive uninstalling the app. Export one now and then in case you lose the phone.",
-    "auto_failed_toast": "The automatic backup failed. Check it in Account › Backup.",
+    "auto_failed_toast": "The automatic backup failed. Check it in Settings › Backup.",
     "auto_folder_error": "That folder cannot be used. Choose another one.",
     "export_title": "Export backup",
     "export_subtitle": "Copies the local database and opens the share sheet",
@@ -346,7 +371,7 @@
     "restore_subtitle": "Pick a .sqlite file — this overwrites all current data",
     "restore_confirm_message": "This overwrites all current data with the selected backup. Your current data is saved first so you can undo it. Continue?",
     "restore": "Restore",
-    "restored": "Backup restored. Restart the app to see all changes.",
+    "restored": "Backup restored.",
     "export_failed": "Backup failed. Please try again.",
     "restore_failed": "Restore failed.",
     "undo_title": "Undo restore",
@@ -399,8 +424,8 @@
     "showing": "Showing {{count}} of {{total}}",
     "type_ahorro": "Savings",
     "tag": "Tag",
-    "amount_min": "Min amount",
-    "amount_max": "Max amount",
+    "amount_min": "Minimum",
+    "amount_max": "Maximum",
     "linked_expenses": "Linked expenses",
     "linked_expenses_count": "{{count}} linked expense(s)",
     "linked_expenses_empty": "There are no expenses in this refund’s month.",
@@ -543,14 +568,15 @@
     "settings": "Settings",
     "clear_selection": "Clear selection",
     "delete_selection": "Delete selected",
-    "archive_toggle": "Toggle archive view",
     "color_swatch": "Color {{n}}",
-    "clear_search": "Clear search"
+    "clear_search": "Clear search",
+    "remove_filter": "Remove filter"
   },
   "transactions": {
     "search_hint": "Search (text, >50, <20…)",
     "this_month": "This month",
     "results": "{{count}} results",
-    "no_results": "No matching transactions"
+    "no_results": "No matching transactions",
+    "results_one": "1 result"
   }
 }

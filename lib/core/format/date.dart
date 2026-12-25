@@ -52,6 +52,12 @@ DateFormat cachedDateFormat(String skeleton, {String? locale}) {
 String formatDate(DateTime d, {String? locale}) =>
     cachedDateFormat(DateFormat.YEAR_NUM_MONTH_DAY, locale: locale ?? _dateLocale).format(d);
 
+/// Medium localized date, e.g. `24 dic 2026` (es) or `Dec 24, 2026` (en).
+String formatMediumDate(DateTime d) => cachedDateFormat(DateFormat.YEAR_ABBR_MONTH_DAY).format(d);
+
+/// [formatMediumDate] followed by the time, e.g. `24 dic 2026, 09:30`.
+String formatDateTime(DateTime d) => '${formatMediumDate(d)}, ${cachedDateFormat(DateFormat.HOUR24_MINUTE).format(d)}';
+
 /// Localized month abbreviation, e.g. `jul.` (es) or `Jul` (en).
 String formatMonthAbbrev(int year, int month, {String? locale}) =>
     cachedDateFormat(DateFormat.ABBR_MONTH, locale: locale ?? _dateLocale).format(DateTime(year, month));

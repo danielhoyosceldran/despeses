@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/theme/app_theme.dart';
@@ -16,8 +16,11 @@ import '../../../data/database.dart';
 import '../../../domain/export/export_service.dart';
 import '../../../domain/repositories/expense_repository.dart';
 import '../../widgets/app_toast.dart';
+import '../../widgets/app_top_bar.dart';
+import '../../widgets/choice_sheet.dart';
+import '../../widgets/field_row.dart';
 
-/// Export (plan §9, inside Settings): month range + type filter, 10-column
+/// Export (plan §9, inside Settings): date range + type filter, 10-column
 /// CSV (BOM + escaping) or landscape PDF, delivered via the share sheet.
 class ExportScreen extends ConsumerStatefulWidget {
   const ExportScreen({super.key});
@@ -29,27 +32,42 @@ class ExportScreen extends ConsumerStatefulWidget {
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   DateTime _from = DateTime(DateTime.now().year, DateTime.now().month, 1);
   DateTime _to = DateTime.now();
-  String? _type;
-  bool _busy = false;
 
-  Future<void> _pickFrom() async {
-    final picked = await showDatePicker(context: context, initialDate: _from, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (picked != null) setState(() => _from = picked);
-  }
+  /// The exported type; [_allTypes] for every one.
+  String _type = _allTypes;
+  static const _allTypes = 'all';
 
-  Future<void> _pickTo() async {
-    final picked = await showDatePicker(context: context, initialDate: _to, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (picked != null) setState(() => _to = picked);
-  }
+  /// The format being made, while it is.
+  String? _busyFormat;
+  bool get _busy => _busyFormat != null;
 
-  /// An inverted range would export an empty file: swap it and say so.
-  void _orderDates() {
-    if (!_from.isAfter(_to)) return;
-    final from = _to;
+  late Stream<int> _count = _watchCount();
+
+  ExpenseFilters get _filters =>
+      ExpenseFilters(types: {if (_type != _allTypes) _type}, dateFrom: _from, dateTo: _to);
+
+  /// How many transactions the export would have.
+  Stream<int> _watchCount() =>
+      ref.read(expenseRepositoryProvider).watchSummary(_filters, 'EUR').map((summary) => summary.count);
+
+  Future<void> _pickDate({required bool from}) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: from ? _from : _to,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    var (start, end) = from ? (picked, _to) : (_from, picked);
+    // An inverted range would export nothing: swap it and say so.
+    final swap = start.isAfter(end) && !DateUtils.isSameDay(start, end);
+    if (swap) (start, end) = (end, start);
     setState(() {
-      _to = _from;
-      _from = from;
+      _from = start;
+      _to = end;
+      _count = _watchCount();
     });
+    if (!swap) return;
     final t = ref.read(translationsProvider).asData?.value;
     showAppToast(
       context,
@@ -58,11 +76,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     );
   }
 
+  Future<void> _pickType(String title, List<(String, String)> options) async {
+    final picked = await showChoiceSheet(context, title: title, options: options, selected: _type);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _type = picked;
+      _count = _watchCount();
+    });
+  }
+
   Future<_ExportData> _buildData() async {
     final expenseRepo = ref.read(expenseRepositoryProvider);
-    final expenses = await expenseRepo.listAll(
-      filters: ExpenseFilters(types: {?_type}, dateFrom: _from, dateTo: _to),
-    );
+    final expenses = await expenseRepo.listAll(filters: _filters);
 
     final translations = await ref.read(translationsProvider.future);
     final cache = ref.read(referenceDataCacheProvider);
@@ -109,11 +134,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     return file.writeAsBytes(bytes);
   }
 
-  String get _rangeLabel => '${DateFormat.yMMMd().format(_from)} - ${DateFormat.yMMMd().format(_to)}';
+  String get _rangeLabel => '${formatMediumDate(_from)} - ${formatMediumDate(_to)}';
 
   Future<void> _exportCsv() async {
-    _orderDates();
-    setState(() => _busy = true);
+    setState(() => _busyFormat = 'csv');
     try {
       final data = await _buildData();
       final linked = await ref
@@ -133,13 +157,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         showAppToast(context, t?.t('export.export_failed') ?? 'Export failed. Please try again.', variant: ToastVariant.error);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyFormat = null);
     }
   }
 
   Future<void> _exportPdf() async {
-    _orderDates();
-    setState(() => _busy = true);
+    setState(() => _busyFormat = 'pdf');
     try {
       final data = await _buildData();
       final bytes = await buildExportPdf(
@@ -158,64 +181,110 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         showAppToast(context, t?.t('export.export_failed') ?? 'Export failed. Please try again.', variant: ToastVariant.error);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyFormat = null);
     }
+  }
+
+  Widget _exportButton(String format, {required IconData icon, required String label, required VoidCallback? onPressed, bool main = false}) {
+    final colors = context.appColors;
+    return FilledButton.icon(
+      onPressed: onPressed,
+      style: main
+          ? null
+          : FilledButton.styleFrom(backgroundColor: pillBackground(colors.accent), foregroundColor: colors.accent),
+      icon: _busyFormat == format
+          ? SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2, color: colors.textMuted),
+            )
+          : Icon(icon, size: 20),
+      label: Text(label),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final translationsAsync = ref.watch(translationsProvider);
-    final t = translationsAsync.asData?.value;
+    final t = ref.watch(translationsProvider).asData?.value;
+    String tr(String key) => t?.t(key) ?? key;
+    final types = [
+      (_allTypes, tr('export.all_types')),
+      for (final type in const ['expense', 'income', 'refund', 'ahorro']) (type, tr('expenses.type_$type')),
+    ];
+    final divider = Divider(height: 1, color: context.appColors.divider);
 
     return Scaffold(
-      appBar: AppBar(),
-      body: AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: _pickFrom,
-                    child: Text('${t?.t('analytics.from') ?? 'From'}: ${DateFormat.yMMMd().format(_from)}'),
+      body: Column(
+        children: [
+          AppTopBar(
+            title: tr('settings_nav.export'),
+            onBack: () => Navigator.of(context).maybePop(),
+            showSettings: false,
+          ),
+          Expanded(
+            child: AbsorbPointer(
+              absorbing: _busy,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xxl),
+                children: [
+                  FieldRow(
+                    label: tr('expenses.date_from'),
+                    value: formatMediumDate(_from),
+                    onTap: () => _pickDate(from: true),
                   ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: _pickTo,
-                    child: Text('${t?.t('analytics.to') ?? 'To'}: ${DateFormat.yMMMd().format(_to)}'),
+                  divider,
+                  FieldRow(
+                    label: tr('expenses.date_to'),
+                    value: formatMediumDate(_to),
+                    onTap: () => _pickDate(from: false),
                   ),
-                ),
-              ],
+                  divider,
+                  FieldRow(
+                    label: tr('export.type_filter'),
+                    value: types.firstWhere((option) => option.$1 == _type).$2,
+                    onTap: () => _pickType(tr('export.type_filter'), types),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  StreamBuilder(
+                    stream: _count,
+                    builder: (context, snapshot) {
+                      final count = snapshot.data;
+                      final ready = !_busy && (count ?? 0) > 0;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            switch (count) {
+                              null => '',
+                              0 => tr('export.no_data'),
+                              1 => tr('analytics.transactions_one').replaceAll('{{count}}', '1'),
+                              _ => tr('analytics.transactions_other').replaceAll('{{count}}', '$count'),
+                            },
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _exportButton(
+                            'csv',
+                            icon: LucideIcons.table300,
+                            label: tr('export.export_csv'),
+                            onPressed: ready ? _exportCsv : null,
+                            main: true,
+                          ),
+                          const SizedBox(height: AppSpacing.smMd),
+                          _exportButton(
+                            'pdf',
+                            icon: LucideIcons.fileText300,
+                            label: tr('export.export_pdf'),
+                            onPressed: ready ? _exportPdf : null,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-            DropdownButtonFormField<String?>(
-              initialValue: _type,
-              decoration: InputDecoration(labelText: t?.t('export.type_filter') ?? 'Type'),
-              items: [
-                DropdownMenuItem(value: null, child: Text(t?.t('export.all_types') ?? 'All types')),
-                DropdownMenuItem(value: 'expense', child: Text(t?.t('expenses.type_expense') ?? 'Expense')),
-                DropdownMenuItem(value: 'income', child: Text(t?.t('expenses.type_income') ?? 'Income')),
-                DropdownMenuItem(value: 'refund', child: Text(t?.t('expenses.type_refund') ?? 'Refund')),
-              ],
-              onChanged: (v) => setState(() => _type = v),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: _busy ? null : _exportCsv,
-              icon: const Icon(LucideIcons.table300),
-              label: Text(t?.t('export.export_csv') ?? 'Export CSV'),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            FilledButton.icon(
-              onPressed: _busy ? null : _exportPdf,
-              icon: const Icon(LucideIcons.fileText300),
-              label: Text(t?.t('export.export_pdf') ?? 'Export PDF'),
-            ),
-            if (_busy) const Padding(padding: EdgeInsets.only(top: AppSpacing.md), child: LinearProgressIndicator()),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

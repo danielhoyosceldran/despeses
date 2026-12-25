@@ -19,7 +19,10 @@ class AppDimens {
   static const radiusPill = 100.0;
   static const radiusButton = 18.0;
 
-  /// Bottom corners of the forest green hero.
+  /// Square category mark that leads a row.
+  static const radiusMark = 12.0;
+
+  /// Bottom corners of the colored heroes.
   static const radiusHero = 28.0;
 
   static const buttonHeight = 56.0;

@@ -1,18 +1,18 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Settings-hub row: leading icon in an accent-tinted rounded square, title,
-/// and trailing chevron, optionally separated by a hairline divider. Shares
-/// the same metrics as [EntityListTile] (44px avatar, radius 14, md/smMd
-/// padding, inset divider) so hub rows and in-page CRUD rows line up.
+/// Row of the Manage and Settings screens: bare icon, title and
+/// chevron, optionally separated by a hairline aligned with the text.
 class HairlineListTile extends StatelessWidget {
   const HairlineListTile({
     super.key,
     required this.icon,
     required this.title,
     this.subtitle,
+    this.subtitleColor,
+    this.iconColor,
     this.trailing,
     this.onTap,
     this.showDivider = true,
@@ -21,16 +21,20 @@ class HairlineListTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// For a row that warns; muted and ink when null.
+  final Color? subtitleColor;
+  final Color? iconColor;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool showDivider;
 
-  static const double _avatarSize = 44;
-  static const double _gap = AppSpacing.smMd;
+  static const double _iconSize = 22;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -38,48 +42,34 @@ class HairlineListTile extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.smMd),
-              child: Row(
-                children: [
-                  Container(
-                    width: _avatarSize,
-                    height: _avatarSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: pillBackground(colors.accent),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, color: colors.accent, size: 20),
-                  ),
-                  const SizedBox(width: _gap),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (subtitle != null && subtitle!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Icon(icon, size: _iconSize, color: iconColor ?? colors.text),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
+                          if (subtitle != null && subtitle!.isNotEmpty)
+                            Text(
                               subtitle!,
-                              maxLines: 1,
+                              maxLines: 4,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall,
+                              style: textTheme.bodySmall!.copyWith(color: subtitleColor, height: 1.35),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  trailing ?? Icon(LucideIcons.chevronRight300, size: 20, color: colors.textMuted),
-                ],
+                    const SizedBox(width: AppSpacing.sm),
+                    trailing ?? Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
+                  ],
+                ),
               ),
             ),
           ),
@@ -88,7 +78,7 @@ class HairlineListTile extends StatelessWidget {
           Divider(
             color: colors.divider,
             height: 1,
-            indent: AppSpacing.md + _avatarSize + _gap,
+            indent: AppSpacing.md + _iconSize + AppSpacing.md,
             endIndent: AppSpacing.md,
           ),
       ],
