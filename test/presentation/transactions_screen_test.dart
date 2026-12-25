@@ -93,7 +93,7 @@ void main() {
     await settle(tester);
 
     // 250 bulk rows + the 3 from setUp, though only a page is loaded.
-    expect(find.descendant(of: screen, matching: find.text('253 RESULTS')), findsOneWidget);
+    expect(find.descendant(of: screen, matching: find.text('253 results')), findsOneWidget);
 
     final scrollable = find.descendant(of: screen, matching: find.byType(CustomScrollView));
     for (var i = 0; i < 40; i++) {

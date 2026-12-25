@@ -15,7 +15,7 @@ semilla fija, para que las mediciones sean comparables entre ejecuciones.
   elimina del binario.
 - Solo actúa si la BD **no tiene ningún movimiento**: nunca toca datos reales.
   Para volver a sembrar, borra los datos de la app (Ajustes de Android › Apps ›
-  canut finances › Almacenamiento › Borrar datos).
+  canut › Almacenamiento › Borrar datos).
 
 ```bash
 flutter run --profile --dart-define=SEED_PERF_DATA=true
@@ -164,7 +164,7 @@ adb install build/app/outputs/flutter-apk/app-profile.apk
 adb shell am start -W -n com.dceldran.despeses.perf/com.dceldran.despeses.MainActivity
 ```
 
-Con `--dart-define=PERF_ONLY=transactions` (o `queries`, `dashboard`,
+Con `--dart-define=PERF_ONLY=transactions` (o `queries`, `dashboard`, `fab`,
 `analytics`) se ejecuta solo esa parte.
 
 Leer los resultados cuando aparezca el escenario `done`:
@@ -195,6 +195,7 @@ las dos pasadas completas del arnés. Los presupuestos son propuestas sin confir
 | Guardar un movimiento (`create`) | p50 4,7 / 4,8 ms | < 50 ms ✅ | — |
 | Frames > 16 ms al desplazar Movimientos | 2 de 312 / 3 de 311 | 0 ❌ | — |
 | Frames > 16 ms al desplazar el dashboard | 1 de 565 / 2 de 568 | 0 ❌ | — |
+| Abrir el alta arrastrando el botón (`fab`, 8 veces) | Antes del cambio: interfaz p50 1,33 / 1,30 ms; 5 de 812 / 8 de 816 frames > 16 ms. Ahora (2026-12-25): p50 0,87 / 0,88 ms; 5 de 1.293 / 4 de 1.293 | 0 frames > 16 ms ❌ | `drag_up_fab_test.dart` (nada se reconstruye al arrastrar) |
 | Frames > 16 ms al cambiar de mes | 3 de 332 / 5 de 331 | 0 ❌ | — |
 | Frames > 16 ms al cargar páginas en scroll continuo | 6 de 2.911 / 15 de 2.981 | 0 ❌ | — |
 | Frames > 16 ms en 8 búsquedas | Antes de TD-03: 15 de 209 / 16 de 212. Ahora: 12 de 218 / 11 de 218 | 0 ❌ | — |

@@ -21,6 +21,7 @@ import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/bottom_action_panel.dart';
+import '../../widgets/drag_up_fab.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/expense_link_picker.dart';
@@ -150,6 +151,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   /// Locates each field row, to keep the one being filled in view.
   final Map<String, GlobalKey> _rowKeys = {};
 
+  /// Whether event, project and notes have their own rows, instead of the one
+  /// that stands for them. Once shown they stay.
+  bool _showsMore = false;
+
+  bool get _hasMore => _eventId != null || _projectId != null || _notesController.text.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -170,7 +177,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     } else {
       _initialSnapshot = _snapshot();
       _preselectFavoritePaymentMethod();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openAmountPanel());
+      SheetOpening.whenOpened(context, _openAmountPanel);
     }
   }
 
@@ -230,6 +237,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     _tagIds = List.of(seed.tagIds);
     _descriptionController.text = seed.description ?? '';
     _notesController.text = seed.notes ?? '';
+    _showsMore = _hasMore;
     _refreshLabels();
   }
 
@@ -274,6 +282,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       _linkedRefunds = linkedRefunds;
       _descriptionController.text = expense.description ?? '';
       _notesController.text = expense.notes ?? '';
+      _showsMore = _hasMore;
       _loadingExisting = false;
       _initialSnapshot = _snapshot();
     });
@@ -351,6 +360,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         if (!await _shouldVisit(step, afterStep: afterStep, requested: requested)) continue;
         if (!mounted) return;
         if (step == 'description' || step == 'notes') {
+          if (step == 'notes') _showsMore = true;
           _closePanel();
           (step == 'notes' ? _notesFocus : _descriptionFocus).requestFocus();
         } else {
@@ -459,6 +469,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         final events = await ref.read(referenceDataCacheProvider).events();
         if (!mounted) return;
         setState(() {
+          _showsMore = true;
           _openPanel = 'event';
           _panelContent = SimplePickerContent<Event>(
             title: translations.t('expenses.event'),
@@ -503,6 +514,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         final projects = await ref.read(referenceDataCacheProvider).projects();
         if (!mounted) return;
         setState(() {
+          _showsMore = true;
           _openPanel = 'project';
           _panelContent = SimplePickerContent<Project>(
             title: translations.t('expenses.project'),
@@ -689,19 +701,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     }
   }
 
-  Color _typeColor(AppColors colors, AppSemanticColors semantic) {
-    switch (_type) {
-      case 'income':
-        return semantic.income;
-      case 'refund':
-        return semantic.refund;
-      case 'ahorro':
-        return semantic.savings;
-      default:
-        return semantic.expense;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final translationsAsync = ref.watch(translationsProvider);
@@ -720,24 +719,24 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       onRequestClose: _requestClose,
       child: Scaffold(
         appBar: AppBar(
-          centerTitle: true,
           leading: IconButton(
             icon: const Icon(LucideIcons.chevronDown300),
             onPressed: _requestClose,
           ),
-          title: TextButton(
-            onPressed: _openDatePanel,
-            child: Text(
-              _date == null
-                  ? (translations?.t('expenses.select') ?? 'Select')
-                  : cachedDateFormat(DateFormat.YEAR_NUM_MONTH_DAY).format(_date!),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.text),
+          actions: [
+            TextButton(
+              onPressed: _openDatePanel,
+              child: Text(
+                _dateLabel(translations),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
             ),
-          ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
         ),
         body: Column(
           children: [
-            Expanded(child: _buildFieldsView(translations, colors, semantic, currency)),
+            Expanded(child: _buildFieldsView(translations, colors, currency)),
             _missingHint(translations, semantic),
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
@@ -834,7 +833,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   Widget _buildFieldsView(
     Translations? translations,
     AppColors colors,
-    AppSemanticColors semantic,
     String currency,
   ) {
     final labels = _labels;
@@ -844,75 +842,71 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
           children: [
-            _buildTypeSelector(translations, colors, semantic),
+            _buildTypeSelector(translations, colors),
             const SizedBox(height: AppSpacing.md),
-            Center(
-              child: AmountInputField(
-                amountCents: _amountCents,
-                focusNode: _amountFocus,
-                currency: currency,
-                color: _typeColor(colors, semantic),
-                onAmountChanged: (v) => setState(() => _amountCents = v),
-                onSubmitted: () => _openNextStep('amount'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AmountInputField(
+                  amountCents: _amountCents,
+                  focusNode: _amountFocus,
+                  currency: currency,
+                  fontSize: 48,
+                  onAmountChanged: (v) => setState(() => _amountCents = v),
+                  onSubmitted: () => _openNextStep('amount'),
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            // Description — themed filled input; carries its own surface, no
-            // wrapping card (its border would double up with the input's).
-            TextField(
-              controller: _descriptionController,
-              focusNode: _descriptionFocus,
-              maxLength: 300,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _openNextStep('description'),
-              decoration: InputDecoration(
-                labelText: translations?.t('common.description_optional') ?? 'Description (optional)',
-                // Floating, it would straddle the borderless field's edge.
-                floatingLabelBehavior: FloatingLabelBehavior.never,
-                counterText: '',
+            _descriptionRow(translations, colors),
+            _rowDivider(colors),
+            _fieldTile('category', translations?.t('expenses.category') ?? 'Category', labels.category),
+            _rowDivider(colors),
+            _fieldTile('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
+            _rowDivider(colors),
+            _fieldTile('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
+            if (_canLinkExpenses) ...[
+              _rowDivider(colors),
+              _fieldTile(
+                'refundLinks',
+                translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
+                _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppCard(
-              clip: true,
-              padding: EdgeInsets.zero,
-              child: Column(
+            ],
+            _rowDivider(colors),
+            if (!_showsMore)
+              _row(
+                onTap: () => setState(() => _showsMore = true),
                 children: [
-                  _fieldTile('category', translations?.t('expenses.category') ?? 'Category', labels.category),
-                  Divider(height: 1, color: colors.divider),
-                  _fieldTile('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
-                  Divider(height: 1, color: colors.divider),
-                  _fieldTile('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
-                  Divider(height: 1, color: colors.divider),
-                  _fieldTile('event', translations?.t('expenses.event') ?? 'Event', labels.event),
-                  Divider(height: 1, color: colors.divider),
-                  _fieldTile('project', translations?.t('expenses.project') ?? 'Project', labels.project),
-                  if (_canLinkExpenses) ...[
-                    Divider(height: 1, color: colors.divider),
-                    _fieldTile(
-                      'refundLinks',
-                      translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
-                      _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
+                  Expanded(
+                    child: Text(
+                      translations?.t('expenses.more_fields') ?? 'Event, project and notes',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
                     ),
-                  ],
+                  ),
+                  Icon(LucideIcons.chevronDown300, size: 16, color: colors.textMuted),
                 ],
+              )
+            else ...[
+              _fieldTile('event', translations?.t('expenses.event') ?? 'Event', labels.event),
+              _rowDivider(colors),
+              _fieldTile('project', translations?.t('expenses.project') ?? 'Project', labels.project),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _notesController,
+                focusNode: _notesFocus,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: translations?.t('expenses.notes') ?? 'Notes',
+                  // Floating, it would straddle the borderless field's edge.
+                  floatingLabelBehavior: FloatingLabelBehavior.never,
+                  alignLabelWithHint: true,
+                  counterText: '',
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Notes — the themed input carries its own filled surface; no
-            // wrapping card (its border would double up with the input's).
-            TextField(
-              controller: _notesController,
-              focusNode: _notesFocus,
-              maxLength: 1000,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: translations?.t('expenses.notes') ?? 'Notes',
-                floatingLabelBehavior: FloatingLabelBehavior.never,
-                alignLabelWithHint: true,
-                counterText: '',
-              ),
-            ),
+            ],
             if (_type == 'expense' && _linkedRefunds.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.md),
               _buildLinkedRefunds(translations, colors, currency),
@@ -956,85 +950,151 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     );
   }
 
-  /// Tappable field row: quiet label left, picked value right. The label stays
-  /// once there is a value, so the row still says what it holds. The row whose
-  /// panel is open is tinted.
-  Widget _fieldTile(String step, String label, String? value) {
-    final colors = context.appColors;
-    final textTheme = Theme.of(context).textTheme;
+  Widget _rowDivider(AppColors colors) =>
+      Divider(height: 1, indent: AppSpacing.sm, endIndent: AppSpacing.sm, color: colors.divider);
+
+  /// One line of the form. [active] tints it: its panel is open.
+  Widget _row({Key? key, VoidCallback? onTap, bool active = false, required List<Widget> children}) {
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
     return InkWell(
-      key: _rowKeys.putIfAbsent(step, GlobalKey.new),
-      onTap: () => _openStep(step),
+      key: key,
+      onTap: onTap,
+      borderRadius: radius,
       child: AnimatedContainer(
         duration: AppDimens.animFast,
         curve: AppDimens.animCurve,
-        color: colors.mutedFill(_openPanel == step ? 0.8 : 0),
-        constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-          child: Row(
-            children: [
-              Text(label, style: textTheme.bodyMedium?.copyWith(color: colors.textMuted)),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  value ?? '',
-                  textAlign: TextAlign.end,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
-            ],
-          ),
-        ),
+        decoration: BoxDecoration(color: context.appColors.mutedFill(active ? 0.8 : 0), borderRadius: radius),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(children: children),
       ),
     );
   }
 
-  /// Horizontal "Expense | Income | Refund | Savings" text selector (ref
-  /// layout): tap sets the type; selected label takes its semantic colour and
-  /// bold weight, the rest are muted.
-  Widget _buildTypeSelector(Translations? translations, AppColors colors, AppSemanticColors semantic) {
-    final entries = <(String, String, Color)>[
-      ('expense', translations?.t('expenses.type_expense') ?? 'Expense', semantic.expense),
-      ('income', translations?.t('expenses.type_income') ?? 'Income', semantic.income),
-      ('refund', translations?.t('expenses.type_refund') ?? 'Refund', semantic.refund),
-      ('ahorro', translations?.t('expenses.type_ahorro') ?? 'Savings', semantic.savings),
+  /// Typed in place, unlike the rows that open a panel.
+  Widget _descriptionRow(Translations? translations, AppColors colors) {
+    final textTheme = Theme.of(context).textTheme;
+    return _row(
+      onTap: _descriptionFocus.requestFocus,
+      children: [
+        // The field carries the name for screen readers.
+        ExcludeSemantics(
+          child: Text(
+            translations?.t('common.description') ?? 'Description',
+            style: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Semantics(
+            label: translations?.t('common.description') ?? 'Description',
+            child: TextField(
+              key: const Key('description-field'),
+              controller: _descriptionController,
+              focusNode: _descriptionFocus,
+              maxLength: 300,
+              textAlign: TextAlign.end,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _openNextStep('description'),
+              style: textTheme.labelLarge,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                hintText: translations?.t('common.optional') ?? 'Optional',
+                hintStyle: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
+                counterText: '',
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Tappable field row: quiet label left, picked value right. The label stays
+  /// once there is a value, so the row still says what it holds.
+  Widget _fieldTile(String step, String label, String? value) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    return _row(
+      key: _rowKeys.putIfAbsent(step, GlobalKey.new),
+      onTap: () => _openStep(step),
+      active: _openPanel == step,
+      children: [
+        Text(label, style: textTheme.bodyMedium?.copyWith(color: colors.textMuted)),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Text(
+            value ?? '',
+            textAlign: TextAlign.end,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelLarge,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
+      ],
+    );
+  }
+
+  /// "Today, 25 Dec"; the weekday instead on other days, and the year when it
+  /// isn't the current one.
+  String _dateLabel(Translations? translations) {
+    final date = _date;
+    if (date == null) return translations?.t('expenses.select') ?? 'Select';
+    final now = DateTime.now();
+    final daysAgo = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(date.year, date.month, date.day))
+        .inDays;
+    final day = cachedDateFormat(date.year == now.year ? DateFormat.ABBR_MONTH_DAY : DateFormat.YEAR_ABBR_MONTH_DAY)
+        .format(date);
+    final name = switch (daysAgo) {
+      0 => translations?.t('dashboard.today') ?? 'Today',
+      1 => translations?.t('dashboard.yesterday') ?? 'Yesterday',
+      _ => toBeginningOfSentenceCase(cachedDateFormat(DateFormat.ABBR_WEEKDAY).format(date)),
+    };
+    return '$name, $day';
+  }
+
+  /// The transaction types as plain text tabs: the selected one in ink, the
+  /// rest muted.
+  Widget _buildTypeSelector(Translations? translations, AppColors colors) {
+    final entries = [
+      ('expense', translations?.t('expenses.type_expense') ?? 'Expense'),
+      ('income', translations?.t('expenses.type_income') ?? 'Income'),
+      ('refund', translations?.t('expenses.type_refund') ?? 'Refund'),
+      ('ahorro', translations?.t('expenses.type_ahorro') ?? 'Savings'),
     ];
     return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Text('|', style: TextStyle(color: colors.divider)),
-            ),
+        for (final (type, label) in entries)
           Semantics(
             button: true,
-            selected: _type == entries[i].$1,
+            selected: _type == type,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _selectType(entries[i].$1),
+              onTap: () => _selectType(type),
               // The padding makes the short text a finger-sized target.
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.smMd),
-                child: Text(
-                  entries[i].$2,
-                  // Always bold so selecting an entry doesn't shift layout/wrap.
-                  style: TextStyle(
-                    color: _type == entries[i].$1 ? entries[i].$3 : colors.textMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.smMd),
+                child: AnimatedDefaultTextStyle(
+                  duration: AppDimens.animFast,
+                  curve: AppDimens.animCurve,
+                  // Always bold so selecting an entry doesn't shift the layout.
+                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: _type == type ? colors.text : colors.textMuted,
+                      ),
+                  child: Text(label),
                 ),
               ),
             ),
           ),
-        ],
       ],
     );
   }

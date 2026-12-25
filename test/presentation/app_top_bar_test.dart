@@ -22,10 +22,10 @@ void main() {
         home: Scaffold(
           body: Column(children: [
             AppTopBar(
-              month: DateTime(2026, 3),
+              month: DateTime(2020, 3),
               onChangeMonth: (_) {},
               pageController: controller,
-              monthForPage: (p) => DateTime(2026, 3 + (p - 10)),
+              monthForPage: (p) => DateTime(2020, 3 + (p - 10)),
               fallbackPage: 10,
               showSettings: false,
             ),
@@ -46,7 +46,7 @@ void main() {
     await tester.pump();
     final alphas = [
       for (final t in tester.widgetList<Text>(barLabels))
-        if (t.style?.color != null && t.data != null && t.data!.contains('2026')) t.style!.color!.a,
+        if (t.style?.color != null && t.data != null && t.data!.contains('2020')) t.style!.color!.a,
     ];
     expect(alphas.where((a) => a > 0 && a < 1), isNotEmpty);
     expect(find.descendant(of: find.byType(AppTopBar), matching: find.byType(Opacity)), findsNothing);

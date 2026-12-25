@@ -29,11 +29,12 @@ class _PressableScaleState extends State<PressableScale> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onTap,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
+    // Raw pointers, not tap callbacks: those wait to see whether the touch is a
+    // tap, and never come when [child] handles the tap itself.
+    final scaled = Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _pressed ? widget.pressedScale : 1.0,
         duration: const Duration(milliseconds: 120),
@@ -41,5 +42,6 @@ class _PressableScaleState extends State<PressableScale> {
         child: widget.child,
       ),
     );
+    return widget.onTap == null ? scaled : GestureDetector(onTap: widget.onTap, child: scaled);
   }
 }

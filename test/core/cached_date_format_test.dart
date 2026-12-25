@@ -12,4 +12,13 @@ void main() {
       isTrue,
     );
   });
+
+  test("without a locale it follows the app's language, once loaded", () async {
+    addTearDown(() => setDateLocale('en'));
+    final d = DateTime(2026, 12, 25);
+    setDateLocale('es');
+    expect(cachedDateFormat(DateFormat.STANDALONE_MONTH).format(d), 'December');
+    await ensureDateLocale('es');
+    expect(cachedDateFormat(DateFormat.STANDALONE_MONTH).format(d), 'diciembre');
+  });
 }

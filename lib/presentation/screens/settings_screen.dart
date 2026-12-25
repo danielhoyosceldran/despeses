@@ -74,7 +74,7 @@ class _PendingBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
       decoration: BoxDecoration(
-        color: colors.accent,
+        color: colors.accentFill,
         borderRadius: BorderRadius.circular(AppDimens.radiusPill),
       ),
       child: Text(

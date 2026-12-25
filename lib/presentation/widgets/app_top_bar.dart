@@ -11,7 +11,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Shared top header (mock: `px-6` row, `justify-between`). Left side is either
-/// a month pager (chevrons + uppercase label) or a display title; the right
+/// a month pager (month name + chevrons) or a display title; the right
 /// side is a settings gear that jumps to the Settings tab. Extra [actions] sit
 /// just before the gear. In selection mode it swaps to a count + clear/delete
 /// row.
@@ -59,6 +59,9 @@ class AppTopBar extends ConsumerWidget {
 
   final bool showSettings;
 
+  /// Height of its row, and of its buttons.
+  static const height = 48.0;
+
   bool get _selection => selectionCount > 0;
 
   @override
@@ -68,9 +71,9 @@ class AppTopBar extends ConsumerWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.smMd, AppSpacing.sm),
         child: SizedBox(
-          height: 44,
+          height: height,
           child: _selection ? _buildSelection(context, colors, t) : _buildDefault(context, colors, t),
         ),
       ),
@@ -92,45 +95,24 @@ class AppTopBar extends ConsumerWidget {
 
   Widget _leftContent(BuildContext context, AppColors colors, Translations? t) {
     if (month != null && onChangeMonth != null) {
-      final labelStyle = TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.5,
-        color: colors.textMuted,
-      );
+      final labelStyle = Theme.of(context).textTheme.headlineSmall!.copyWith(color: colors.text);
       final tracking = pageController != null && monthForPage != null;
       return Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
+          Expanded(
+            child: tracking
+                ? _SlidingMonthLabel(
+                    controller: pageController!,
+                    monthForPage: monthForPage!,
+                    fallbackPage: fallbackPage,
+                    style: labelStyle,
+                  )
+                : _MonthLabel(month!, style: labelStyle),
+          ),
           TopBarCircleButton(
             icon: LucideIcons.chevronLeft300,
             onTap: () => onChangeMonth!(-1),
             semanticLabel: t?.t('dashboard.prev_month') ?? 'Previous month',
-          ),
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 168),
-              child: SizedBox(
-                height: 20,
-                child: tracking
-                    ? _SlidingMonthLabel(
-                        controller: pageController!,
-                        monthForPage: monthForPage!,
-                        fallbackPage: fallbackPage,
-                        style: labelStyle,
-                      )
-                    : Center(
-                        child: Text(
-                          toBeginningOfSentenceCase(cachedDateFormat(DateFormat.YEAR_MONTH).format(month!)).toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          softWrap: false,
-                          style: labelStyle,
-                        ),
-                      ),
-              ),
-            ),
           ),
           TopBarCircleButton(
             icon: LucideIcons.chevronRight300,
@@ -176,6 +158,30 @@ class AppTopBar extends ConsumerWidget {
   }
 }
 
+/// A month's name, with the year only when it isn't the current one. Scales
+/// down to fit instead of being cut.
+class _MonthLabel extends StatelessWidget {
+  const _MonthLabel(this.month, {required this.style});
+
+  final DateTime month;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final pattern = month.year == DateTime.now().year ? DateFormat.STANDALONE_MONTH : DateFormat.YEAR_MONTH;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        toBeginningOfSentenceCase(cachedDateFormat(pattern).format(month)),
+        maxLines: 1,
+        softWrap: false,
+        style: style,
+      ),
+    );
+  }
+}
+
 /// Month label that tracks a [PageController] continuously: as the page swipes,
 /// the current month slides out and the incoming month slides in and fades up,
 /// 1:1 with the finger — a filmstrip driven by the fractional page value. Only
@@ -193,9 +199,6 @@ class _SlidingMonthLabel extends StatelessWidget {
   final int fallbackPage;
   final TextStyle style;
 
-  String _label(int page) =>
-      toBeginningOfSentenceCase(cachedDateFormat(DateFormat.YEAR_MONTH).format(monthForPage(page))).toUpperCase();
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -211,18 +214,15 @@ class _SlidingMonthLabel extends StatelessWidget {
             final current = page.round();
             return ClipRect(
               child: Stack(
-                alignment: Alignment.center,
+                alignment: Alignment.centerLeft,
                 children: [
                   for (var i = current - 1; i <= current + 1; i++)
                     Transform.translate(
                       offset: Offset((i - page) * w, 0),
                       // Fade through the text colour's alpha: unlike `Opacity`
                       // it needs no offscreen layer on every swipe frame.
-                      child: Text(
-                        _label(i),
-                        maxLines: 1,
-                        softWrap: false,
-                        textAlign: TextAlign.center,
+                      child: _MonthLabel(
+                        monthForPage(i),
                         style: style.copyWith(
                           color: (style.color ?? DefaultTextStyle.of(context).style.color ?? Colors.black)
                               .withValues(alpha: (1 - (i - page).abs()).clamp(0.0, 1.0)),
@@ -292,7 +292,6 @@ class _SettingsGearButtonState extends ConsumerState<_SettingsGearButton> {
         offset: Offset(0, _dragPx * 0.3),
         child: TopBarCircleButton(
           icon: LucideIcons.settings300,
-          filled: true,
           onTap: _open,
           semanticLabel: ref.watch(translationsProvider).asData?.value.t('a11y.settings') ?? 'Settings',
         ),
@@ -326,7 +325,7 @@ class TopBarCircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final iconColor = color ?? (filled ? colors.text : colors.textMuted);
+    final iconColor = color ?? colors.text;
     return Semantics(
       button: true,
       label: semanticLabel,
@@ -339,7 +338,8 @@ class TopBarCircleButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              // 44 px across.
+              padding: const EdgeInsets.all(AppSpacing.smMd),
               child: Icon(icon, size: 20, color: iconColor),
             ),
           ),

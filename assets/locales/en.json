@@ -1,6 +1,6 @@
 {
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "Month",
     "expenses": "Transactions",
     "budgets": "Budgets",
     "analytics": "Analytics",
@@ -120,7 +120,8 @@
     "icon_optional": "Icon (optional)",
     "description_optional": "Description (optional)",
     "apply": "Apply",
-    "amounts_swapped": "The minimum amount was above the maximum, so they were swapped."
+    "amounts_swapped": "The minimum amount was above the maximum, so they were swapped.",
+    "optional": "Optional"
   },
   "categories": {
     "add": "Add category",
@@ -321,7 +322,12 @@
     "delete_title": "Delete transactions",
     "delete_message": "Delete {{count}} selected transaction(s)?",
     "error_load_month": "Could not load this month.",
-    "delete_unlinks_refunds": "{{count}} linked refund(s) will be left unlinked."
+    "delete_unlinks_refunds": "{{count}} linked refund(s) will be left unlinked.",
+    "left_of_income": "left of {{amount}} earned",
+    "over_income": "over the {{amount}} earned",
+    "no_income": "no income this month",
+    "recurring_one": "1 recurring to review",
+    "recurring_many": "{{count}} recurring to review"
   },
   "backup": {
     "auto_title": "Automatic backups",
@@ -401,7 +407,8 @@
     "refunded_summary": "Refunded: {{amount}} ({{count}})",
     "refund_link_month_mismatch": "A refund and its linked expenses must be in the same month. Change the date or remove the link.",
     "refund_link_type_locked": "This expense has linked refunds. Remove the link from each refund before changing the type.",
-    "refund_link_invalid": "One of the linked expenses no longer exists or is not an expense."
+    "refund_link_invalid": "One of the linked expenses no longer exists or is not an expense.",
+    "more_fields": "Event, project and notes"
   },
   "auth": {
     "title": "Gastos",

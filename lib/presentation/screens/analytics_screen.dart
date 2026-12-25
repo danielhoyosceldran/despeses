@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -267,12 +268,22 @@ class _SectionFab extends ConsumerStatefulWidget {
 
 enum _DragAxis { none, vertical, horizontal }
 
-class _SectionFabState extends ConsumerState<_SectionFab> {
+class _SectionFabState extends ConsumerState<_SectionFab> with SingleTickerProviderStateMixin {
   /// Signed drag distance past this (in either sense) arms a switch.
   static const double _kDragStep = 24;
 
-  /// How far the FAB is allowed to follow the finger.
-  static const double _kMaxFollow = 20;
+  /// The FAB follows the finger ever more slowly, never past this.
+  static const double _kMaxFollow = 28;
+
+  /// Slightly underdamped: a small settle when the FAB goes home.
+  static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 420, ratio: 0.8);
+
+  /// Offset of the FAB along [_followAxis], in px. Moves on its own, without
+  /// rebuilding the button.
+  late final _follow = AnimationController.unbounded(vsync: this);
+
+  /// Axis of the last drag, kept while the FAB springs home.
+  _DragAxis _followAxis = _DragAxis.vertical;
 
   /// The two preferred sections, in order — the horizontal-drag toggle pair.
   static final List<AnalyticsSection> _preferred =
@@ -284,6 +295,12 @@ class _SectionFabState extends ConsumerState<_SectionFab> {
   double _drag = 0;
 
   bool get _dragging => _axis != _DragAxis.none;
+
+  @override
+  void dispose() {
+    _follow.dispose();
+    super.dispose();
+  }
 
   AnalyticsSection _sectionAt(int offset) {
     const values = AnalyticsSection.values;
@@ -310,26 +327,39 @@ class _SectionFabState extends ConsumerState<_SectionFab> {
 
   void _start(_DragAxis axis) {
     ref.read(hapticsProvider).light();
+    _follow.value = 0;
     setState(() {
-      _axis = axis;
+      _axis = _followAxis = axis;
       _drag = 0;
     });
     _emitPreview();
   }
 
   void _update(double delta) {
-    setState(() => _drag += delta);
+    final before = _target;
+    _drag += delta;
+    _follow.value = _kMaxFollow * _drag / (_drag.abs() + _kMaxFollow);
+    // The button only looks different when the target changes.
+    if (_target == before) return;
+    ref.read(hapticsProvider).selection();
+    setState(() {});
     _emitPreview();
   }
 
-  void _end() {
-    final target = _target;
-    if (target != widget.section) widget.onSelect(target);
+  void _end({bool cancelled = false}) {
+    if (!_dragging) return;
+    final target = cancelled ? widget.section : _target;
     setState(() {
       _axis = _DragAxis.none;
       _drag = 0;
     });
     _emitPreview();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _follow.value = 0;
+    } else {
+      _follow.animateWith(SpringSimulation(_spring, _follow.value, 0, 0));
+    }
+    if (target != widget.section) widget.onSelect(target);
   }
 
   /// Push the current preview target up to the parent (null when not armed).
@@ -340,8 +370,6 @@ class _SectionFabState extends ConsumerState<_SectionFab> {
 
   @override
   Widget build(BuildContext context) {
-    final clamped = _drag.clamp(-_kMaxFollow, _kMaxFollow);
-    final follow = _axis == _DragAxis.horizontal ? Offset(clamped, 0) : Offset(0, clamped);
     final armed = _target != widget.section;
     // Repaint boundaries (BL-070): the outer one stops the per-frame drag
     // translation from repainting the screen behind (charts included); the
@@ -351,26 +379,27 @@ class _SectionFabState extends ConsumerState<_SectionFab> {
       onVerticalDragStart: (_) => _start(_DragAxis.vertical),
       onVerticalDragUpdate: (d) => _update(d.delta.dy),
       onVerticalDragEnd: (_) => _end(),
-      onVerticalDragCancel: _end,
+      onVerticalDragCancel: () => _end(cancelled: true),
       onHorizontalDragStart: (_) => _start(_DragAxis.horizontal),
       onHorizontalDragUpdate: (d) => _update(d.delta.dx),
       onHorizontalDragEnd: (_) => _end(),
-      onHorizontalDragCancel: _end,
+      onHorizontalDragCancel: () => _end(cancelled: true),
       child: AnimatedScale(
         scale: armed ? 1.12 : 1,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
-        child: Transform.translate(
-          offset: follow,
+        child: AnimatedBuilder(
+          animation: _follow,
+          builder: (context, child) => Transform.translate(
+            offset: _followAxis == _DragAxis.horizontal ? Offset(_follow.value, 0) : Offset(0, _follow.value),
+            child: child,
+          ),
           child: RepaintBoundary(
             child: FloatingActionButton(
             onPressed: widget.onTap,
             // No hero: sibling tab FABs stay mounted at once (StatefulShell), so
             // a shared default hero tag collides on route transitions.
             heroTag: null,
-            // Emphasise the button while a switch is armed so the drag reads as
-            // "let go to switch".
-            elevation: armed ? 12 : null,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 120),
               transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: FadeTransition(opacity: anim, child: child)),

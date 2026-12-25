@@ -1,9 +1,9 @@
 {
   "nav": {
-    "dashboard": "Tauler",
-    "expenses": "Transaccions",
+    "dashboard": "Mes",
+    "expenses": "Moviments",
     "budgets": "Pressupostos",
-    "analytics": "Analítiques",
+    "analytics": "Anàlisi",
     "settings": "Gestió",
     "export": "Exportar",
     "main": "Navegació principal"
@@ -120,7 +120,8 @@
     "icon_optional": "Icona (opcional)",
     "description_optional": "Descripció (opcional)",
     "apply": "Aplicar",
-    "amounts_swapped": "L'import mínim era més gran que el màxim: s'han intercanviat."
+    "amounts_swapped": "L'import mínim era més gran que el màxim: s'han intercanviat.",
+    "optional": "Opcional"
   },
   "categories": {
     "add": "Afegir categoria",
@@ -321,7 +322,12 @@
     "delete_title": "Eliminar transaccions",
     "delete_message": "Eliminar {{count}} transacció(ns) seleccionada(es)?",
     "error_load_month": "No s'ha pogut carregar aquest mes.",
-    "delete_unlinks_refunds": "{{count}} reemborsament(s) associat(s) quedaran sense associar."
+    "delete_unlinks_refunds": "{{count}} reemborsament(s) associat(s) quedaran sense associar.",
+    "left_of_income": "queden de {{amount}} ingressats",
+    "over_income": "has superat els {{amount}} ingressats",
+    "no_income": "sense ingressos aquest mes",
+    "recurring_one": "1 recurrent per revisar",
+    "recurring_many": "{{count}} recurrents per revisar"
   },
   "backup": {
     "auto_title": "Còpies automàtiques",
@@ -401,7 +407,8 @@
     "refunded_summary": "Reemborsat: {{amount}} ({{count}})",
     "refund_link_month_mismatch": "Un reemborsament i les seves despeses associades han de ser del mateix mes. Canvia la data o treu l’associació.",
     "refund_link_type_locked": "Aquesta despesa té reemborsaments associats. Treu l’associació des de cada reemborsament abans de canviar el tipus.",
-    "refund_link_invalid": "Alguna de les despeses associades ja no existeix o no és una despesa."
+    "refund_link_invalid": "Alguna de les despeses associades ja no existeix o no és una despesa.",
+    "more_fields": "Esdeveniment, projecte i notes"
   },
   "auth": {
     "title": "Gastos",

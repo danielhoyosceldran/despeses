@@ -40,10 +40,11 @@ final _dateFormats = <String, DateFormat>{};
 
 /// Cached [DateFormat] for an intl [skeleton] (`yMd`, `MMMEd`, `yMMMM`, ...).
 /// Building one parses its pattern, and list rows / day headers format a date
-/// per item on every build (BL-059). A null [locale] resolves like intl does
-/// (`Intl.getCurrentLocale()`), so this is a drop-in for `DateFormat.xxx()`.
+/// per item on every build (BL-059). A null [locale] is the active one: unlike
+/// `DateFormat.xxx()`, which follows the system instead of the app's language.
+/// Until its symbols are loaded, intl's built-in default stands in.
 DateFormat cachedDateFormat(String skeleton, {String? locale}) {
-  final loc = locale ?? Intl.getCurrentLocale();
+  final loc = locale ?? (_loadedDateLocales.contains(_dateLocale) ? _dateLocale : Intl.getCurrentLocale());
   return _dateFormats.putIfAbsent('$loc|$skeleton', () => DateFormat(skeleton, loc));
 }
 

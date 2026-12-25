@@ -102,6 +102,7 @@ void main() {
     bool amountFocused() => tester.widget<TextField>(amountField).focusNode!.hasFocus;
     expect(amountFocused(), isTrue);
 
+    await tapText(tester, 'Event, project and notes');
     await tapText(tester, 'Event');
     await tapText(tester, 'Road trip');
     expect(inScreen('Road trip'), findsWidgets);
@@ -164,6 +165,7 @@ void main() {
 
   testWidgets('a picked event can be removed', (tester) async {
     await openEntry(tester);
+    await tapText(tester, 'Event, project and notes');
     await tapText(tester, 'Event');
     expect(inScreen('None'), findsNothing);
     await tapText(tester, 'Road trip');
@@ -176,6 +178,7 @@ void main() {
 
   testWidgets('an empty picker says where to create its items', (tester) async {
     await openEntry(tester);
+    await tapText(tester, 'Event, project and notes');
     await tapText(tester, 'Project');
     expect(inScreen('Nothing here yet. Create it in Manage › Projects.'), findsOneWidget);
     await close(tester);

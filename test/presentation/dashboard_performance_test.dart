@@ -101,7 +101,7 @@ void main() {
       expect(find.text('NEW-ROW', skipOffstage: false), findsNothing,
           reason: 'the hidden dashboard should not rebuild on writes');
 
-      await tester.tap(find.text('Dashboard').last);
+      await tester.tap(find.text('Month').last);
       await tester.pumpAndSettle(const Duration(milliseconds: 100));
       // Stream re-subscribed; wait for Drift to emit with real async.
       await tester.runAsync(() async {

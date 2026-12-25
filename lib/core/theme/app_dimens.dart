@@ -17,7 +17,10 @@ class AppDimens {
   /// Top corners of bottom sheets (`rounded-t-[2.5rem]`).
   static const radiusSheet = 40.0;
   static const radiusPill = 100.0;
-  static const radiusButton = 16.0;
+  static const radiusButton = 18.0;
+
+  /// Bottom corners of the forest green hero.
+  static const radiusHero = 28.0;
 
   static const buttonHeight = 56.0;
 

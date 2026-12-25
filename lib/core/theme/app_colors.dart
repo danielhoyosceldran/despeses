@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Revolut-style fintech palette. Registered as a [ThemeExtension] so widgets
+/// The app's neutral roles plus one accent, forest green. Registered as a [ThemeExtension] so widgets
 /// read the active variant with `context.appColors` instead of branching on
 /// brightness at every call site.
 class AppColors extends ThemeExtension<AppColors> {
@@ -14,6 +14,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.textMuted,
     required this.textDisabled,
     required this.accent,
+    required this.accentFill,
     required this.onAccent,
     required this.shadow,
   });
@@ -26,9 +27,13 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color text;
   final Color textMuted;
   final Color textDisabled;
+  /// Forest green for text, icons and marks: readable on [bg] and [surface].
   final Color accent;
 
-  /// Foreground color for content sitting on [accent] fills.
+  /// Forest green as a flat fill (buttons, selected chips), under [onAccent].
+  final Color accentFill;
+
+  /// Foreground color for content sitting on [accentFill].
   final Color onAccent;
 
   /// Card shadow color — pre-baked opacity (12% black light / 40% black dark).
@@ -42,36 +47,53 @@ class AppColors extends ThemeExtension<AppColors> {
   /// search pill, the active nav pill.
   Color mutedFill([double opacity = 0.3]) => surfaceAlt.withValues(alpha: opacity);
 
-  // Mono-ink palette from the "Innovative Style Proposal" mock (theme.css).
-  // Neutral oklch(L 0 0) grays converted to sRGB. Accent is near-black ink in
-  // light and inverts to near-white in dark. Borders stay translucent so the
-  // 50% "hairline" (divider / borderSoft) reads correctly over any surface.
+  // Quiet neutrals, faintly green in dark. Borders stay translucent in light so
+  // the 50% "hairline" (divider / borderSoft) reads correctly over any surface.
   static const light = AppColors(
     bg: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    surfaceAlt: Color(0xFFECECF0), // --muted
+    surfaceAlt: Color(0xFFECEEED),
     border: Color(0x1A000000), // rgba(0,0,0,0.10)
     divider: Color(0x0D000000), // border at 50% → rgba(0,0,0,0.05)
-    text: Color(0xFF252525), // --foreground oklch(0.145)
-    textMuted: Color(0xFF717182), // --muted-foreground
-    textDisabled: Color(0xFFB0B1BC),
-    accent: Color(0xFF030213), // --primary (ink)
+    text: Color(0xFF14171A),
+    textMuted: Color(0xFF666C73),
+    textDisabled: Color(0xFFADB3B0),
+    accent: Color(0xFF1F5C40),
+    accentFill: Color(0xFF1F5C40),
     onAccent: Color(0xFFFFFFFF),
     shadow: Color(0x1F000000), // 12% black
   );
 
   static const dark = AppColors(
-    bg: Color(0xFF0D0D0D), // near-black base
-    surface: Color(0xFF161616), // raised surface reads above bg
-    surfaceAlt: Color(0xFF262626), // --muted
-    border: Color(0xFF2E2E2E),
-    divider: Color(0x802E2E2E), // border at 50%
-    text: Color(0xFFFAFAFA), // --foreground oklch(0.985)
-    textMuted: Color(0xFFB5B5B5), // --muted-foreground oklch(0.708)
-    textDisabled: Color(0xFF7F7F7F), // oklch(0.5)
-    accent: Color(0xFFFAFAFA), // --primary inverts to near-white
-    onAccent: Color(0xFF161616), // sits on near-white accent
+    bg: Color(0xFF0F1311),
+    surface: Color(0xFF161B18), // raised surface reads above bg
+    surfaceAlt: Color(0xFF252C28),
+    border: Color(0xFF2D3530),
+    divider: Color(0x802D3530), // border at 50%
+    text: Color(0xFFF4F5F6),
+    textMuted: Color(0xFFA3AAA6),
+    textDisabled: Color(0xFF747C78),
+    accent: Color(0xFF6FC497), // lighter than the fill, to be read as text
+    accentFill: Color(0xFF2C7450),
+    onAccent: Color(0xFFFFFFFF),
     shadow: Color(0x99000000), // 60% black — deeper on darker bg
+  );
+
+  /// Roles for content sitting on the forest green hero (`ForestSurface`), in
+  /// both themes.
+  static const onForest = AppColors(
+    bg: Color(0xFF1B5239),
+    surface: Color(0xFF1B5239),
+    surfaceAlt: Color(0x26FFFFFF),
+    border: Color(0x33FFFFFF),
+    divider: Color(0x1AFFFFFF),
+    text: Color(0xFFFFFFFF),
+    textMuted: Color(0xFFD5E6DB),
+    textDisabled: Color(0x80FFFFFF),
+    accent: Color(0xFFFFFFFF),
+    accentFill: Color(0xFFFFFFFF),
+    onAccent: Color(0xFF1F5C40),
+    shadow: Color(0x00000000),
   );
 
   @override
@@ -85,6 +107,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? textMuted,
     Color? textDisabled,
     Color? accent,
+    Color? accentFill,
     Color? onAccent,
     Color? shadow,
   }) {
@@ -98,6 +121,7 @@ class AppColors extends ThemeExtension<AppColors> {
       textMuted: textMuted ?? this.textMuted,
       textDisabled: textDisabled ?? this.textDisabled,
       accent: accent ?? this.accent,
+      accentFill: accentFill ?? this.accentFill,
       onAccent: onAccent ?? this.onAccent,
       shadow: shadow ?? this.shadow,
     );
@@ -116,6 +140,7 @@ class AppColors extends ThemeExtension<AppColors> {
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       textDisabled: Color.lerp(textDisabled, other.textDisabled, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      accentFill: Color.lerp(accentFill, other.accentFill, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       shadow: Color.lerp(shadow, other.shadow, t)!,
     );
@@ -123,7 +148,7 @@ class AppColors extends ThemeExtension<AppColors> {
 }
 
 /// Semantic colors tied to financial meaning (income/expense/refund/over),
-/// not generic UI states. Same values in both themes; used only on the
+/// not generic UI states. Each theme has its own readable shade; used only on the
 /// specific amount/element they describe, never as large fills.
 class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   const AppSemanticColors({
@@ -140,17 +165,23 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color savings;
   final Color over;
 
-  // Tailwind 500 palette from the mock. Refund is rendered in the neutral text
-  // color (see AmountText), so this value is a fallback only.
+  // Spent money is plain ink in the app (see amountColorForType): `expense` is
+  // for destructive and missing-field cues, `refund` a fallback.
   static const light = AppSemanticColors(
-    income: Color(0xFF10B981), // emerald 500
-    expense: Color(0xFFF43F5E), // rose 500
-    refund: Color(0xFFF59E0B), // amber 500 (fallback; refund shown neutral)
-    savings: Color(0xFF3B82F6), // blue 500 (savings = money set aside, not spent)
-    over: Color(0xFFF43F5E), // rose 500
+    income: Color(0xFF1F6B47),
+    expense: Color(0xFFC93A2E),
+    refund: Color(0xFF9A6700),
+    savings: Color(0xFF4A6B7C), // money set aside, not spent
+    over: Color(0xFFC93A2E),
   );
 
-  static const dark = light;
+  static const dark = AppSemanticColors(
+    income: Color(0xFF6FC497),
+    expense: Color(0xFFFF7A6B),
+    refund: Color(0xFFE5B45C),
+    savings: Color(0xFF93B5C6),
+    over: Color(0xFFFF7A6B),
+  );
 
   @override
   AppSemanticColors copyWith({Color? income, Color? expense, Color? refund, Color? savings, Color? over}) {
@@ -174,6 +205,15 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       over: Color.lerp(over, other.over, t)!,
     );
   }
+}
+
+/// Stretches of the month strip, on the forest green hero. What is left is a
+/// gradient of its own (see `MonthStrip`).
+abstract final class AppStripColors {
+  static const spent = Color(0x4DFFFFFF);
+  static const savings = Color(0x94FFFFFF);
+  static const over = Color(0xFFFFB4A8);
+  static const empty = Color(0x1FFFFFFF);
 }
 
 /// Pill/chip treatment: semantic color at 15% opacity as background with the
@@ -208,13 +248,11 @@ extension AppThemeContext on BuildContext {
   AppSemanticColors get semanticColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
-  /// Amount color by transaction type. Income = emerald, expense = rose,
-  /// **refund = neutral foreground** (per the mock — no dedicated color),
-  /// savings = blue (money set aside, not spent).
+  /// Amount color by transaction type. Green is money coming in; spending and
+  /// refunds are plain ink; savings are slate (money set aside, not spent).
   Color amountColorForType(String type) => switch (type) {
         'income' => semanticColors.income,
-        'refund' => appColors.text,
         'ahorro' => semanticColors.savings,
-        _ => semanticColors.expense,
+        _ => appColors.text,
       };
 }

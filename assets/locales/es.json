@@ -1,9 +1,9 @@
 {
   "nav": {
-    "dashboard": "Panel",
-    "expenses": "Transacciones",
+    "dashboard": "Mes",
+    "expenses": "Movimientos",
     "budgets": "Presupuestos",
-    "analytics": "Analíticas",
+    "analytics": "Análisis",
     "settings": "Gestión",
     "export": "Exportar",
     "main": "Navegación principal"
@@ -120,7 +120,8 @@
     "icon_optional": "Icono (opcional)",
     "description_optional": "Descripción (opcional)",
     "apply": "Aplicar",
-    "amounts_swapped": "El importe mínimo era mayor que el máximo: se han intercambiado."
+    "amounts_swapped": "El importe mínimo era mayor que el máximo: se han intercambiado.",
+    "optional": "Opcional"
   },
   "categories": {
     "add": "Añadir categoría",
@@ -321,7 +322,12 @@
     "delete_title": "Eliminar transacciones",
     "delete_message": "¿Eliminar {{count}} transacción(es) seleccionada(s)?",
     "error_load_month": "No se pudo cargar este mes.",
-    "delete_unlinks_refunds": "{{count}} reembolso(s) asociado(s) quedarán sin asociar."
+    "delete_unlinks_refunds": "{{count}} reembolso(s) asociado(s) quedarán sin asociar.",
+    "left_of_income": "quedan de {{amount}} ingresados",
+    "over_income": "has superado los {{amount}} ingresados",
+    "no_income": "sin ingresos este mes",
+    "recurring_one": "1 recurrente por revisar",
+    "recurring_many": "{{count}} recurrentes por revisar"
   },
   "backup": {
     "auto_title": "Copias automáticas",
@@ -401,7 +407,8 @@
     "refunded_summary": "Reembolsado: {{amount}} ({{count}})",
     "refund_link_month_mismatch": "Un reembolso y sus gastos asociados deben ser del mismo mes. Cambia la fecha o quita la asociación.",
     "refund_link_type_locked": "Este gasto tiene reembolsos asociados. Quita la asociación desde cada reembolso antes de cambiar el tipo.",
-    "refund_link_invalid": "Alguno de los gastos asociados ya no existe o no es un gasto."
+    "refund_link_invalid": "Alguno de los gastos asociados ya no existe o no es un gasto.",
+    "more_fields": "Evento, proyecto y notas"
   },
   "auth": {
     "title": "Gastos",

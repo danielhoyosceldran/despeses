@@ -25,6 +25,7 @@ import 'package:despeses/presentation/screens/analytics/analytics_data_providers
 import 'package:despeses/presentation/screens/dashboard_screen.dart';
 import 'package:despeses/presentation/screens/expenses_screen.dart';
 import 'package:despeses/presentation/widgets/day_grouped_list.dart';
+import 'package:despeses/presentation/widgets/drag_up_fab.dart';
 import 'package:despeses/presentation/widgets/expense_row.dart';
 
 const _eventId = 'perf-event';
@@ -78,6 +79,7 @@ class _Harness {
     await _prepare();
     if (_runs('queries')) await _queries();
     if (_runs('dashboard')) await _dashboard();
+    if (_runs('fab')) await _addSheet();
     if (_runs('transactions')) await _transactions();
     if (_runs('analytics')) await _analytics();
   }
@@ -204,6 +206,29 @@ class _Harness {
       }
       return null;
     });
+  }
+
+  /// Pulls the add button up with a steady finger, one move per frame, and lets
+  /// go; the entry screen is closed out of the measure. The first pull builds it
+  /// cold.
+  Future<void> _addSheet() async {
+    final button = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(DragUpAction));
+    Future<void> pull(String name, int times) => _frames(name, () async {
+          for (var i = 0; i < times; i++) {
+            final finger = await _tester.startGesture(_tester.getCenter(button));
+            for (var j = 0; j < 60; j++) {
+              await finger.moveBy(const Offset(0, -5));
+              await _tester.pump();
+            }
+            await finger.up();
+            await Future<void>.delayed(const Duration(milliseconds: 1000));
+            await _tester.tap(find.descendant(of: find.byType(AppBar), matching: find.byIcon(LucideIcons.chevronDown300)));
+            await Future<void>.delayed(const Duration(milliseconds: 900));
+          }
+          return null;
+        });
+    await pull('frames.addSheet.first', 1);
+    await pull('frames.addSheet.again', 8);
   }
 
   ResultsSummaryHeader? get _header {

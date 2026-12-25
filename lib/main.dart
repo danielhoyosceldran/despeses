@@ -144,7 +144,7 @@ class DespesesApp extends ConsumerWidget {
     };
 
     return MaterialApp.router(
-      title: 'canut finances',
+      title: 'canut',
       debugShowCheckedModeBanner: false,
       routerConfig: appRouter,
       themeMode: themeMode,

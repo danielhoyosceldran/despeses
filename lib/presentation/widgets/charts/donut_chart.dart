@@ -169,7 +169,7 @@ class BreakdownCard extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
-              child: Text(title!.toUpperCase(), style: appHeaderStyle(colors)),
+              child: Text(title!, style: appHeaderStyle(colors)),
             ),
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: colors.borderSoft),

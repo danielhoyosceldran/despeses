@@ -25,7 +25,7 @@ void main() {
     expect(scaffold.bottomNavigationBar, isNotNull);
 
     for (final label in [
-      'Dashboard',
+      'Month',
       'Transactions',
       'Budgets',
       'Analytics',

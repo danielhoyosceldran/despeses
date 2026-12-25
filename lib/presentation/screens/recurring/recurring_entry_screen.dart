@@ -16,6 +16,7 @@ import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/bottom_action_panel.dart';
+import '../../widgets/drag_up_fab.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/simple_picker_sheet.dart';
@@ -79,7 +80,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
       _hydrate(widget.recurring!);
     } else {
       _initialSnapshot = _snapshot();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openAmountPanel());
+      SheetOpening.whenOpened(context, _openAmountPanel);
     }
   }
 
@@ -411,7 +412,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
   }
 
   Widget _sectionLabel(String text) =>
-      Text(text.toUpperCase(), style: appHeaderStyle(context.appColors));
+      Text(text, style: appHeaderStyle(context.appColors));
 
   @override
   Widget build(BuildContext context) {

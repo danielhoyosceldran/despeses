@@ -83,7 +83,7 @@ class DetailSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: appHeaderStyle(colors)),
+          Text(label, style: appHeaderStyle(colors)),
           const SizedBox(height: AppSpacing.sm),
           AmountText(amountCents: totalCents, currency: currency, style: appDisplay(colors, fontSize: 32)),
           const SizedBox(height: AppSpacing.sm),
@@ -115,7 +115,7 @@ class DetailSectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.lg, AppSpacing.xs, AppSpacing.sm),
       child: Row(
         children: [
-          Expanded(child: Text(title.toUpperCase(), style: appHeaderStyle(colors))),
+          Expanded(child: Text(title, style: appSectionStyle(colors))),
           if (trailing != null) Text(trailing!, style: appHeaderStyle(colors)),
         ],
       ),
@@ -154,7 +154,7 @@ class TransactionsByDay extends ConsumerWidget {
         day = d;
         children.add(Padding(
           padding: EdgeInsets.fromLTRB(AppSpacing.xs, children.isEmpty ? 0 : AppSpacing.smMd, AppSpacing.xs, AppSpacing.sm),
-          child: Text(cachedDateFormat(DateFormat.ABBR_MONTH_WEEKDAY_DAY, locale: dateLocale).format(d).toUpperCase(), style: appHeaderStyle(colors)),
+          child: Text(cachedDateFormat(DateFormat.ABBR_MONTH_WEEKDAY_DAY, locale: dateLocale).format(d), style: appHeaderStyle(colors)),
         ));
       }
       children.add(ExpenseRow(

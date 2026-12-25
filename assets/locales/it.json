@@ -1,7 +1,7 @@
 {
   "nav": {
-    "dashboard": "Pannello",
-    "expenses": "Transazioni",
+    "dashboard": "Mese",
+    "expenses": "Movimenti",
     "budgets": "Budget",
     "analytics": "Analisi",
     "settings": "Gestione",
@@ -120,7 +120,8 @@
     "icon_optional": "Icona (opzionale)",
     "description_optional": "Descrizione (opzionale)",
     "apply": "Applica",
-    "amounts_swapped": "L'importo minimo superava il massimo: sono stati scambiati."
+    "amounts_swapped": "L'importo minimo superava il massimo: sono stati scambiati.",
+    "optional": "Facoltativo"
   },
   "categories": {
     "add": "Aggiungi categoria",
@@ -321,7 +322,12 @@
     "delete_title": "Elimina transazioni",
     "delete_message": "Eliminare {{count}} transazione/i selezionata/e?",
     "error_load_month": "Impossibile caricare questo mese.",
-    "delete_unlinks_refunds": "{{count}} rimborso/i collegato/i resterà senza collegamento."
+    "delete_unlinks_refunds": "{{count}} rimborso/i collegato/i resterà senza collegamento.",
+    "left_of_income": "rimasti su {{amount}} di entrate",
+    "over_income": "oltre i {{amount}} di entrate",
+    "no_income": "nessuna entrata questo mese",
+    "recurring_one": "1 ricorrente da rivedere",
+    "recurring_many": "{{count}} ricorrenti da rivedere"
   },
   "backup": {
     "auto_title": "Backup automatici",
@@ -401,7 +407,8 @@
     "refunded_summary": "Rimborsato: {{amount}} ({{count}})",
     "refund_link_month_mismatch": "Un rimborso e le sue spese collegate devono essere dello stesso mese. Cambia la data o rimuovi il collegamento.",
     "refund_link_type_locked": "Questa spesa ha rimborsi collegati. Rimuovi il collegamento da ogni rimborso prima di cambiare il tipo.",
-    "refund_link_invalid": "Una delle spese collegate non esiste più o non è una spesa."
+    "refund_link_invalid": "Una delle spese collegate non esiste più o non è una spesa.",
+    "more_fields": "Evento, progetto e note"
   },
   "auth": {
     "title": "Gastos",

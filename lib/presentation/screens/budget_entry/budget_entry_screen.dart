@@ -14,6 +14,7 @@ import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/bottom_action_panel.dart';
+import '../../widgets/drag_up_fab.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/month_picker_dialog.dart';
 import '../../widgets/simple_picker_sheet.dart';
@@ -77,7 +78,7 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
       _resolveDimensionLabel();
     } else {
       // New budget: focus the amount first so the flow starts at the amount.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openAmountPanel());
+      SheetOpening.whenOpened(context, _openAmountPanel);
     }
     _initialSnapshot = _snapshot();
     // Focusing the name field must dismiss any open bottom panel (month
@@ -379,7 +380,7 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
 
   /// Uppercase muted section header (STYLE §2.2 `appHeaderStyle`).
   Widget _sectionLabel(String text) =>
-      Text(text.toUpperCase(), style: appHeaderStyle(context.appColors));
+      Text(text, style: appHeaderStyle(context.appColors));
 
   void _selectDimension(_Dimension d) => setState(() {
         _dimension = d;
@@ -422,9 +423,9 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? colors.accent : colors.surface,
+          color: selected ? colors.accentFill : colors.surface,
           borderRadius: BorderRadius.circular(AppDimens.radiusBudget),
-          border: Border.all(color: selected ? colors.accent : colors.border),
+          border: Border.all(color: selected ? colors.accentFill : colors.border),
         ),
         child: Text(
           label,
@@ -483,7 +484,7 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
                 children: [
                   // Limit hero — the money value, Clash display, edited with the system keyboard.
-                  Center(child: Text((translations?.t('budgets.limit') ?? 'Limit').toUpperCase(), style: appHeaderStyle(colors))),
+                  Center(child: Text((translations?.t('budgets.limit') ?? 'Limit'), style: appHeaderStyle(colors))),
                   const SizedBox(height: AppSpacing.sm),
                   Center(
                     // Auto-advance chain: amount → name, then stop.

@@ -18,6 +18,7 @@ class AmountInputField extends StatefulWidget {
     this.onSubmitted,
     this.currency,
     this.color,
+    this.fontSize,
   });
 
   final int amountCents;
@@ -28,6 +29,9 @@ class AmountInputField extends StatefulWidget {
   final VoidCallback? onSubmitted;
   final String? currency;
   final Color? color;
+
+  /// Defaults to the theme's small display size.
+  final double? fontSize;
 
   @override
   State<AmountInputField> createState() => _AmountInputFieldState();
@@ -79,22 +83,27 @@ class _AmountInputFieldState extends State<AmountInputField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final base = Theme.of(context).textTheme.displaySmall!.copyWith(
-          color: widget.color ?? colors.text,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+    final theme = Theme.of(context).textTheme.displaySmall!;
+    final base = appDisplay(
+      colors,
+      fontSize: widget.fontSize ?? theme.fontSize!,
+      color: widget.color,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        IntrinsicWidth(
-          child: TextField(
+        Flexible(
+          child: IntrinsicWidth(
+            child: TextField(
             controller: _controller,
             focusNode: widget.focusNode,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.next,
-            textAlign: TextAlign.center,
+            // As wide as its text, so this only places the caret: before the "0"
+            // hint instead of across it.
+            textAlign: TextAlign.start,
             style: base,
             inputFormatters: [
               TextInputFormatter.withFunction(
@@ -114,6 +123,7 @@ class _AmountInputFieldState extends State<AmountInputField> {
             onChanged: (text) => widget.onAmountChanged(_parse(text)),
             onSubmitted: (_) => widget.onSubmitted?.call(),
           ),
+        ),
         ),
         if (widget.currency != null) ...[
           const SizedBox(width: 6),

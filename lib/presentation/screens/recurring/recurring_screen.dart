@@ -215,8 +215,8 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                tr('recurring.pending').toUpperCase(),
-                                style: appHeaderStyle(colors),
+                                tr('recurring.pending'),
+                                style: appSectionStyle(colors),
                               ),
                             ),
                             if (pending.length > 1)
@@ -242,7 +242,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                           ),
                         const SizedBox(height: AppSpacing.lg),
                       ],
-                      Text(tr('recurring.templates').toUpperCase(), style: appHeaderStyle(colors)),
+                      Text(tr('recurring.templates'), style: appSectionStyle(colors)),
                       const SizedBox(height: AppSpacing.sm),
                       if (_templates.isEmpty)
                         Padding(

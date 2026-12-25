@@ -6,7 +6,7 @@ Structural reference for every screen: layout and UI elements only — **no visu
 
 ## Navigation shell
 
-`AppShell` — `NavigationBar` (bottom) with 5 tabs: **Dashboard · Transactions · Budgets · Analytics · Settings**. The Settings tab holds the data catalog (categories, tags, …). Horizontal drag on the nav bar switches tabs. Tab change is instant (the shell's IndexedStack); no body transition — animating the shell itself duplicates its GlobalKey. Root route intercepts system back: requires a second back press within 2s to exit (toast on first press).
+`AppShell` — `NavigationBar` (bottom) with 5 tabs: **Dashboard · Transactions · Budgets · Analytics · Settings**. The Dashboard tab is labelled "Month". The Settings tab holds the data catalog (categories, tags, …). Horizontal drag on the nav bar switches tabs. Tab change is instant (the shell's IndexedStack); no body transition — animating the shell itself duplicates its GlobalKey. Root route intercepts system back: requires a second back press within 2s to exit (toast on first press).
 
 The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Export · Backup) pushed over the shell — distinct from the Settings tab.
 
@@ -17,11 +17,11 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | Widget | Layout it provides |
 | --- | --- |
 | `PageTitleHeader` | Large in-body title Row: title left, optional trailing action right. Used where AppBar is title-less. |
-| `AppTopBar` | Shared in-body top header (no Material AppBar). Left: month pager (chevron · uppercase month/year · chevron, emits month ±1) **or** a display title. When given the page's `PageController`, the month label tracks the swipe continuously (sliding filmstrip revealing the incoming month) instead of flipping on settle. Trailing: optional actions (`TopBarCircleButton`s) then a settings gear that pushes the Account hub. In selection mode swaps to: leading X (clear) · "N selected" · trailing trash (delete). Settings gear hideable. |
-| `TopBarCircleButton` | Circular header action (ghost or filled chip); used for chevrons, gear, and per-screen actions (filter, active/expired eye). |
+| `AppTopBar` | Shared in-body top header (no Material AppBar). Left: month name (with the year only when it isn't the current one), its two chevrons (month ±1) at the right end, **or** a display title. When given the page's `PageController`, the month label tracks the swipe continuously (sliding filmstrip revealing the incoming month) instead of flipping on settle. Trailing: optional actions (`TopBarCircleButton`s) then a settings gear that pushes the Account hub. In selection mode swaps to: leading X (clear) · "N selected" · trailing trash (delete). Settings gear hideable. |
+| `TopBarCircleButton` | Circular header action; used for chevrons, gear, and per-screen actions (filter, active/expired eye). |
 | `BottomActionPanel` | In-screen animated bottom panel (not modal). Height 0→content, rounded top. Hosts pickers. Swaps its content in place while open. |
-| `AmountInputField` | Centered amount hero as an editable text field using the device's numeric keyboard, with the currency symbol after it. Keyboard action key = "Next". Used as the amount hero on the expense/budget/goal/recurring entry screens. |
-| `ExpenseFilterSheet` | Modal sheet. "Filters" title; scrolling body of collapsible multi-select sections (title + summary of the selection, or "Any"): Type (chips: expense, income, refund, savings), Category, Tags, Payment method, Event and Project (chips; Event/Project only when any exist); then a Min/Max amount Row and a From/To date Row. Pinned "Clear"/"Apply" Row. Within a section any selected value matches; sections combine. The Category section is a checkbox tree grouped by transaction type: an uppercase type header, then each root category followed by its subcategories, indented by depth; checking a parent filters its whole subtree. An inverted From/To or Min/Max range is swapped on Apply with a warning toast. |
+| `AmountInputField` | Amount hero as an editable text field using the device's numeric keyboard, with the currency symbol after it. Keyboard action key = "Next". Used as the amount hero on the expense/budget/goal/recurring entry screens. |
+| `ExpenseFilterSheet` | Modal sheet. "Filters" title; scrolling body of collapsible multi-select sections (title + summary of the selection, or "Any"): Type (chips: expense, income, refund, savings), Category, Tags, Payment method, Event and Project (chips; Event/Project only when any exist); then a Min/Max amount Row and a From/To date Row. Pinned "Clear"/"Apply" Row. Within a section any selected value matches; sections combine. The Category section is a checkbox tree grouped by transaction type: a type header, then each root category followed by its subcategories, indented by depth; checking a parent filters its whole subtree. An inverted From/To or Min/Max range is swapped on Apply with a warning toast. |
 | `CategoryPickerSheet` / `...Content` | Drill-down picker (modal 70% or embedded). Header naming the level once ("Category" at the root; inside a branch, back arrow + ancestors › branch, the whole header goes back) + ListView of rows (name, check on the current selection and on the branches leading to it, chevron on branches). Leaf selects; branch descends. Message when there is nothing to pick. With `allowBranches` (budget entry only), each entered branch lists an "All of X" row first, which selects the branch itself. |
 | `SimplePickerSheet` / `...Content` | Single-select (modal 60% or embedded). Title + ListView of ListTiles; tap selects & closes. Optional: check on the current selection, leading clear row, message when there is nothing to pick. |
 | `TagPickerSheet` / `...Content` | Grouped multi-select (modal 70% or embedded). Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
@@ -40,22 +40,20 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 ## Screens
 
 ### Dashboard (`dashboard_screen.dart`)
-- **Header**: `AppTopBar` in month mode (month pager left; trailing: refresh · settings gear). Selection mode (long-press a transaction): "N selected", X (clear), trash (delete-confirm).
-- **FAB**: "+" → ExpenseEntryScreen (new). Tap, or drag up to interactively pull the entry screen up from the bottom (finger is the animation motor).
-- **Body** Column, top→bottom:
-  1. `AppTopBar` — month/year chevron nav + settings gear (shared across months).
-  2. **Balance hero** (`_BalanceHeader`, shared, sits *outside* the PageView): "Total Balance" label + large balance amount, then a Row of 3 collapsing stat tiles (Income · Spent · Savings; each = a row of icon chip + label, with the amount below). Spent excludes savings; the balance is income − spent − savings. **Collapses on inner scroll**: balance shrinks, stat tiles fold away, a hairline bottom border fades in.
-  3. Expanded horizontal `PageView` of month pages (swipe = month ±1, kept in sync with `MonthHeaderBar`). Each month page is a scrolling `ListView` driving the hero collapse, top→bottom:
-     - If active budgets: "Active budgets" header + a fixed 2-column budget grid (`_BudgetGrid`, capped at 4). 1–2 budgets = one row; 3–4 = 2×2, trailing gap filled with an empty slot. Each tile: row 1 = name + percent spent, row 2 = `ThinProgressBar`; tapping any tile switches to the Budgets tab.
-     - **Recurring-due section** (`_RecurringDueSection`, directly below the active-budgets block; shown only when recurring occurrences are pending and not in selection mode). Header row: "Recurring due" title (head) + a "Review" + chevron tail link → `/settings/recurring`. Below it a fixed 2-column grid (`_RecurringDueGrid`, capped at 4) following the budget-grid rules: 1–2 items = one row, 3–4 = 2×2, trailing gap filled with an empty slot. Each tile (`_RecurringDueTile`) has two cross-fading faces: **default** = one row with name (left) + signed amount (right); **armed** (after a tap) = a split reject (✕, left) / accept (✓, right) control that auto-reverts after 3s. Tapping another tile reverts the previous. Reject → `skip`; accept → `confirm` (registers the real transaction); the confirmed/rejected tile leaves the grid and the next pending item (5th onward) takes its place.
-     - Transactions **grouped by day**: per-day header (uppercase day label + signed day total) followed by transaction rows (optional selection Checkbox, uppercase category line, title, a muted "Scheduled" line for future-dated rows, method subtitle, signed amount). Future-dated rows are listed but left out of the hero totals until their day. "No transactions" text when empty. Tap = edit / toggle; long-press = select.
-     - On load failure the page body shows `ErrorRetry` instead of the transaction list.
+- **Header**: `AppTopBar` in month mode, shared across months (month name · chevrons · settings gear). Selection mode (long-press a transaction): "N selected", X (clear), trash (delete-confirm). It forms one continuous band with the hero below.
+- **FAB**: "＋ Add" (icon and label) → ExpenseEntryScreen (new). Tap, or drag up to interactively pull the entry screen up from the bottom (finger is the animation motor).
+- **Body**: horizontal `PageView` of month pages (swipe = month ±1, kept in sync with the header). Each page is its own scroll view, with pull-to-refresh, top→bottom:
+  1. **Hero** (pinned): large balance amount (income − spent − savings), a line saying what it is left from ("left of X earned", "over the X earned", or "no income this month"), the **month strip** (one bar split in spent · savings · left; when overspent, the excess takes the last stretch), and the Spent and Savings amounts keyed to it. Spent excludes savings. **Collapses on scroll** to the balance amount alone. While a month loads or fails, the hero stays, empty.
+  2. **Recurring-due row** (only when recurring occurrences are pending and not in selection mode): "N recurring to review" + chevron → `/settings/recurring`, where they are confirmed or skipped.
+  3. **Active budgets** (if any; up to 4, two columns, one budget takes the full width): name + percent spent, then `ThinProgressBar`. No visible header. Tapping one switches to the Budgets tab.
+  4. Transactions **grouped by day**: per-day header (day label + signed day total) followed by transaction rows (optional selection Checkbox, title, a line with the category and "Scheduled" for future-dated rows, signed amount). Future-dated rows are listed but left out of the hero totals until their day. "No transactions" text when empty. Tap = edit / toggle; long-press = select.
+- On load failure the page shows `ErrorRetry` under the hero instead of the list.
 
 ### Transactions (`expenses_screen.dart`)
 - **Header**: `AppTopBar` title "Transactions", trailing filter action (tinted when any filter other than the "This month" range is active) → `ExpenseFilterSheet` + settings gear. Selection mode: "N selected", X, trash.
 - **Search row** (fixed, hidden in selection mode): search pill (leading search icon, hint with the query syntax, trailing clear button when non-empty) + trailing "This month" chip. The screen opens with the chip on (date range = current month); tapping it clears the date range, tapping again restores the current month. Picking another range in the filter sheet turns it off. Query syntax (`TransactionQuery`, `domain/search/transaction_search.dart`): space-separated terms, all must match; plain text matches the shown title (description, or category without one) or notes (case/accent-insensitive); `>`, `<`, `>=`, `<=`, `=`, `!=` + number compare the amount; a bare number matches the exact amount or the text. The search applies on top of the filters.
 - **FAB**: "+" → ExpenseEntryScreen (new). Tap, or drag up to interactively pull the entry screen up from the bottom (finger is the animation motor).
-- **Body**: live, lazily built list: results header ("N results" + signed net) then transactions **grouped by day** like the Dashboard (per-day header with uppercase day label — with the year for days of another year — and signed day total, then shared `ExpenseRow`s). Empty state: "No matching transactions" when searching/filtering, otherwise "No transactions". Loading centered; `ErrorRetry` on failure. Tap = edit/toggle; long-press = select.
+- **Body**: live, lazily built list: results header ("N results" + signed net) then transactions **grouped by day** like the Dashboard (per-day header with day label — with the year for days of another year — and signed day total, then shared `ExpenseRow`s). Empty state: "No matching transactions" when searching/filtering, otherwise "No transactions". Loading centered; `ErrorRetry` on failure. Tap = edit/toggle; long-press = select.
 
 ### Budgets & Goals (`budgets_screen.dart`)
 Two collections behind a `SegmentedButton` toggle (Budgets | Goals).
@@ -75,7 +73,7 @@ Sectioned screen navigated by a section FAB.
 - **Body**: a `PageView` — month-scoped sections are swipeable left/right to change month (tracked by the header label + chevrons, mirroring Dashboard); the non-month section (Events) disables the swipe. Each section is a scrolling `ListView` of `StatCard`s / panels. Each section has three states: loading spinner, `ErrorRetry` on failure, or its data body.
 - **Sections**:
   - **Categories / Tags** (preferred): `AppCard.large` donut (`DonutChart`) with the total in the hole (Categories also shows the transaction count under it), then a `BreakdownCard` listing every slice as a `BreakdownRow` (dot, name, amount, proportional bar, transaction count, % of total, chevron), sorted largest first. Leaf-only, so no "direct" slice. Tapping any slice or row opens its detail screen (below). Tags: the donut and row amounts are spending only; a tag that also has savings adds "Savings: X" to its row's meta line (tags with only savings are not listed); italic disclaimer below the card.
-- **Detail screens** (`analytics/analytics_detail.dart`, pushed as real `CupertinoPageRoute`s so the OS back gesture pops one level). Shared structure: `AppTopBar` titled with the item → `DetailBreadcrumb` (circular back + path + month) → `DetailSummaryCard` (Spent label, big total, "N transactions · avg X", savings line when present) → optional breakdown → "Transactions" header with count → `TransactionsByDay` (per-day uppercase date headers + shared `ExpenseRow`s; tap opens the transaction in the entry screen, and saving refreshes analytics).
+- **Detail screens** (`analytics/analytics_detail.dart`, pushed as real `CupertinoPageRoute`s so the OS back gesture pops one level). Shared structure: `AppTopBar` titled with the item → `DetailBreadcrumb` (circular back + path + month) → `DetailSummaryCard` (Spent label, big total, "N transactions · avg X", savings line when present) → optional breakdown → "Transactions" header with count → `TransactionsByDay` (per-day date headers + shared `ExpenseRow`s; tap opens the transaction in the entry screen, and saving refreshes analytics).
   - **Category detail** (`CategoryDetailScreen`, any depth): breakdown = "Subcategories" header + subcategory donut (count of subcategories in the hole) + `BreakdownCard`, only when it has subcategories with spend; tapping one pushes another category detail. Transactions = the whole subtree's expenses of the month.
   - **Tag detail** (`TagDetailScreen`): breadcrumb `#tag`; breakdown = "By category" `BreakdownCard` (expense-type spend per category, uncategorized grouped apart; rows not tappable). Transactions = every transaction carrying the tag that month.
   - **Budgets**: per active budget, progress bar + pace/projection line.
@@ -95,9 +93,10 @@ Personal/app settings hub, pushed over the shell from the header gear.
 
 ### Expense entry (`expense_entry/expense_entry_screen.dart`)
 Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
-- **AppBar**: leading down-chevron (dismiss); centered title = date `TextButton` (opens the calendar panel).
+- **AppBar**: leading down-chevron (dismiss); trailing date `TextButton` ("Today, 25 Dec"; opens the calendar panel).
 - **Body** Column:
-  1. Expanded fields ListView: centered type selector (Expense · Income · Refund · Savings as tappable text separated by "|"; selected takes its colour + bold, swaps in the category picked under that type, if any; leaving Refund also clears the linked expenses) · big centered amount (`AmountInputField`, system numeric keyboard) · Description field (themed filled input, no wrapping card) · `AppCard` of rows (field name left, picked value right, chevron) [Category · Payment method · Tags (names of the picked tags) · Event · Project · **Linked expenses (count)** — refunds only, hidden when confirming a recurring occurrence] · multiline Notes field (themed filled input, no wrapping card) · **expenses with linked refunds (editing)**: read-only `AppCard` "Refunded: amount (count)" header + one row per refund (title, date, amount).
+  1. Expanded fields ListView, left-aligned: type selector (Expense · Income · Refund · Savings as tappable text; picking one swaps in the category picked under that type, if any; leaving Refund also clears the linked expenses) · big amount (`AmountInputField`, system numeric keyboard) · rows split by hairlines, without a card (field name left, value right, chevron): Description (typed in place, "Optional" hint) · Category · Payment method · Tags (names of the picked tags) · **Linked expenses (count)** — refunds only, hidden when confirming a recurring occurrence · one collapsed row **"Event, project and notes"** · **expenses with linked refunds (editing)**: read-only `AppCard` "Refunded: amount (count)" header + one row per refund (title, date, amount).
+     - The collapsed row opens in place into Event · Project · multiline Notes field, and stays open. It starts open when any of them has a value, and opens by itself when "Next" reaches them.
   2. Missing-fields line (only after a save attempt, while required fields are empty): lists them by name, above the Save button.
   3. Action Row, always present, right above the panel (or the bottom inset when closed): "Save", plus "Next" beside it in the tags, event, project and linked-expenses steps.
   4. `BottomActionPanel`: `CalendarPanel` (shared month nav + 7-col day grid), `CategoryPickerContent`, `SimplePickerContent`, `TagPickerContent`, or `ExpenseLinkPickerContent` (title + multi-select checkbox list of the expenses of the refund's month — title, date, amount — plus any already-linked expense from another month so it can be unchecked; empty-month message).
@@ -115,10 +114,10 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
 - **AppBar**: leading down-chevron (dismiss); title ("New budget" / "Edit budget").
 - **Body** Column:
   1. Expanded ListView:
-     - **Limit hero**: centered uppercase "LIMIT" header + centered `AmountInputField` (system numeric keyboard).
+     - **Limit hero**: centered "Limit" label + centered `AmountInputField` (system numeric keyboard).
      - **Name** field (themed filled input, no wrapping card).
-     - **Tracks** section (uppercase header) — 2×2 grid of toggle cells (Category/Tag/Project/Event, disabled in edit) + `AppCard` value row → picker (disabled in edit).
-     - **Period** section (uppercase header):
+     - **Tracks** section (label) — 2×2 grid of toggle cells (Category/Tag/Project/Event, disabled in edit) + `AppCard` value row → picker (disabled in edit).
+     - **Period** section (label):
        - **Category/Tag** dimension — `SegmentedButton` (Monthly/Range, disabled in edit) + conditional:
          - **Monthly**: hint text (recurs every month).
          - **Range**: `AppCard` with From + Until field rows (both required, divider between).
@@ -133,10 +132,10 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. 
 - **AppBar**: leading down-chevron (dismiss); title ("New goal" / "Edit goal").
 - **Body** Column:
   1. Expanded ListView:
-     - **Target hero**: centered uppercase "TARGET" header + centered `AmountInputField` (system numeric keyboard).
+     - **Target hero**: centered "Target" label + centered `AmountInputField` (system numeric keyboard).
      - **Name** field.
-     - **Savings category** section (uppercase header) — `AppCard` value row → `ahorro`-scoped category picker (locked in edit).
-     - **Deadline** section (uppercase header) — `AppCard` row → calendar panel; shows "No deadline" placeholder with a trailing clear button when set.
+     - **Savings category** section (label) — `AppCard` value row → `ahorro`-scoped category picker (locked in edit).
+     - **Deadline** section (label) — `AppCard` row → calendar panel; shows "No deadline" placeholder with a trailing clear button when set.
   2. Inline "Save" above panel when open.
   3. `BottomActionPanel`: `CategoryPickerContent` (ahorro tree), or `CalendarPanel` (deadline).
   4. No panel: bottom SafeArea full-width "Save" button.
@@ -146,7 +145,7 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. 
 Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. Creates/edits a recurring-transaction template. Every field editable in both new and edit modes.
 - **AppBar**: leading down-chevron (dismiss); centered title ("New recurring" / "Edit recurring").
 - **Body** Column:
-  1. Expanded ListView: centered type selector (Expense · Income · Refund · Savings) · big centered amount (`AmountInputField`, system numeric keyboard) · Description field · **Schedule** section (uppercase header): `SegmentedButton` (Monthly/Weekly/Yearly) + `AppCard` with Starts row and Ends row (Ends shows "No end date" placeholder with a trailing clear button when set) · **Details** section (uppercase header): `AppCard` of rows [Category · Payment method · Tags (count) · Row [Event | Project]] · multiline Notes field.
+  1. Expanded ListView: centered type selector (Expense · Income · Refund · Savings) · big centered amount (`AmountInputField`, system numeric keyboard) · Description field · **Schedule** section (label): `SegmentedButton` (Monthly/Weekly/Yearly) + `AppCard` with Starts row and Ends row (Ends shows "No end date" placeholder with a trailing clear button when set) · **Details** section (label): `AppCard` of rows [Category · Payment method · Tags (count) · Row [Event | Project]] · multiline Notes field.
   2. Inline "Save" above panel when open ("Save"+"Next" in the tags, event and project steps). "Next" leads through tags → event → project → notes, skipping fields with nothing to pick; picking an event on a new template also moves on to an empty project, and picking a project closes the panel.
   3. `BottomActionPanel`: `CalendarPanel` (start/end date), `CategoryPickerContent`, `SimplePickerContent`, or `TagPickerContent`.
   4. No panel: bottom SafeArea full-width "Save" button.
@@ -156,8 +155,8 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. 
 - **Header**: `AppTopBar` title "Recurring". Selection mode (long-press a template): "N selected", X (clear), trash (delete-confirm).
 - **FAB**: "+" → RecurringEntryScreen (new). Tap, or drag up to interactively pull it up from the bottom.
 - **Body** `ListView`, two stacked sections:
-  - **Pending** (only when occurrences await confirmation): uppercase "PENDING" header with a "Confirm all" TextButton when >1, then one `_PendingCard` per occurrence — description + due date + amount, with Skip / Edit / Confirm actions. Confirm → creates the real transaction; Edit → opens the seeded `ExpenseEntryScreen` (saving there confirms the occurrence); Skip → discards. Actions show a toast; a card's actions (and "Confirm all") are disabled while one is in progress. "Confirm all" is all-or-nothing and shows an error toast on failure.
-  - **Templates**: uppercase "TEMPLATES" header, then one `_TemplateCard` per template (name, subtitle = frequency + next date, "Paused", or "Finished" once past its end date; trailing amount + active `Switch` — for a finished template the switch is replaced by a "Reactivate" TextButton that opens the editor to extend the end date). Tap = edit; long-press = select. `EmptyState` when none.
+  - **Pending** (only when occurrences await confirmation): "Pending" header with a "Confirm all" TextButton when >1, then one `_PendingCard` per occurrence — description + due date + amount, with Skip / Edit / Confirm actions. Confirm → creates the real transaction; Edit → opens the seeded `ExpenseEntryScreen` (saving there confirms the occurrence); Skip → discards. Actions show a toast; a card's actions (and "Confirm all") are disabled while one is in progress. "Confirm all" is all-or-nothing and shows an error toast on failure.
+  - **Templates**: "Templates" header, then one `_TemplateCard` per template (name, subtitle = frequency + next date, "Paused", or "Finished" once past its end date; trailing amount + active `Switch` — for a finished template the switch is replaced by a "Reactivate" TextButton that opens the editor to extend the end date). Tap = edit; long-press = select. `EmptyState` when none.
 
 ### Account › Backup (`settings/backup_screen.dart`)
 - **AppBar**: empty.

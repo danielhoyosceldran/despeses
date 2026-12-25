@@ -90,7 +90,7 @@ class KpiTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(label.toUpperCase(), style: appHeaderStyle(colors), overflow: TextOverflow.ellipsis),
+                child: Text(label, style: appHeaderStyle(colors), overflow: TextOverflow.ellipsis),
               ),
               if (infoBody != null) StatInfoButton(title: label, body: infoBody!),
             ],

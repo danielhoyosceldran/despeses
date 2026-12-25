@@ -134,7 +134,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 0, AppSpacing.xs, AppSpacing.smMd),
-      child: Text(text.toUpperCase(), style: appHeaderStyle(context.appColors)),
+      child: Text(text, style: appHeaderStyle(context.appColors)),
     );
   }
 }

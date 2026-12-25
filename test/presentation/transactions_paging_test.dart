@@ -216,7 +216,7 @@ void main() {
 
     await search(tester, 'PELUQUERÍA');
     expect(results(tester), ['b', 'a']);
-    expect(find.descendant(of: screen, matching: find.text('2 RESULTS')), findsOneWidget);
+    expect(find.descendant(of: screen, matching: find.text('2 results')), findsOneWidget);
     // In the results header and again in their day's header.
     expect(find.descendant(of: screen, matching: find.textContaining('37.50')), findsNWidgets(2));
 
@@ -242,7 +242,7 @@ void main() {
     await openWholeHistory(tester);
     await search(tester, 'row');
     expect(loadedIds(tester), (await newest(450)).take(449));
-    expect(find.descendant(of: screen, matching: find.text('449 RESULTS')), findsOneWidget);
+    expect(find.descendant(of: screen, matching: find.text('449 results')), findsOneWidget);
     await unmount(tester);
   });
 
@@ -334,7 +334,7 @@ void main() {
   testWidgets('a hidden search reads nothing, and is up to date when coming back', (tester) async {
     await openWholeHistory(tester);
     await search(tester, 'row 44');
-    await tester.tap(find.text('Dashboard').first);
+    await tester.tap(find.text('Month').first);
     await settle(tester);
     log.reads = 0;
     await ExpenseRepository(db).delete('row449');
@@ -436,7 +436,7 @@ void main() {
     await openWholeHistory(tester);
     await loadNextPage(tester);
     final loaded = loadedIds(tester).length;
-    await tester.tap(find.text('Dashboard').first);
+    await tester.tap(find.text('Month').first);
     await settle(tester);
     await ExpenseRepository(db).delete('row449');
     await settle(tester);

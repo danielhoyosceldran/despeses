@@ -17,6 +17,7 @@ import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/bottom_action_panel.dart';
+import '../../widgets/drag_up_fab.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/swipe_down_to_close.dart';
@@ -64,7 +65,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
       _hydrate(widget.goal!);
       _resolveCategoryLabel();
     } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openAmountPanel());
+      SheetOpening.whenOpened(context, _openAmountPanel);
     }
     _initialSnapshot = _snapshot();
     _nameFocus.addListener(() {
@@ -241,7 +242,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
   }
 
   Widget _sectionLabel(String text) =>
-      Text(text.toUpperCase(), style: appHeaderStyle(context.appColors));
+      Text(text, style: appHeaderStyle(context.appColors));
 
   Widget _fieldTile({
     required String text,
@@ -293,7 +294,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
                   children: [
-                    Center(child: Text((translations?.t('goals.target') ?? 'Target').toUpperCase(), style: appHeaderStyle(colors))),
+                    Center(child: Text((translations?.t('goals.target') ?? 'Target'), style: appHeaderStyle(colors))),
                     const SizedBox(height: AppSpacing.sm),
                     Center(
                       child: AmountInputField(

@@ -9,9 +9,8 @@ import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_math.dart';
 
-/// Transaction row as a hairline card: uppercase category line, title, and the
-/// signed amount in the display face (income emerald / expense rose / refund
-/// neutral).
+/// Transaction row, without a box: title over a quiet category line, and the
+/// signed amount (income in green, savings in slate, the rest in ink).
 class ExpenseRow extends ConsumerWidget {
   const ExpenseRow({
     super.key,
@@ -34,8 +33,7 @@ class ExpenseRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final sign = switch (expense.type) {
-      'income' => '+',
-      'refund' => '±',
+      'income' || 'refund' => '+',
       _ => '-',
     };
     final color = context.amountColorForType(expense.type);
@@ -44,23 +42,24 @@ class ExpenseRow extends ConsumerWidget {
     // Without a description the title already is the category: don't repeat it.
     final categoryLabel = title == category ? null : category;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Material(
-        color: selected ? colors.mutedFill(0.5) : colors.surface,
+    final textTheme = Theme.of(context).textTheme;
+    final details = [
+      if (categoryLabel != null && categoryLabel.isNotEmpty) categoryLabel,
+      if (isScheduled(expense)) translations?.t('expenses.scheduled') ?? 'Scheduled',
+    ].join(' · ');
+
+    return Material(
+      color: selected ? colors.mutedFill(0.7) : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.smMd),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-              border: Border.all(color: colors.borderSoft, width: 1),
-            ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 if (selectionMode) ...[
                   Checkbox(value: selected, onChanged: (_) => onTap()),
@@ -68,42 +67,22 @@ class ExpenseRow extends ConsumerWidget {
                 ],
                 Expanded(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (categoryLabel != null && categoryLabel.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: Text(
-                            categoryLabel.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 0.5,
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        ),
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      if (isScheduled(expense))
-                        Text(
-                          translations?.t('expenses.scheduled') ?? 'Scheduled',
-                          style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
-                        ),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
+                      if (details.isNotEmpty)
+                        Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.bodySmall),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Text(
                   '$sign${formatMoney(expense.amount, expense.currency)}',
-                  style: appDisplay(colors, fontSize: 18, color: color),
+                  style: textTheme.labelLarge!.copyWith(
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),

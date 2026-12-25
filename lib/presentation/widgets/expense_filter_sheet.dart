@@ -173,7 +173,7 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
       if (roots.isEmpty) continue;
       rows.add(Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
-        child: Text(_t.t('expenses.type_$type').toUpperCase(), style: appHeaderStyle(colors)),
+        child: Text(_t.t('expenses.type_$type'), style: appHeaderStyle(colors)),
       ));
       for (final root in roots) {
         addSubtree(root, 0);

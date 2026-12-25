@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,16 +22,16 @@ import '../widgets/app_toast.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/day_grouped_list.dart';
 import '../widgets/drag_up_fab.dart';
-import '../widgets/entity_form_dialog.dart' show chartPalette;
 import '../widgets/error_retry.dart';
 import '../widgets/expense_row.dart';
-import '../widgets/pressable_scale.dart';
+import '../widgets/forest_surface.dart';
+import '../widgets/month_strip.dart';
 import '../widgets/thin_progress_bar.dart';
 import 'expense_entry/expense_entry_screen.dart';
 import 'settings/backup_screen.dart' show RestoreNotice;
 
 /// Month-scoped overview. Hybrid dashboard: a shared collapsing balance hero
-/// (balance + Income/Spent tiles) sits above a swipeable month [PageView] whose
+/// (what is left of the month's income) sits above a swipeable month [PageView] whose
 /// pages list the month's transactions grouped by day. The active page's inner
 /// scroll drives the hero collapse.
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -186,50 +186,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // resumed (and re-queried) when the tab becomes visible again.
     final visible = ref.watch(currentTabIndexProvider.select((index) => index == 0));
     final currency = profileAsync.asData?.value.currency ?? 'EUR';
-    final colors = context.appColors;
+    final metrics = _HeroMetrics.of(context);
 
     return Scaffold(
-      floatingActionButton: DragUpAction(
+      floatingActionButton: DragUpFab(
         pageBuilder: (_, close) => ExpenseEntryScreen(onClose: close),
-        builder: (context, armed, onTap) => Semantics(
-          button: true,
-          label: translations?.t('expenses.add') ?? 'Add transaction',
-          child: Tooltip(
-            message: translations?.t('expenses.add') ?? 'Add transaction',
-            child: PressableScale(
-              onTap: onTap,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: colors.accent,
-                  shape: BoxShape.circle,
-                  boxShadow: AppShadows.fab(colors),
-                ),
-                child: Icon(LucideIcons.plus300, color: colors.onAccent, size: 24),
-              ),
-            ),
-          ),
-        ),
+        tooltip: translations?.t('expenses.add') ?? 'Add transaction',
+        label: translations?.t('common.add') ?? 'Add',
+        child: const Icon(LucideIcons.plus300, size: 24),
       ),
       body: Column(
         children: [
-          AppTopBar(
-            month: _month,
-            onChangeMonth: _changeMonth,
-            pageController: _pageController,
-            monthForPage: _monthForPage,
-            fallbackPage: _kInitialPage,
-            selectionCount: _selectedIds.length,
-            onClearSelection: () => setState(() => _selectedIds.clear()),
-            onDeleteSelection: _deleteSelected,
-            actions: [
-              TopBarCircleButton(
-                icon: LucideIcons.refreshCw300,
-                onTap: _onRefresh,
-                semanticLabel: translations?.t('a11y.refresh') ?? 'Refresh',
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: ForestSurface(
+              lightHeight: metrics.top + metrics.max,
+              child: Theme(
+                data: _heroTheme(Theme.of(context)),
+                child: AppTopBar(
+                  month: _month,
+                  onChangeMonth: _changeMonth,
+                  pageController: _pageController,
+                  monthForPage: _monthForPage,
+                  fallbackPage: _kInitialPage,
+                  selectionCount: _selectedIds.length,
+                  onClearSelection: () => setState(() => _selectedIds.clear()),
+                  onDeleteSelection: _deleteSelected,
+                ),
               ),
-            ],
+            ),
           ),
           Expanded(
             child: PageView.builder(
@@ -249,6 +234,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   selectionMode: _selectionMode,
                   selectedIds: _selectedIds,
                   onToggleSelection: _toggleSelection,
+                  onRefresh: _onRefresh,
+                  controller: _pageController,
+                  page: index,
                 );
               },
             ),
@@ -259,309 +247,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-/// Dashboard mini-section (feature 3.13) surfacing recurring occurrences that
-/// are due and awaiting the user's confirm/reject, as a 2-column grid capped at
-/// 4 tiles. Header carries the section title (head) and a tail link that opens
-/// the full Recurring screen. Tapping a tile arms it: the title/amount are
-/// swapped for a reject (✕) / accept (✓) pair for 3s, then it auto-reverts.
-/// Arming a different tile reverts the previous one. Accepting confirms the
-/// occurrence into a real transaction; the stream then drops it and the next
-/// pending item (5th onward) takes its place.
-class _RecurringDueSection extends ConsumerStatefulWidget {
-  const _RecurringDueSection({required this.translations});
+/// One row with how many recurring occurrences wait for the user's review
+/// (feature 3.13); opens the Recurring screen, where they are confirmed or
+/// skipped. Nothing when there are none.
+class _RecurringDueRow extends ConsumerWidget {
+  const _RecurringDueRow({required this.translations});
 
   final Translations? translations;
 
   @override
-  ConsumerState<_RecurringDueSection> createState() => _RecurringDueSectionState();
-}
-
-class _RecurringDueSectionState extends ConsumerState<_RecurringDueSection> {
-  /// Occurrence id currently showing its accept/reject controls, or null.
-  String? _armedId;
-  Timer? _revertTimer;
-  // Occurrences whose accept/reject is in flight, so a double tap is ignored.
-  final Set<String> _busyIds = {};
-
-  @override
-  void dispose() {
-    _revertTimer?.cancel();
-    super.dispose();
-  }
-
-  void _arm(String id) {
-    ref.read(hapticsProvider).selection();
-    _revertTimer?.cancel();
-    // Tapping the armed tile again folds it back.
-    if (_armedId == id) {
-      setState(() => _armedId = null);
-      return;
-    }
-    setState(() => _armedId = id);
-    _revertTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _armedId = null);
-    });
-  }
-
-  Future<void> _accept(RecurringOccurrence occ) async {
-    if (!_busyIds.add(occ.id)) return;
-    _revertTimer?.cancel();
-    ref.read(hapticsProvider).medium();
-    _armedId = null; // stream will rebuild without this tile
-    try {
-      await ref.read(recurringRepositoryProvider).confirm(occ);
-    } finally {
-      _busyIds.remove(occ.id);
-    }
-  }
-
-  Future<void> _reject(RecurringOccurrence occ) async {
-    if (!_busyIds.add(occ.id)) return;
-    _revertTimer?.cancel();
-    ref.read(hapticsProvider).light();
-    _armedId = null;
-    try {
-      await ref.read(recurringRepositoryProvider).skip(occ.id);
-    } finally {
-      _busyIds.remove(occ.id);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pending = ref.watch(pendingRecurringProvider).asData?.value ?? const <RecurringOccurrence>[];
-    if (pending.isEmpty) return const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(pendingRecurringProvider.select((v) => v.asData?.value.length ?? 0));
+    if (count == 0) return const SizedBox.shrink();
     final colors = context.appColors;
-    final t = widget.translations;
-    final visible = pending.take(4).toList();
-    // Drop a stale armed id once its tile is gone (accepted/rejected).
-    if (_armedId != null && !visible.any((o) => o.id == _armedId)) {
-      _armedId = null;
-    }
-
-    // Rendered inside the month page's already-padded content list, directly
-    // below the active-budgets block, so no outer horizontal padding here.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 0, AppSpacing.xs, AppSpacing.smMd),
-          child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    (t?.t('dashboard.recurring_due') ?? 'Recurring due').toUpperCase(),
-                    style: appHeaderStyle(colors),
-                  ),
-                ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-                  onTap: () => context.push('/settings/recurring'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          t?.t('recurring.review') ?? 'Review',
-                          style: TextStyle(color: colors.accent, fontWeight: FontWeight.w600, fontSize: 12),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(LucideIcons.chevronRight300, size: 14, color: colors.accent),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        _RecurringDueGrid(
-          occurrences: visible,
-          armedId: _armedId,
-          onArm: _arm,
-          onAccept: _accept,
-          onReject: _reject,
-        ),
-      ],
-    );
-  }
-}
-
-/// 2-column grid mirroring the budget grid rules: 1 row for ≤2 items, 2 rows
-/// for 3–4, with a placeholder filling any trailing gap to keep alignment.
-class _RecurringDueGrid extends StatelessWidget {
-  const _RecurringDueGrid({
-    required this.occurrences,
-    required this.armedId,
-    required this.onArm,
-    required this.onAccept,
-    required this.onReject,
-  });
-
-  final List<RecurringOccurrence> occurrences;
-  final String? armedId;
-  final void Function(String id) onArm;
-  final void Function(RecurringOccurrence occ) onAccept;
-  final void Function(RecurringOccurrence occ) onReject;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = occurrences.length <= 2 ? 1 : 2;
-    final cells = <RecurringOccurrence?>[...occurrences];
-    while (cells.length < rows * 2) {
-      cells.add(null);
-    }
-
-    Widget cell(RecurringOccurrence? occ) => Expanded(
-          child: occ == null
-              ? const _RecurringDuePlaceholder()
-              : _RecurringDueTile(
-                  occ: occ,
-                  armed: occ.id == armedId,
-                  onArm: () => onArm(occ.id),
-                  onAccept: () => onAccept(occ),
-                  onReject: () => onReject(occ),
-                ),
-        );
-
-    return Column(
-      children: [
-        for (var r = 0; r < rows; r++) ...[
-          if (r > 0) const SizedBox(height: AppSpacing.sm),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                cell(cells[r * 2]),
-                const SizedBox(width: AppSpacing.sm),
-                cell(cells[r * 2 + 1]),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Empty trailing slot keeping the grid aligned (mirrors `_BudgetPlaceholder`).
-class _RecurringDuePlaceholder extends StatelessWidget {
-  const _RecurringDuePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      decoration: BoxDecoration(
+    final label = count == 1
+        ? translations?.t('dashboard.recurring_one') ?? '1 recurring to review'
+        : (translations?.t('dashboard.recurring_many') ?? '{{count}} recurring to review')
+            .replaceAll('{{count}}', '$count');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.lg),
+      child: Material(
+        color: colors.mutedFill(0.6),
         borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        color: colors.surfaceAlt.withValues(alpha: 0.4),
-      ),
-    );
-  }
-}
-
-/// A single due-occurrence tile. Default face: one row with the name on the
-/// left and the signed amount on the right. Armed face: a split reject (✕) /
-/// accept (✓) control. Cross-fades between the two.
-class _RecurringDueTile extends StatelessWidget {
-  const _RecurringDueTile({
-    required this.occ,
-    required this.armed,
-    required this.onArm,
-    required this.onAccept,
-    required this.onReject,
-  });
-
-  final RecurringOccurrence occ;
-  final bool armed;
-  final VoidCallback onArm;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 60),
-        decoration: BoxDecoration(
+        child: InkWell(
           borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-          border: Border.all(color: colors.borderSoft, width: 1),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 160),
-          child: armed ? _buildArmed(context) : _buildFace(context),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFace(BuildContext context) {
-    final colors = context.appColors;
-    final sign = switch (occ.type) {
-      'income' => '+',
-      'refund' => '±',
-      _ => '-',
-    };
-    final amountColor = context.amountColorForType(occ.type);
-    final title = occ.description?.isNotEmpty == true ? occ.description! : occ.type;
-    return InkWell(
-      key: const ValueKey('face'),
-      onTap: onArm,
-      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.smMd),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge,
+          onTap: () => context.push('/settings/recurring'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
+                  Icon(LucideIcons.chevronRight300, size: 20, color: colors.textMuted),
+                ],
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              '$sign${formatMoney(occ.amount, occ.currency)}',
-              style: appDisplay(colors, fontSize: 16, color: amountColor),
-            ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildArmed(BuildContext context) {
-    final colors = context.appColors;
-    final semantic = context.semanticColors;
-    Widget action({
-      required IconData icon,
-      required Color color,
-      required VoidCallback onTap,
-    }) =>
-        Expanded(
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              color: pillBackground(color),
-              alignment: Alignment.center,
-              child: Icon(icon, color: color, size: 22),
-            ),
-          ),
-        );
-    return Row(
-      key: const ValueKey('armed'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        action(icon: LucideIcons.x300, color: semantic.expense, onTap: onReject),
-        Container(width: 1, color: colors.borderSoft),
-        action(icon: LucideIcons.check300, color: semantic.income, onTap: onAccept),
-      ],
     );
   }
 }
@@ -587,71 +311,55 @@ class _Totals {
   }
 }
 
-/// Collapsing balance hero. [t] 0→1: balance shrinks 60→30, the Income/Spent
-/// tiles fold away, and a hairline bottom border fades in.
+/// Collapsing hero. [t] 0→1: the figure shrinks and everything under it folds
+/// away, leaving a slim green band.
 ///
 /// Rebuilt on every scroll frame, so it only composes cheap per-frame wrappers
 /// (scale, fold, fade, padding) around children built once per data change by
 /// [_HeroHeaderDelegate] (BL-058): the texts are laid out once at their full
 /// size and then scaled at paint time, never re-measured per frame.
 class _BalanceHeader extends StatelessWidget {
-  const _BalanceHeader({required this.t, required this.label, required this.amount, required this.tiles});
+  const _BalanceHeader({required this.t, required this.amount, required this.details});
 
   final double t;
-  final Widget label;
   final Widget amount;
-  final Widget tiles;
+  final Widget details;
 
-  /// The tiles finish fading in the first half of the collapse; from there on
+  /// The details finish fading in the first half of the collapse; from there on
   /// opacity is 0 (nothing painted) and the fold alone hides them, so the
   /// offscreen layer an intermediate opacity needs only exists half the time.
   static const _fade = Interval(0, 0.5);
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return ClipRect(
-      child: Container(
-      width: double.infinity,
-      alignment: Alignment.topCenter,
-      color: colors.bg,
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        lerpDouble(AppSpacing.md, AppSpacing.sm, t)!,
-        AppSpacing.lg,
-        lerpDouble(0, AppSpacing.smMd, t)!,
-      ),
-      foregroundDecoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.divider.withValues(alpha: t), width: 1)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ScaledFromTop(scale: lerpDouble(1, _HeroHeaderDelegate.labelMinSize / _HeroHeaderDelegate.labelMaxSize, t)!, child: label),
-          const SizedBox(height: AppSpacing.xs),
-          _ScaledFromTop(scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!, child: amount),
-          // Income / Spent tiles collapse away as t → 1.
-          ClipRect(
-            child: Align(
-              heightFactor: (1 - t).clamp(0.0, 1.0),
-              child: Opacity(
-                opacity: 1 - _fade.transform(t),
-                child: tiles,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          maxHeight: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ScaledFromTopLeft(
+                scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
+                child: amount,
               ),
-            ),
+              Opacity(opacity: 1 - _fade.transform(t), child: details),
+            ],
           ),
-        ],
-      ),
+        ),
       ),
     );
   }
 }
 
-/// Paints [child] scaled by [scale] from its top-center and occupies only the
+/// Paints [child] scaled by [scale] from its top-left and occupies only the
 /// scaled height. The child is laid out once at full size (same constraints
 /// every frame, so layout is skipped); only the paint transform changes.
-class _ScaledFromTop extends StatelessWidget {
-  const _ScaledFromTop({required this.scale, required this.child});
+class _ScaledFromTopLeft extends StatelessWidget {
+  const _ScaledFromTopLeft({required this.scale, required this.child});
 
   final double scale;
   final Widget child;
@@ -659,125 +367,107 @@ class _ScaledFromTop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: Alignment.topLeft,
       heightFactor: scale,
-      child: Transform.scale(scale: scale, alignment: Alignment.topCenter, child: child),
+      child: Transform.scale(scale: scale, alignment: Alignment.topLeft, child: child),
     );
   }
 }
 
-/// The three Income/Spent/Savings tiles, as one row.
-class _StatTilesRow extends StatelessWidget {
-  const _StatTilesRow({required this.totals, required this.currency, required this.translations});
+/// What the figure is made of: the income it is left from, the month strip, and
+/// the spent and saved amounts.
+class _HeroDetails extends StatelessWidget {
+  const _HeroDetails({required this.totals, required this.currency, required this.translations});
 
   final _Totals totals;
   final String currency;
   final Translations? translations;
 
+  String get _caption {
+    final t = translations;
+    if (totals.income <= 0) return t?.t('dashboard.no_income') ?? 'no income this month';
+    final text = totals.balance < 0
+        ? t?.t('dashboard.over_income') ?? 'over the {{amount}} earned'
+        : t?.t('dashboard.left_of_income') ?? 'left of {{amount}} earned';
+    return text.replaceAll('{{amount}}', formatMoney(totals.income, currency));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final semantic = context.semanticColors;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.lg),
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatTile(
-              label: translations?.t('analytics.income') ?? 'Income',
-              value: totals.income,
-              currency: currency,
-              icon: LucideIcons.arrowDownRight,
-              color: semantic.income,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.sm),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        MonthStrip(income: totals.income, spent: totals.spent, savings: totals.savings),
+        const SizedBox(height: AppSpacing.smMd),
+        Row(
+          children: [
+            Flexible(
+              child: _HeroFigure(
+                label: translations?.t('analytics.spent') ?? 'Spent',
+                amountCents: totals.spent,
+                currency: currency,
+                color: AppStripColors.spent,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.smMd),
-          Expanded(
-            child: _StatTile(
-              label: translations?.t('analytics.spent') ?? 'Spent',
-              value: totals.spent,
-              currency: currency,
-              icon: LucideIcons.arrowUpRight,
-              color: semantic.expense,
+            const SizedBox(width: AppSpacing.lg),
+            Flexible(
+              child: _HeroFigure(
+                label: translations?.t('expenses.type_ahorro') ?? 'Savings',
+                amountCents: totals.savings,
+                currency: currency,
+                color: AppStripColors.savings,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.smMd),
-          Expanded(
-            child: _StatTile(
-              label: translations?.t('expenses.type_ahorro') ?? 'Savings',
-              value: totals.savings,
-              currency: currency,
-              icon: LucideIcons.coins300,
-              color: semantic.savings,
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// Income/Spent/Savings stat tile (three in a row): muted fill, hairline
-/// border; a small colored icon chip beside the label, the amount below it,
-/// scaled down to fit the narrow tile.
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.currency,
-    required this.icon,
-    required this.color,
-  });
+/// A labelled amount, keyed to its stretch of the strip by a dot.
+class _HeroFigure extends StatelessWidget {
+  const _HeroFigure({required this.label, required this.amountCents, required this.currency, required this.color});
 
   final String label;
-  final int value;
+  final int amountCents;
   final String currency;
-  final IconData icon;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.smMd),
-      decoration: BoxDecoration(
-        color: colors.mutedFill(0.30),
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        border: Border.all(color: colors.borderSoft, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(color: iconChipBackground(color), shape: BoxShape.circle),
-                child: Icon(icon, size: 14, color: color),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: AmountText(
-              amountCents: value,
-              currency: currency,
-              style: appDisplay(colors, fontSize: 20),
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
             ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.bodySmall),
+            ),
+          ],
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            formatMoney(amountCents, currency),
+            style: textTheme.labelLarge!.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -795,6 +485,9 @@ class _MonthPage extends ConsumerWidget {
     required this.selectionMode,
     required this.selectedIds,
     required this.onToggleSelection,
+    required this.onRefresh,
+    required this.controller,
+    required this.page,
   });
 
   final DateTime month;
@@ -810,30 +503,50 @@ class _MonthPage extends ConsumerWidget {
   final bool selectionMode;
   final Set<String> selectedIds;
   final void Function(Expense expense) onToggleSelection;
+  final Future<void> Function() onRefresh;
+
+  /// The month pager and this month's place in it (see [ForestSurface]).
+  final PageController controller;
+  final int page;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final metrics = _HeroMetrics.of(context);
+    Widget hero(_Totals? totals) => SliverPersistentHeader(
+          pinned: true,
+          delegate: _HeroHeaderDelegate(
+            totals: totals,
+            currency: currency,
+            translations: translations,
+            metrics: metrics,
+            controller: controller,
+            page: page,
+          ),
+        );
+    // Without data the green header is still there: swiping to a month that
+    // hasn't loaded must not flash white.
+    Widget bare(Widget child) => CustomScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          slivers: [hero(null), SliverFillRemaining(hasScrollBody: false, child: child)],
+        );
     return StreamBuilder<List<Expense>>(
       stream: active ? watchExpenses(month) : null,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return ErrorRetry(
+          return bare(ErrorRetry(
             onRetry: () => onRetry(month),
             message: translations?.t('dashboard.error_load_month') ?? 'Could not load this month.',
-          );
+          ));
         }
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snapshot.hasData) return bare(const Center(child: CircularProgressIndicator()));
         final monthExpenses = snapshot.data!;
         final derived = _MonthDerived.of(monthExpenses, currency, translations);
         final expenses = derived.expenses;
 
         // Fixed sections above the transaction list (a handful of widgets).
         final header = <Widget>[
+          if (!selectionMode) _RecurringDueRow(translations: translations),
           _ActiveBudgets(month: month, active: active, translations: translations),
-          if (!selectionMode) ...[
-            _RecurringDueSection(translations: translations),
-            const SizedBox(height: AppSpacing.lg),
-          ],
           if (expenses.isEmpty)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
@@ -864,18 +577,20 @@ class _MonthPage extends ConsumerWidget {
           return const SizedBox(height: AppSpacing.smMd);
         }
 
-        return CustomScrollView(
+        return RefreshIndicator(
+          onRefresh: onRefresh,
+          edgeOffset: metrics.max,
+          color: context.appColors.accent,
+          backgroundColor: context.appColors.surface,
+          child: CustomScrollView(
           // Always scrollable so the hero can collapse even on short months.
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             // Scroll-driven collapsing hero: shrinkOffset (0 → maxExtent-minExtent)
             // is the animation clock — the scroll position IS the value.
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _HeroHeaderDelegate(totals: derived.totals, currency: currency, translations: translations),
-            ),
+            hero(derived.totals),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.fabClearance),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.lg, AppSpacing.md, AppSpacing.fabClearance),
               sliver: SliverMainAxisGroup(
                 slivers: [
                   SliverList.list(children: header),
@@ -884,6 +599,7 @@ class _MonthPage extends ConsumerWidget {
               ),
             ),
           ],
+          ),
         );
       },
     );
@@ -934,78 +650,134 @@ class _MonthDerived {
 }
 
 /// Pinned collapsing hero. [shrinkOffset] maps linearly to t (0 = expanded,
-/// 1 = collapsed): the scroll drives the balance shrink and the Income/Spent
-/// tiles folding away, simultaneously, 1:1 with the finger.
+/// 1 = collapsed), 1:1 with the finger.
 ///
-/// [build] runs on every scroll frame. The label, amount and tiles are built
+/// [build] runs on every scroll frame. The amount and the details are built
 /// once per delegate (i.e. per data change) and handed to [_BalanceHeader] as
 /// the *same* widget instances each frame, so Flutter skips rebuilding them:
 /// no money formatting and no text layout while scrolling (BL-058).
 class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _HeroHeaderDelegate({required this.totals, required this.currency, required this.translations});
+  _HeroHeaderDelegate({
+    required this.totals,
+    required this.currency,
+    required this.translations,
+    required this.metrics,
+    required this.controller,
+    required this.page,
+  });
 
-  final _Totals totals;
+  /// Null while the month loads: the green stays, without figures.
+  final _Totals? totals;
   final String currency;
   final Translations? translations;
+  final _HeroMetrics metrics;
+  final PageController controller;
+  final int page;
 
-  static const double _min = 88;
-  static const double _max = 244;
-
-  /// Font sizes at t = 0 / t = 1. Texts are laid out at the max size and
+  /// Font sizes at t = 0 / t = 1. The figure is laid out at the max size and
   /// scaled down at paint time.
-  static const double labelMaxSize = 13;
-  static const double labelMinSize = 12;
-  static const double amountMaxSize = 60;
-  static const double amountMinSize = 30;
+  static const double amountMaxSize = 48;
+  static const double amountMinSize = 28;
 
   ThemeData? _builtForTheme;
-  late Widget _label;
-  late Widget _amount;
-  late Widget _tiles;
+  late ThemeData _theme;
+  Widget _amount = const SizedBox.shrink();
+  Widget _details = const SizedBox.shrink();
 
   void _ensureChildren(BuildContext context) {
     final theme = Theme.of(context);
     if (identical(theme, _builtForTheme)) return;
     _builtForTheme = theme;
-    final colors = context.appColors;
-    _label = Text(
-      translations?.t('dashboard.total_balance') ?? 'Total Balance',
-      style: theme.textTheme.labelSmall!.copyWith(fontSize: labelMaxSize),
+    // Text styles carry the page's colors: take the dark theme's, light on dark.
+    _theme = _heroTheme(theme);
+    final totals = this.totals;
+    if (totals == null) return;
+    _amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topLeft,
+      child: AmountText(
+        amountCents: totals.balance,
+        currency: currency,
+        quietDecimals: false,
+        style: appDisplay(
+          AppColors.onForest,
+          fontSize: amountMaxSize,
+          color: totals.balance < 0 ? AppStripColors.over : null,
+        ),
+      ),
     );
-    _amount = AmountText(
-      amountCents: totals.balance,
-      currency: currency,
-      style: appDisplay(colors, fontSize: amountMaxSize),
-    );
-    _tiles = RepaintBoundary(
-      child: _StatTilesRow(totals: totals, currency: currency, translations: translations),
+    _details = RepaintBoundary(
+      child: _HeroDetails(totals: totals, currency: currency, translations: translations),
     );
   }
 
   @override
-  double get minExtent => _min;
+  double get minExtent => metrics.min;
   @override
-  double get maxExtent => _max;
+  double get maxExtent => metrics.max;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     _ensureChildren(context);
-    final t = (shrinkOffset / (_max - _min)).clamp(0.0, 1.0);
+    final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
     return RepaintBoundary(
-      child: _BalanceHeader(t: t, label: _label, amount: _amount, tiles: _tiles),
+      child: ForestSurface(
+        top: metrics.top,
+        lightHeight: metrics.top + metrics.max,
+        bottomRadius: AppDimens.radiusHero,
+        controller: controller,
+        page: page,
+        child: Theme(
+          data: _theme,
+          child: SizedBox.expand(child: _BalanceHeader(t: t, amount: _amount, details: _details)),
+        ),
+      ),
     );
   }
 
   @override
   bool shouldRebuild(_HeroHeaderDelegate old) =>
-      old.totals.spent != totals.spent ||
-      old.totals.savings != totals.savings ||
-      old.totals.income != totals.income ||
+      old.totals?.spent != totals?.spent ||
+      old.totals?.savings != totals?.savings ||
+      old.totals?.income != totals?.income ||
       old.currency != currency ||
-      old.translations != translations;
+      old.translations != translations ||
+      old.metrics != metrics;
 }
 
-/// The month's active budgets (title + [_BudgetGrid]), or nothing when there
+/// Heights of the green header. Its text grows with the system font size, so
+/// its extents do too.
+@immutable
+class _HeroMetrics {
+  const _HeroMetrics({required this.top, required this.textScale});
+
+  factory _HeroMetrics.of(BuildContext context) => _HeroMetrics(
+        // The top bar: status bar, its row and the padding around it.
+        top: MediaQuery.paddingOf(context).top + AppTopBar.height + AppSpacing.sm * 2,
+        textScale: MediaQuery.textScalerOf(context).scale(100) / 100,
+      );
+
+  final double top;
+  final double textScale;
+
+  // Gaps and strip, then the text lines: figure, caption, label and amount.
+  double get max => 8 + 8 + 16 + MonthStrip.height + 12 + 24 + textScale * (48 + 21 + 21 + 22);
+  double get min => 8 + 20 + textScale * _HeroHeaderDelegate.amountMinSize;
+
+  @override
+  bool operator ==(Object other) => other is _HeroMetrics && other.top == top && other.textScale == textScale;
+
+  @override
+  int get hashCode => Object.hash(top, textScale);
+}
+
+/// The app's theme in the light roles of the green header.
+ThemeData _heroTheme(ThemeData theme) => theme.copyWith(
+      extensions: [AppColors.onForest, ...theme.extensions.values.where((e) => e is! AppColors)],
+      textTheme: AppTheme.textThemeFor(AppColors.onForest),
+    );
+
+/// The month's active budgets, or nothing when there
 /// are none. Live via [budgetProgressProvider] (BL-063): saving or deleting a
 /// transaction anywhere updates it without manual reloads. While the dashboard
 /// tab is hidden ([active] false) it stops listening and keeps showing the
@@ -1040,24 +812,19 @@ class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 0, AppSpacing.xs, AppSpacing.smMd),
-          child: Text(
-            (widget.translations?.t('dashboard.active_budgets') ?? 'Active budgets').toUpperCase(),
-            style: appHeaderStyle(context.appColors),
-          ),
+        Semantics(
+          container: true,
+          label: widget.translations?.t('dashboard.active_budgets') ?? 'Active budgets',
+          child: _BudgetGrid(budgets: active.take(4).toList(), progress: progress.spent),
         ),
-        _BudgetGrid(budgets: active.take(4).toList(), progress: progress.spent),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
       ],
     );
   }
 }
 
-/// The dashboard's active-budgets preview: a fixed 2-column grid, capped at 4
-/// budgets. 1–2 budgets fill a single row; 3–4 fill a 2×2 grid, padding the
-/// trailing gap with an empty slot so cells stay aligned. Every cell taps
-/// through to the Budgets tab.
+/// The dashboard's active-budgets preview: up to 4 budgets in two columns.
+/// Every one taps through to the Budgets tab.
 class _BudgetGrid extends StatelessWidget {
   const _BudgetGrid({required this.budgets, required this.progress});
 
@@ -1066,108 +833,63 @@ class _BudgetGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = budgets.length <= 2 ? 1 : 2;
-    final cells = <Widget?>[
-      for (final b in budgets) _BudgetProgressTile(budget: b, spent: progress[b.id] ?? 0),
-    ];
-    while (cells.length < rows * 2) {
-      cells.add(null);
-    }
-
-    Widget cell(Widget? w) => Expanded(child: w ?? const _BudgetPlaceholder());
-
+    Widget cell(int i) => Expanded(
+          child: i < budgets.length
+              ? _BudgetProgressTile(budget: budgets[i], spent: progress[budgets[i].id] ?? 0)
+              : const SizedBox.shrink(),
+        );
     return Column(
       children: [
-        for (var r = 0; r < rows; r++) ...[
-          if (r > 0) const SizedBox(height: AppSpacing.sm),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                cell(cells[r * 2]),
-                const SizedBox(width: AppSpacing.sm),
-                cell(cells[r * 2 + 1]),
-              ],
-            ),
+        for (var i = 0; i < budgets.length; i += 2)
+          Row(
+            children: [
+              cell(i),
+              if (budgets.length > 1) ...[const SizedBox(width: AppSpacing.sm), cell(i + 1)],
+            ],
           ),
-        ],
       ],
     );
   }
 }
 
-/// Empty slot filling a trailing gap in the budget grid: a plain rounded grey
-/// patch (theme-aware, no content) that reads as "something missing here" while
-/// keeping the row aligned. Stretched to a tile's height by the row.
-class _BudgetPlaceholder extends StatelessWidget {
-  const _BudgetPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        color: colors.surfaceAlt.withValues(alpha: 0.4),
-      ),
-    );
-  }
-}
-
-class _BudgetProgressTile extends ConsumerWidget {
+class _BudgetProgressTile extends StatelessWidget {
   const _BudgetProgressTile({required this.budget, required this.spent});
 
   final Budget budget;
   final int spent;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final ratio = budget.amount == 0 ? 0.0 : (spent / budget.amount).clamp(0.0, 1.0);
     final over = spent > budget.amount;
     final semantic = context.semanticColors;
     final colors = context.appColors;
-    final theme = Theme.of(context);
-    final categoryColor = chartPalette[(budget.categoryId ?? budget.id).hashCode % chartPalette.length];
-    return Material(
-      color: colors.surface,
+    final textTheme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: () => context.go('/budgets'),
       borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-      child: InkWell(
-        onTap: () => context.go('/budgets'),
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-            border: Border.all(color: colors.borderSoft, width: 1),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      budget.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(budget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  '${budget.amount == 0 ? 0 : (spent / budget.amount * 100).round()} %',
+                  style: textTheme.bodySmall!.copyWith(
+                    color: over ? semantic.over : colors.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    '${budget.amount == 0 ? 0 : (spent / budget.amount * 100).round()}%',
-                    style: theme.textTheme.bodySmall!.copyWith(
-                          color: over ? semantic.over : colors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              ThinProgressBar(value: ratio, fillColor: over ? semantic.over : categoryColor),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : colors.text),
+          ],
         ),
       ),
     );

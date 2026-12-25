@@ -82,14 +82,14 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   }
 
   static const _labels = [
-    'Dashboard',
+    'Month',
     'Transactions',
     'Budgets',
     'Analytics',
     'Manage',
   ];
   static const _icons = [
-    LucideIcons.layoutDashboard300,
+    LucideIcons.house300,
     LucideIcons.receipt300,
     LucideIcons.pieChart300,
     LucideIcons.barChart2300,
@@ -142,7 +142,12 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       // key twice for a frame → "Duplicate GlobalKey detected" crash. The
       // shell's own IndexedStack already switches branches instantly. A real
       // tab transition would need StatefulShellRoute.navigatorContainerBuilder.
-      body: navigationShell,
+      // The Dashboard's green header sets light status bar icons; this is what
+      // the other tabs go back to.
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: navigationShell,
+      ),
       bottomNavigationBar: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragEnd: (details) {
@@ -177,7 +182,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 }
 
 /// Custom bottom nav with a morphing "pill" that slides behind the active
-/// icon. Matches the mock: `bg-card`, top border, 10px labels, active tint.
+/// icon. Matches the mock: `bg-card`, top border, 11px labels, active tint.
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.activePos,
@@ -205,7 +210,7 @@ class _NavBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border(top: BorderSide(color: colors.border, width: 1)),
+        border: Border(top: BorderSide(color: colors.borderSoft, width: 1)),
       ),
       padding: EdgeInsets.only(bottom: bottomSafe),
       child: SizedBox(
@@ -267,7 +272,7 @@ class _NavTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final color = active ? colors.accent : colors.textMuted;
+    final color = active ? colors.text : colors.textMuted;
     return InkWell(
       onTap: onTap,
       splashFactory: NoSplash.splashFactory,
@@ -277,11 +282,25 @@ class _NavTab extends StatelessWidget {
         children: [
           Icon(icon, size: 22, color: color),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: 'Inter', fontSize: 10, fontWeight: FontWeight.w500, color: color),
+          // Shrinks to fit: a cut name says less than a small one.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                // Five names side by side leave no room to grow further.
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  letterSpacing: 0,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ),
           ),
         ],
       ),

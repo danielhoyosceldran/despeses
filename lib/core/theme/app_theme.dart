@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_dimens.dart';
@@ -6,43 +7,49 @@ import 'app_dimens.dart';
 export 'app_colors.dart';
 export 'app_dimens.dart';
 
-/// Section/day header label style: uppercase, semibold, tracking-wide, muted
-/// (the mock's `text-xs font-semibold uppercase tracking-wide`). Apply
-/// `.toUpperCase()` to the text at the call site.
-TextStyle appHeaderStyle(AppColors colors, {double fontSize = 12}) => TextStyle(
+/// Small label above a field or beside a figure: quiet, sentence case.
+TextStyle appHeaderStyle(AppColors colors, {double fontSize = 14}) => TextStyle(
       fontFamily: 'Inter',
       fontSize: fontSize,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.5,
+      fontWeight: FontWeight.w500,
       color: colors.textMuted,
     );
 
-/// Display face for money and headlines (Clash Display), tracking-tight with
-/// tabular figures. Use for balances, amounts, budget names, modal titles.
+/// Title of a stretch of a list: a day, a section.
+TextStyle appSectionStyle(AppColors colors) => TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
+      color: colors.text,
+    );
+
+/// Display style for money and headlines: bold, tight, with tabular figures.
+/// Use for balances, amounts, budget names, modal titles.
 TextStyle appDisplay(
   AppColors colors, {
   required double fontSize,
-  FontWeight fontWeight = FontWeight.w500,
+  FontWeight fontWeight = FontWeight.w700,
   Color? color,
 }) =>
     TextStyle(
-      fontFamily: 'ClashDisplay',
+      fontFamily: 'Inter',
       fontSize: fontSize,
       fontWeight: fontWeight,
-      letterSpacing: -0.5,
+      letterSpacing: -0.03 * fontSize,
       height: 1.0,
       color: color ?? colors.text,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
-/// Revolut-style theme: flat background, rounded cards with one soft shadow,
-/// filled inputs without visible borders, pill chips, big bold titles.
+/// Calm and flat: plain background, bold figures, space instead of boxes, one
+/// forest green for actions. The only light in the app is on the hero.
 class AppTheme {
   static ThemeData light() => _build(AppColors.light, AppSemanticColors.light, Brightness.light);
   static ThemeData dark() => _build(AppColors.dark, AppSemanticColors.dark, Brightness.dark);
 
   static ThemeData _build(AppColors colors, AppSemanticColors semantic, Brightness brightness) {
-    final textTheme = _textTheme(colors);
+    final textTheme = textThemeFor(colors);
 
     return ThemeData(
       useMaterial3: true,
@@ -50,7 +57,7 @@ class AppTheme {
       scaffoldBackgroundColor: colors.bg,
       extensions: [colors, semantic],
       colorScheme: ColorScheme.fromSeed(
-        seedColor: colors.accent,
+        seedColor: colors.accentFill,
         brightness: brightness,
         primary: colors.accent,
         surface: colors.surface,
@@ -86,6 +93,9 @@ class AppTheme {
         foregroundColor: colors.text,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // Said outright: the bar guesses it from its own color, and takes a
+        // transparent one for a dark one.
+        systemOverlayStyle: brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
@@ -134,11 +144,11 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: colors.accent,
+          backgroundColor: colors.accentFill,
           foregroundColor: colors.onAccent,
           minimumSize: const Size(64, AppDimens.buttonHeight),
           elevation: 0,
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w500),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
         ),
       ),
@@ -179,38 +189,40 @@ class AppTheme {
         linearTrackColor: colors.surfaceAlt,
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: colors.accent,
+        backgroundColor: colors.accentFill,
         foregroundColor: colors.onAccent,
         elevation: 0,
         focusElevation: 0,
         hoverElevation: 0,
         highlightElevation: 0,
-        // Circular FAB (mock `rounded-full`). Shadow + scale-on-press are added
-        // by the FAB wrapper widget, not the theme.
-        shape: const CircleBorder(),
+        // Flat: no shadow, no gradient. Scale-on-press comes from the wrapper.
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
+        extendedTextStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
       ),
     );
   }
 
-  // Two-tier type: Clash Display for money/headlines (display* + headline* +
-  // titleLarge), Inter for UI/body. Money-bearing display styles carry tabular
-  // figures. UI weight is predominantly medium (500), per the mock.
-  static TextTheme _textTheme(AppColors colors) {
+  // One family: bold and tight for money/headlines (display* + headline* +
+  // titleLarge), regular to semibold for UI/body. Money-bearing display styles
+  // carry tabular figures.
+  static TextTheme textThemeFor(AppColors colors) {
     return TextTheme(
-      displayLarge: appDisplay(colors, fontSize: 60), // balance hero (expanded)
-      displayMedium: appDisplay(colors, fontSize: 48), // analytics total
+      displayLarge: appDisplay(colors, fontSize: 48), // balance hero, entry amount
+      displayMedium: appDisplay(colors, fontSize: 40), // analytics total
       displaySmall: appDisplay(colors, fontSize: 34), // amount hero / big totals
       headlineMedium: appDisplay(colors, fontSize: 28),
       headlineSmall: appDisplay(colors, fontSize: 22),
       titleLarge: appDisplay(colors, fontSize: 20), // display section titles
-      titleMedium: TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w500, color: colors.text, height: 1.5),
-      labelLarge: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w500, color: colors.text, height: 1.5),
-      bodyMedium: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w400, color: colors.text, height: 1.5),
-      bodySmall: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w400, color: colors.textMuted, height: 1.5),
+      titleMedium: TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w500, letterSpacing: 0, color: colors.text, height: 1.5),
+      labelLarge: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: colors.text, height: 1.35),
+      bodyLarge: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w400, letterSpacing: 0, color: colors.text, height: 1.5),
+      bodyMedium: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w400, letterSpacing: 0, color: colors.text, height: 1.5),
+      bodySmall: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w400, letterSpacing: 0, color: colors.textMuted, height: 1.5),
       labelSmall: TextStyle(
         fontFamily: 'Inter',
         fontSize: 12,
         fontWeight: FontWeight.w500,
+        letterSpacing: 0,
         color: colors.textMuted,
       ),
     );
