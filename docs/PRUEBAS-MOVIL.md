@@ -85,8 +85,8 @@ Con «Este mes» quitado.
   (`9436cb6`).
 - [ ] Abre todas las secciones de Analytics: cargan sin error (`e94b7cc`).
 
-## Medición pendiente
+## Medición hecha
 
-- [ ] Tiempo de la búsqueda en el S24 (`071f5d9`), con la copia aislada `.perf`:
+- [x] Tiempo de la búsqueda en el S24 (`071f5d9`), con la copia aislada `.perf`:
   pasos en [performance.md](performance.md), escenario `ui.searchWholeHistory`.
-  Antes: 380-390 ms. Objetivo: menos de 250 ms.
+  Antes: 384 / 401 ms. Ahora: 320 / 326 ms. Objetivo: menos de 250 ms, sin alcanzar.

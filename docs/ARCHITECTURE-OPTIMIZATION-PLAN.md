@@ -17,7 +17,7 @@
 | 2 | clean-architecture | done (TD-06, TD-07 y TD-09) | TECH-DEBT.md | 2026-12-25 |
 | 3 | software-design-philosophy | done (TD-05) | TECH-DEBT.md | 2026-12-25 |
 | 4 | refactoring-patterns | deferred: reagrupar la lista por días solo se nota con miles de filas | performance.md | 2026-12-25 |
-| 5 | system-design | awaiting-evidence (TD-02, TD-03 y TD-04 hechos; falta medir TD-03 en el S24) | performance.md | |
+| 5 | system-design | done (TD-02, TD-03 y TD-04 medidos en el S24; la búsqueda mejora sin llegar a 250 ms) | performance.md | |
 | 6 | ddia-systems | done: solo auditoría, sin cambios (consultas e índices medidos en la fase 1) | performance.md | 2026-12-25 |
 | 7 | release-it | skipped: no hay llamadas externas | — | 2026-12-24 |
 | 8 | pragmatic-programmer | awaiting-evidence (hay tests que cuentan lecturas; faltan confirmar los presupuestos) | performance.md, TESTING.md | |
@@ -56,6 +56,7 @@ Fase 1, por separado:
 - [x] Que el desplegable de eventos no apunte a un evento borrado, TD-08 (Claude, 2026-12-25)
 - [x] Que `descendantMap` vea el árbol recién escrito, TD-09 (Claude, 2026-12-25)
 - [ ] Pasar [PRUEBAS-MOVIL.md](PRUEBAS-MOVIL.md) en el móvil (Daniel)
-- [ ] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`)
+- [x] Medir TD-03 en el Galaxy S24 (`ui.searchWholeHistory`): p50 320 / 326 ms (Claude, 2026-12-25)
+- [ ] Decidir si la búsqueda se sigue optimizando o se cambia su objetivo de 250 ms
 - [ ] Confirmar los presupuestos propuestos (Daniel)
 - [x] Borrar el analytics sin pantalla, TD-05: autorizado por Daniel (Claude, 2026-12-25)

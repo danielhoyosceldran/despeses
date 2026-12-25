@@ -8,7 +8,7 @@ Los `BL-xxx` son entradas de `backlog.csv`.
 |---|---|---|---|---|---|---|
 | **TD-01** Cargar otra página recrea la lista y puede saltar al principio | `expenses_screen.dart`, `NotificationListener` de la lista | Bug | Alto: visible | Bajo | P1 | Hecho (2026-12-24) |
 | **TD-02** Cada página relee todas las anteriores | `expense_repository.dart`, `ExpenseWindow` | Rendimiento | Medio | Medio | P1 | Hecho (2026-12-24) |
-| **TD-03** Buscar en todo el historial carga todas las filas | `expenses_screen.dart`, `_watch` | Rendimiento | Medio | Medio | P2 | Hecho (2026-12-25); falta medirlo en el S24 |
+| **TD-03** Buscar en todo el historial carga todas las filas | `expenses_screen.dart`, `_watch` | Rendimiento | Medio | Medio | P2 | Hecho (2026-12-25); en el S24, de 384 / 401 a 320 / 326 ms |
 | **TD-04** La sección de evento repite la misma consulta 4-6 veces | `analytics_events.dart`, `EventAnalytics.summary` | Rendimiento | Bajo | Bajo | P2 | Hecho (2026-12-24) |
 | **TD-05** 547 líneas de analytics que ninguna pantalla usa | `analytics_{cashflow,timeseries,behavior,payment,dashboard}.dart` | Código sin uso | Bajo | Bajo | P3 | Hecho (2026-12-25): borradas |
 | **TD-06** Caché de referencia invalidada a mano (BL-049) | `reference_data_cache.dart` | Diseño | Medio | Medio | P2 | Hecho (2026-12-25) |
