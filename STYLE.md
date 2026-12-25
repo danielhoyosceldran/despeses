@@ -290,15 +290,20 @@ All use `colors.shadow` (pre-baked opacity per theme).
   reached, bar, figure and caption turn `savings`.
 - **`SectionSurface`** — flat section color, bottom corners `radiusHero` 28 at
   its end. Budgets summary on it: `appDisplay` 34, caption `bodySmall`.
-- **Canut figures** (`canut_art.dart`) — `CanutColors`: green `#3FA673`, honey
-  `#E9A93A`, coral `#EE7F5C`, cream `#F3E6CC`, the same in both themes. Lit from the
-  left with plain gradients; no images, no blur. In empty states they stand on a
-  faint ink ellipse. `CanutTubes` are cream, filled in the category's color or
-  `over`; they fill up once, 700ms easeOutQuart (at once with animations off).
+- **Canut figures** (`canut_art.dart`, images in `assets/figures/`) — 3D renders
+  of enamelled tubes with gold bands, struck gold coins and glossy tokens, under one
+  studio light from the top left. Ivory tube on the green hero, green one in empty
+  states, glass ones on Budgets. Same images in both themes, with their own soft
+  shadow. Never draw new ones by hand: add a scene to `tool/figures/` and run
+  `python tool/figures/render.py`, so all share material and light.
+- **Tinted figures** — tokens and category shapes are a white matte image multiplied
+  by the color, plus its untinted reflections (`*_shine`) on top.
+- **`CanutTubes`** — tokens in the category's color or `over`. They drop in once,
+  one after another, 900ms in all (at once with animations off).
 - **`CategoryMark`** — 40 square, `radiusMark` 12, its color at 15%. Emoji 20, or
-  one of five 20 shapes in the full color. Without a color of its own, a top
-  category takes `dataColors.series` by its place. Neutral: `surfaceAlt`, icon 18
-  `textMuted`.
+  one of five 3D shapes at 32 in that color (pill, ring, arch, cube, flower).
+  Without a color of its own, a top category takes `dataColors.series` by its place.
+  Neutral: `surfaceAlt`, icon 18 `textMuted`.
 - **`EmptyState`** with a figure — text `titleMedium`, hint `bodySmall`, centered.
 - **Hub row** (`HairlineListTile`, Manage and Account) — min height 60, padding
   `md`/`sm`; bare icon 22 in ink, title `labelLarge` (up to 2 lines), below it

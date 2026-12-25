@@ -80,6 +80,7 @@ flutter:
 
   assets:
     - assets/locales/
+    - assets/figures/
 
   fonts:
     - family: Inter

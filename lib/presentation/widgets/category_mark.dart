@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
+import 'canut_art.dart';
 import 'entity_form_sheet.dart' show hexToColor;
 
 /// How a category is told apart at a glance: its emoji, or a shape, over its
@@ -104,61 +105,11 @@ class CategoryMark extends StatelessWidget {
                       ),
                     ),
                   )
-                : CustomPaint(size: const Size.square(20), painter: _ShapePainter(data.index, color!)),
+                // Five shapes against seven colors: the pair only repeats after 35.
+                : CanutShape(data.index, color: color!, size: 32),
       ),
     );
   }
-}
-
-/// Five shapes against seven colors: the pair only repeats after 35.
-class _ShapePainter extends CustomPainter {
-  const _ShapePainter(this.index, this.color);
-
-  final int index;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final s = size.width;
-    switch (index % 5) {
-      case 0: // tube
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(s * .25, s * .08, s * .5, s * .84), Radius.circular(s * .25)),
-          paint,
-        );
-      case 1: // coin
-        canvas.drawCircle(size.center(Offset.zero), s * .38, paint);
-      case 2: // arch
-        canvas.drawRRect(
-          RRect.fromRectAndCorners(Rect.fromLTWH(s * .13, s * .15, s * .74, s * .7),
-              topLeft: Radius.circular(s * .37), topRight: Radius.circular(s * .37)),
-          paint,
-        );
-      case 3: // quarter
-        canvas.drawPath(
-          Path()
-            ..moveTo(s * .15, s * .15)
-            ..lineTo(s * .85, s * .15)
-            ..arcToPoint(Offset(s * .15, s * .85), radius: Radius.circular(s * .7))
-            ..close(),
-          paint,
-        );
-      default: // diamond
-        canvas.drawPath(
-          Path()
-            ..moveTo(s * .5, s * .06)
-            ..lineTo(s * .94, s * .5)
-            ..lineTo(s * .5, s * .94)
-            ..lineTo(s * .06, s * .5)
-            ..close(),
-          paint,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ShapePainter old) => old.index != index || old.color != color;
 }
 
 /// Mark of what a budget watches: its category's, or an icon for a tag, an

@@ -40,7 +40,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `ThinProgressBar` | Thin horizontal progress bar (track + fill). Budget progress. |
 | `ErrorRetry` | Centered async-failure placeholder: alert icon, message, outlined "Retry" button. Shown in place of a stuck spinner when a section/month load fails (Analytics sections, Dashboard month). |
 | `EmptyState` | Centered "nothing here" placeholder. On whole screens: a figure (`CanutArt`: nothing yet, or nothing found), the text, an optional line on what to do and an optional action; scrolls when short of room. In the pickers opened from an entry screen: the text alone. |
-| `CanutArt` / `CanutTubes` | Decorative figures, skipped by screen readers: a scene, or up to three standing tubes filled as far as their targets. |
+| `CanutArt` / `CanutTubes` | Decorative figures, skipped by screen readers: a scene, or up to three glass tubes with as many of their nine tokens as their target is along (all nine only once reached, a tenth on top when exceeded). |
 | `CategoryMark` / `BudgetMark` | Square mark leading a row: the category's emoji or its shape (a subcategory uses its top category's when it has none). A tag, event or project budget shows an icon. |
 
 ---

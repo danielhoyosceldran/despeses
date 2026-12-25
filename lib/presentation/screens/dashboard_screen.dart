@@ -346,7 +346,7 @@ class _BalanceHeader extends StatelessWidget {
         children: [
           // Leaves by the right edge as the hero folds: only its place changes.
           if (showArt && t < 1)
-            Positioned(top: 0, right: -CanutScene.month.size.width * t, child: _art),
+            Positioned(top: -4, right: -24 - CanutScene.month.size.width * t, child: _art),
           Positioned.fill(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
