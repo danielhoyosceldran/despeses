@@ -18,7 +18,13 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | --- | --- |
 | `CatalogScaffold` | Shell of the Settings catalogs: header with back button or selection actions, optional fixed header, list or its loading/empty state, "+ Add" FAB. |
 | `FormSheet` | Bottom-sheet form: title, name field, other fields, full-width "Save". |
-| `FieldRow` | Field name left, value (or placeholder) right, chevron or clear button. |
+| `EntryScaffold` | Frame of the four entry screens: Material AppBar (down-chevron, optional title and actions), scrolling fields, a line naming what stops the save, "Save" always in the same place ("Next" beside it on the steps that can be passed over), `BottomActionPanel` below. Keeps the row of the open panel in view. |
+| `FieldRow` | Field name left, value (or placeholder) right, chevron or clear button. Read-only: no chevron. |
+| `TextFieldRow` | A `FieldRow` whose value is typed in place. |
+| `MoreFieldsRow` | One row standing for several optional fields; a tap swaps it for them. |
+| `FieldRows` | Column of rows with a divider between them. |
+| `NotesField` | Multiline notes closing an entry form. |
+| `LabelledAmount` | Name of the amount above its `AmountInputField` (budget limit, goal target). |
 | `showChoiceSheet` | Bottom sheet as tall as its options; the current one is checked, a tap picks and closes. |
 | `TypeTabs` | Transaction types as a row of text tabs; wraps when they don't fit. |
 | `AppTopBar` | Shared in-body top header (no Material AppBar). Left: month name (with the year only when it isn't the current one), its two chevrons (month ±1) at the right end, **or** a display title. When given the page's `PageController`, the month label tracks the swipe continuously (sliding filmstrip revealing the incoming month) instead of flipping on settle. Trailing: optional actions (`TopBarCircleButton`s) then a settings gear that pushes the Account hub. In selection mode swaps to: leading X (clear) · "N selected" · trailing trash (delete). Settings gear hideable. |
@@ -124,45 +130,31 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
 - Can be opened pre-filled from a `ExpenseSeed` (recurring "edit & confirm" flow): all fields hydrated, amount field is not auto-focused.
 
 ### Budget entry (`budget_entry/budget_entry_screen.dart`)
-Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
-- **AppBar**: leading down-chevron (dismiss); title ("New budget" / "Edit budget").
-- **Body** Column:
-  1. Expanded ListView:
-     - **Limit hero**: centered "Limit" label + centered `AmountInputField` (system numeric keyboard).
-     - **Name** field (themed filled input, no wrapping card).
-     - **Tracks** section (label) — 2×2 grid of toggle cells (Category/Tag/Project/Event, disabled in edit) + `AppCard` value row → picker (disabled in edit).
-     - **Period** section (label):
-       - **Category/Tag** dimension — `SegmentedButton` (Monthly/Range, disabled in edit) + conditional:
-         - **Monthly**: hint text (recurs every month).
-         - **Range**: `AppCard` with From + Until field rows (both required, divider between).
-       - **Project/Event** dimension — no picker; period is fixed to the entity's own duration. Read-only `AppCard` (From/Until months) + caption when the entity has dates, else a warning that the event/project needs start/end dates.
-  2. Inline "Save" above panel when open.
-  3. `BottomActionPanel`: `MonthPickerContent`, `CategoryPickerContent` (with `allowBranches`: a parent category can be budgeted as a whole), or `SimplePickerContent`.
-  4. No panel: bottom SafeArea full-width "Save" button.
-- New budget: amount field is focused first; the keyboard's "Next" auto-advances amount → name, then stops (dimension, value, period chosen manually). Pops `true` on save.
+Full-screen entry (`EntryScaffold`); opens by sliding up from the bottom, dismisses sliding down.
+- **Title**: "New budget" / "Edit budget".
+- **Fields**: "Limit" + amount · `FieldRows`:
+  - Name, typed in the row.
+  - Tracks (category, tag, project or event); picking one goes on to which.
+  - The category, tag, project or event itself, named after what is tracked.
+  - Category/tag: Period (monthly or range); a range adds From and Until, and picking it goes on to them.
+  - Project/event with dates: read-only From and Until, plus a caption saying they come from it. Without dates: a warning that it needs them, which blocks the save.
+- **Panels**: `SimplePickerContent` (tracks, period, tag, project, event), `CategoryPickerContent` (with `allowBranches`: a parent category can be budgeted as a whole), `MonthPickerContent`.
+- Edit: only the limit and the name change; the other rows are read-only.
+- New budget: amount field is focused first; the keyboard's "Next" moves amount → name. Pops `true` on save.
 
 ### Goal entry (`goal_entry/goal_entry_screen.dart`)
-Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. Creates/edits a savings goal.
-- **AppBar**: leading down-chevron (dismiss); title ("New goal" / "Edit goal").
-- **Body** Column:
-  1. Expanded ListView:
-     - **Target hero**: centered "Target" label + centered `AmountInputField` (system numeric keyboard).
-     - **Name** field.
-     - **Savings category** section (label) — `AppCard` value row → `ahorro`-scoped category picker (locked in edit).
-     - **Deadline** section (label) — `AppCard` row → calendar panel; shows "No deadline" placeholder with a trailing clear button when set.
-  2. Inline "Save" above panel when open.
-  3. `BottomActionPanel`: `CategoryPickerContent` (ahorro tree), or `CalendarPanel` (deadline).
-  4. No panel: bottom SafeArea full-width "Save" button.
+Full-screen entry (`EntryScaffold`); opens by sliding up from the bottom, dismisses sliding down. Creates/edits a savings goal.
+- **Title**: "New goal" / "Edit goal".
+- **Fields**: "Target" + amount · `FieldRows`: Name (typed in the row), Savings category (read-only in edit), Deadline ("No deadline" placeholder; clear button when set).
+- **Panels**: `CategoryPickerContent` (ahorro tree), `CalendarPanel` (deadline).
 - New goal: amount field is focused first; the keyboard's "Next" moves amount → name. Category + currency lock after creation; only name/target/deadline stay editable. Pops `true` on save.
 
 ### Recurring entry (`recurring/recurring_entry_screen.dart`)
-Full-screen entry; opens by sliding up from the bottom, dismisses sliding down. Creates/edits a recurring-transaction template. Every field editable in both new and edit modes.
-- **AppBar**: leading down-chevron (dismiss); centered title ("New recurring" / "Edit recurring").
-- **Body** Column:
-  1. Expanded ListView: centered type selector (Expense · Income · Refund · Savings) · big centered amount (`AmountInputField`, system numeric keyboard) · Description field · **Schedule** section (label): `SegmentedButton` (Monthly/Weekly/Yearly) + `AppCard` with Starts row and Ends row (Ends shows "No end date" placeholder with a trailing clear button when set) · **Details** section (label): `AppCard` of rows [Category · Payment method · Tags (count) · Row [Event | Project]] · multiline Notes field.
-  2. Inline "Save" above panel when open ("Save"+"Next" in the tags, event and project steps). "Next" leads through tags → event → project → notes, skipping fields with nothing to pick; picking an event on a new template also moves on to an empty project, and picking a project closes the panel.
-  3. `BottomActionPanel`: `CalendarPanel` (start/end date), `CategoryPickerContent`, `SimplePickerContent`, or `TagPickerContent`.
-  4. No panel: bottom SafeArea full-width "Save" button.
+Full-screen entry (`EntryScaffold`); opens by sliding up from the bottom, dismisses sliding down. Creates/edits a recurring-transaction template. Every field editable in both new and edit modes.
+- **Title**: "New recurring" / "Edit recurring".
+- **Fields**: `TypeTabs` · amount · `FieldRows`: Description (typed in the row), Schedule (monthly, weekly or yearly), Starts, Ends ("No end date" placeholder; clear button when set), Category, Payment method, Tags (names), and "Event, project and notes", which a tap swaps for the Event and Project rows and the notes. They show from the start when any is filled.
+- **"Next"** beside "Save" in the tags, event and project steps: leads through tags → event → project → notes, skipping fields with nothing to pick. Picking an event on a new template also moves on to an empty project; picking a project closes the panel.
+- **Panels**: `CalendarPanel` (start/end date), `CategoryPickerContent`, `SimplePickerContent` (schedule, payment method, event, project), `TagPickerContent`.
 - New: amount field is focused first; the keyboard's "Next" moves amount → description. Save requires amount > 0 + non-empty description + end date not before start. Pops `true` on save (then materializes any already-due dates).
 
 ### Settings › Recurring (`recurring/recurring_screen.dart`)
@@ -220,5 +212,5 @@ Catalog with one section per tag group: header row (group name + "+" to add a ta
 ## Cross-screen patterns
 - Tab screens (Dashboard, Transactions, Budgets, Analytics, Settings) have no Material `AppBar`; they render a shared in-body `AppTopBar` (month pager or title + settings gear) and, where they create, a `FloatingActionButton`. Entry screens still use a real Material `AppBar`. The Settings catalogs and Recurring use the same `AppTopBar`, with a back button instead of the gear, and so do the Account screens.
 - Selection mode (multi-delete) on Dashboard, Transactions, Budgets (both tabs), Recurring and the Settings catalogs swaps `AppTopBar` contents (count + clear + delete). On Dashboard/Transactions the delete confirmation also says how many linked refunds will be left unlinked, when any.
-- Entry screens (expense/budget/goal/recurring) use the in-screen `BottomActionPanel` + embedded pickers (amount via `AmountInputField` + system keyboard), not modal sheets. The Transactions list uses a true modal filter sheet.
+- Entry screens (expense/budget/goal/recurring) use the in-screen `BottomActionPanel` + embedded pickers (amount via `AmountInputField` + system keyboard), not modal sheets, all framed by `EntryScaffold`. "Save" is always enabled: with something missing it names it above the button and opens the first missing field. The Transactions list uses a true modal filter sheet.
 - Entry screens closing with unsaved changes (any field differing from its loaded/initial value) via the down-chevron, swipe down, or system back show a destructive "Discard changes?" confirm dialog (Cancel / Discard) first; without changes they close directly. A failed save shows an error toast and keeps the screen open.

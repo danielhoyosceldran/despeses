@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/format/date.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Bottom-panel calendar (plan §3.2): month navigation, today marked, week
@@ -40,7 +41,7 @@ class _CalendarPanelState extends State<CalendarPanel> {
                 icon: const Icon(LucideIcons.chevronLeft300),
                 onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
               ),
-              Text(DateFormat.yMMMM().format(_month), style: Theme.of(context).textTheme.titleMedium),
+              Text(toBeginningOfSentenceCase(cachedDateFormat(DateFormat.YEAR_MONTH).format(_month)), style: Theme.of(context).textTheme.titleMedium),
               IconButton(
                 icon: const Icon(LucideIcons.chevronRight300),
                 onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),

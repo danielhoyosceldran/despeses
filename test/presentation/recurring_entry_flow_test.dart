@@ -74,7 +74,7 @@ void main() {
     await tapText(tester, 'Alone');
     await tapText(tester, 'Next');
     expect(find.byType(TagPickerContent), findsNothing);
-    expect(inScreen('1 selected'), findsOneWidget);
+    expect(inScreen('Alone'), findsOneWidget, reason: 'the row names the picked tags');
     await tapText(tester, 'Road trip');
     expect(inScreen('New kitchen'), findsOneWidget, reason: 'the project follows a picked event');
     await tapText(tester, 'Next');
@@ -88,6 +88,24 @@ void main() {
     await tapText(tester, 'Tags');
     await tapText(tester, 'Next');
     expectNotesFocused(tester);
+    await close(tester);
+  });
+
+  testWidgets('"Save" says what is missing and saves once it is there', (tester) async {
+    await openEntry(tester);
+    await tapText(tester, 'Save');
+    expect(inScreen('Missing: Amount, Description'), findsOneWidget);
+    final fields = find.descendant(of: screen, matching: find.byType(TextField));
+    await tester.enterText(fields.at(0), '20');
+    await tester.enterText(fields.at(1), 'Gym');
+    await settle(tester);
+    expect(find.textContaining('Missing'), findsNothing);
+    await tapText(tester, 'Monthly');
+    await tapText(tester, 'Weekly');
+    await tapText(tester, 'Save');
+    expect(screen, findsNothing);
+    final saved = await db.select(db.recurrings).getSingle();
+    expect((saved.amount, saved.description, saved.frequency), (2000, 'Gym', 'weekly'));
     await close(tester);
   });
 }

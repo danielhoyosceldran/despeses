@@ -43,9 +43,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// default `border/50`). Use for card outlines, row separators, inputs.
   Color get borderSoft => border.withValues(alpha: border.a * 0.5);
 
-  /// Translucent muted fill (`bg-muted/30|50|80`): stat tiles, form fields,
-  /// search pill, the active nav pill.
-  Color mutedFill([double opacity = 0.3]) => surfaceAlt.withValues(alpha: opacity);
+  /// Translucent muted fill: fields by default, a fainter track or a stronger
+  /// selection with their own [opacity].
+  Color mutedFill([double opacity = 0.6]) => surfaceAlt.withValues(alpha: opacity);
 
   // Quiet neutrals, faintly green in dark. Borders stay translucent in light so
   // the 50% "hairline" (divider / borderSoft) reads correctly over any surface.

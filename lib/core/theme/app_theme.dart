@@ -141,7 +141,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colors.mutedFill(0.30), // bg-muted/30
+        fillColor: colors.mutedFill(),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimens.radiusButton),
           borderSide: BorderSide.none,

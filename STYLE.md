@@ -60,9 +60,9 @@ branching on brightness at the call site.
 
 - `borderSoft` → `border` at 50% alpha. The default divider for card outlines,
   row separators, stat tiles, transaction rows, inputs.
-- `mutedFill([opacity = 0.3])` → `surfaceAlt` at the given alpha. Used at **0.30**
-  (stat tiles, form fields), **0.50** (segmented track, search pill), **0.80**
-  (active nav pill).
+- `mutedFill([opacity = 0.6])` → `surfaceAlt` at the given alpha. Used at **0.60**
+  (every field: inputs, search, date bounds), **0.50** (segmented track),
+  **0.70** (selected rows), **0.80** (active nav pill, row of the open panel).
 
 ### 1.3 Semantic colors — `AppSemanticColors`
 
@@ -152,7 +152,6 @@ muted, except with `quietDecimals: false` (hero).
 |---|---|---|
 | `radiusCard` | 16 | cards, inputs, ink and tint of rows |
 | `radiusPanel` | 24 | large panels (`AppCard.large`), section preview |
-| `radiusBudget` | 12 | budget card (slightly tighter) |
 | `radiusSheet` | 40 | top corners of bottom sheets / `BottomActionPanel` |
 | `radiusButton` | 18 | buttons, FAB, nav pill |
 | `radiusHero` | 28 | bottom corners of the green hero |
@@ -196,8 +195,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Bottom nav** (`_NavBar`) — active icon and label in ink, the rest
   `textMuted`; labels Inter 11 (w700 active / w500), shrunk to fit and capped at
   1.15× text scale; icon 22; pill `mutedFill(0.8)` behind the active one.
-- **Input**: filled `mutedFill(0.30)`, no border, focus 1.5px `accent` ring,
-  radius 16, hint in `textMuted`. On the transaction entry the label never
+- **Input**: filled `mutedFill()` (0.60), no border, focus 1.5px `accent` ring,
+  radius 16, hint in `textMuted`. On the entry notes the label never
   floats (`FloatingLabelBehavior.never`): with no border it would straddle the
   field's top edge.
 - **FilledButton** (primary): **flat** `accentFill` / `onAccent`, height 56, no
@@ -205,10 +204,6 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **TextButton**: `accent` foreground.
 - **SegmentedButton**: track `mutedFill(0.5)`, selected segment
   `pillBackground(accent)` like a selected chip, text Inter 14 w500, active `text` / inactive `textMuted`, container radius 14.
-- **Track cell** (budget entry Tracks 2×2 grid): 48-high toggle, `radiusBudget`
-  (12); selected = `accentFill` fill + border + `onAccent` w600 text,
-  unselected = `surface` fill + `border` + `text` w400; disabled `textDisabled`.
-  Selection transition `animFast`/`animCurve`.
 - **Chip**: `surfaceAlt` bg, selected `pillBackground(accent)`, pill radius, no
   border, label Inter 14 w500.
 - **Switch** (`AppSwitch`): custom pill toggle (not Material `Switch`). Track
@@ -237,7 +232,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`TopBarCircleButton`** — circular header action. Ghost: transparent,
   `text` icon 20, 44 across. Optional `color` override (e.g. `accent`
   when a filter is active).
-- **`SearchField`** (`search_field.dart`) — `mutedFill(0.6)`, radius 16,
+- **`SearchField`** (`search_field.dart`) — the themed input fill, radius 16,
   min height 48, `search` icon 20 muted, `bodyMedium`, the themed focus ring;
   clear button: ghost `circleX` 18 muted.
 - **Archive toggle** (Budgets) — ghost `archive` `TopBarCircleButton`, `accent`
@@ -247,17 +242,21 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Results header** — net in `appDisplay` 34, ink whatever its sign, over the
   count in `appHeaderStyle`.
 - **Filter sheet** (`ExpenseFilterSheet`) — title `headlineSmall`; field labels
-  `appHeaderStyle`; date bounds dressed as the themed inputs (`mutedFill(0.30)`,
+  `appHeaderStyle`; date bounds dressed as the themed inputs (`mutedFill()`,
   radius 16, min height 56). Collapsible rows like the entry field rows: min
   height 56, 1px `divider` above, name `textMuted`, selection `labelLarge`
   (`textMuted` when "Any"), chevron 16 turning in `animFast`. Categories are
   compact `CheckboxListTile`s in `bodyMedium`, 24 per level.
-- **Entry field row** (transaction entry) — no card; min height 56, padding
+- **Entry field rows** (`FieldRow` and `TextFieldRow` inside `FieldRows`, the four
+  entry screens) — no card; min height 56, padding
   `sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to the
   end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px `divider`
   inset `sm`. The row whose panel is open fades to `mutedFill(0.8)`, radius 16.
-  The description is typed in the row itself, without a fill.
-- **Entry amount** — 48 in ink whatever the type, currency at 55% `textMuted`.
+  A value typed in the row has no fill. Read-only rows keep the same text and
+  lose the chevron.
+- **Entry amount** — 48 in ink whatever the type, aligned to the start, currency
+  at 55% `textMuted`. Named amounts (`LabelledAmount`): `appHeaderStyle` label,
+  `xs` above it.
 - **Category picker** (`CategoryPickerContent`) — header 56 high, centered
   `titleMedium`, ancestors `textMuted`, back arrow 20. Rows min height 48,
   padding `md`/`sm`, name `bodyLarge`, check 18 `accent`, chevron 16
@@ -265,7 +264,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Entry secondary button** ("Next" beside "Save") — outlined, hairline
   `border`, `text` label in `titleMedium`, height 56, radius 18, at least
   96 wide; "Save" takes the rest and keeps the only green fill.
-- **Type tabs** (`TypeTabs`, transaction entry and Categories) — `labelLarge` w700, selected in ink, the rest
+- **Type tabs** (`TypeTabs`, transaction and recurring entry, Categories) — `labelLarge` w700, selected in ink, the rest
   `textMuted` (color fades in `animFast`); `smMd` vertical padding as touch
   target.
 - **`ThinProgressBar`** (`thin_progress_bar.dart`) — 6px tall, track

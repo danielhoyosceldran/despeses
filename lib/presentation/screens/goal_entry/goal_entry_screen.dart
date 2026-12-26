@@ -1,11 +1,10 @@
 import 'dart:developer' as developer;
 
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/haptics/haptics.dart';
 import '../../../core/i18n/display_name.dart';
 import '../../../core/i18n/translations.dart';
@@ -14,13 +13,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/savings_goal_repository.dart';
 import '../../widgets/amount_input_field.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/bottom_action_panel.dart';
 import '../../widgets/drag_up_fab.dart';
+import '../../widgets/entry_scaffold.dart';
+import '../../widgets/field_row.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
-import '../../widgets/swipe_down_to_close.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 
 /// Create/edit a savings goal (feature 3.14). Reuses the budget entry pattern
@@ -53,6 +51,10 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
   String? _openPanel;
   Widget? _panelContent;
 
+  /// Locates each field row, to keep the one being filled in view.
+  final _categoryRow = GlobalKey();
+  final _deadlineRow = GlobalKey();
+
   /// Field values as hydrated/initialized; closing with different values asks
   /// before discarding them.
   late List<Object?> _initialSnapshot;
@@ -68,6 +70,9 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
       SheetOpening.whenOpened(context, _openAmountPanel);
     }
     _initialSnapshot = _snapshot();
+    _nameController.addListener(() {
+      if (_showMissing) setState(() {});
+    });
     _nameFocus.addListener(() {
       if (_nameFocus.hasFocus && _openPanel != null) _closePanel();
     });
@@ -171,18 +176,34 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
     });
   }
 
-  bool get _canSave {
-    if (_nameController.text.trim().isEmpty) return false;
-    if (_targetCents <= 0) return false;
-    if (_isEdit) return true;
-    return _categoryId != null;
+  /// Set once a save was attempted with fields missing: they are listed above
+  /// the button until filled.
+  bool _showMissing = false;
+
+  String? _missing(Translations? t) => EntryScaffold.missing(t, [
+        if (_targetCents <= 0) t?.t('goals.target') ?? 'Target',
+        if (_nameController.text.trim().isEmpty) t?.t('common.name') ?? 'Name',
+        if (_categoryId == null) t?.t('goals.category') ?? 'Savings category',
+      ]);
+
+  void _showWhatIsMissing() {
+    ref.read(hapticsProvider).medium();
+    setState(() => _showMissing = true);
+    if (_targetCents <= 0) {
+      _openAmountPanel();
+    } else if (_nameController.text.trim().isEmpty) {
+      _nameFocus.requestFocus();
+    } else {
+      _openCategoryPanel();
+    }
   }
 
   bool _saving = false;
 
   Future<void> _save() async {
-    if (!_canSave || _saving) return;
-    _saving = true;
+    if (_saving) return;
+    if (_missing(null) != null) return _showWhatIsMissing();
+    setState(() => _saving = true);
     try {
       await _doSave();
     } on GoalCategoryInUseException catch (e) {
@@ -203,7 +224,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
         showAppToast(context, t?.t('common.error_save') ?? 'Could not save.', variant: ToastVariant.error);
       }
     } finally {
-      if (mounted) _saving = false;
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -241,143 +262,62 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
     }
   }
 
-  Widget _sectionLabel(String text) =>
-      Text(text, style: appHeaderStyle(context.appColors));
-
-  Widget _fieldTile({
-    required String text,
-    required bool isPlaceholder,
-    VoidCallback? onTap,
-    VoidCallback? onClear,
-  }) {
-    final colors = context.appColors;
-    final disabled = onTap == null;
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -2),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      title: Text(
-        text,
-        style: TextStyle(
-          color: disabled ? colors.textDisabled : (isPlaceholder ? colors.textMuted : colors.text),
-        ),
-      ),
-      trailing: onClear != null
-          ? IconButton(icon: Icon(LucideIcons.x300, size: 16, color: colors.textMuted), onPressed: onClear)
-          : Icon(LucideIcons.chevronRight300, size: 18, color: disabled ? colors.textDisabled : colors.accent),
-      onTap: onTap,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final translations = ref.watch(translationsProvider).asData?.value;
     final currency = ref.watch(profileStreamProvider).asData?.value.currency ?? 'EUR';
-    final colors = context.appColors;
 
-    return UnsavedChangesGuard(
+    return EntryScaffold(
       overlayMode: widget.onClose != null,
       onRequestClose: _requestClose,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(icon: const Icon(LucideIcons.chevronDown300), onPressed: _requestClose),
-          title: Text(_isEdit
-              ? (translations?.t('goals.edit') ?? 'Edit goal')
-              : (translations?.t('goals.new') ?? 'New goal')),
+      translations: translations,
+      title: _isEdit ? (translations?.t('goals.edit') ?? 'Edit goal') : (translations?.t('goals.new') ?? 'New goal'),
+      problem: _showMissing ? _missing(translations) : null,
+      onSave: _saving ? null : _save,
+      panel: _panelContent,
+      tallPanel: _openPanel == 'deadline',
+      activeRow: switch (_openPanel) { 'category' => _categoryRow, 'deadline' => _deadlineRow, _ => null },
+      children: [
+        LabelledAmount(
+          label: translations?.t('goals.target') ?? 'Target',
+          child: AmountInputField(
+            amountCents: _targetCents,
+            focusNode: _amountFocus,
+            currency: currency,
+            fontSize: 48,
+            onAmountChanged: (v) => setState(() => _targetCents = v),
+            onSubmitted: () => _nameFocus.requestFocus(),
+          ),
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: SwipeDownToClose(
-                onClose: _requestClose,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-                  children: [
-                    Center(child: Text((translations?.t('goals.target') ?? 'Target'), style: appHeaderStyle(colors))),
-                    const SizedBox(height: AppSpacing.sm),
-                    Center(
-                      child: AmountInputField(
-                        amountCents: _targetCents,
-                        focusNode: _amountFocus,
-                        currency: currency,
-                        color: colors.text,
-                        onAmountChanged: (v) => setState(() => _targetCents = v),
-                        onSubmitted: () => _nameFocus.requestFocus(),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    TextField(
-                      controller: _nameController,
-                      focusNode: _nameFocus,
-                      decoration: InputDecoration(labelText: translations?.t('common.name') ?? 'Name'),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _sectionLabel(translations?.t('goals.category') ?? 'Savings category'),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppCard(
-                      clip: true,
-                      padding: EdgeInsets.zero,
-                      child: _fieldTile(
-                        text: _categoryLabel ?? (translations?.t('goals.select_category') ?? 'Select category'),
-                        isPlaceholder: _categoryLabel == null,
-                        // Category is locked in edit mode.
-                        onTap: _isEdit ? null : _openCategoryPanel,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _sectionLabel(translations?.t('goals.deadline') ?? 'Deadline'),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppCard(
-                      clip: true,
-                      padding: EdgeInsets.zero,
-                      child: _fieldTile(
-                        text: _deadline == null
-                            ? (translations?.t('goals.no_deadline') ?? 'No deadline')
-                            : DateFormat.yMMMd().format(_deadline!),
-                        isPlaceholder: _deadline == null,
-                        onTap: _openDeadlinePanel,
-                        onClear: _deadline == null ? null : () => setState(() => _deadline = null),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_openPanel != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-                child: SizedBox(width: double.infinity, child: _saveButton(translations)),
-              ),
-            BottomActionPanel(
-              isOpen: _openPanel != null,
-              maxHeight: switch (_openPanel) {
-                    'deadline' => 380,
-                    _ => 340,
-                  } +
-                  MediaQuery.of(context).padding.bottom,
-              child: _panelContent,
-            ),
-            if (_openPanel == null)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SizedBox(width: double.infinity, child: _saveButton(translations)),
-                ),
-              ),
-          ],
-        ),
-      ),
+        const SizedBox(height: AppSpacing.lg),
+        FieldRows([
+          TextFieldRow(
+            label: translations?.t('common.name') ?? 'Name',
+            controller: _nameController,
+            focusNode: _nameFocus,
+          ),
+          FieldRow(
+            key: _categoryRow,
+            label: translations?.t('goals.category') ?? 'Savings category',
+            value: _categoryLabel,
+            inset: AppSpacing.sm,
+            active: _openPanel == 'category',
+            // Locked once the goal exists.
+            onTap: _isEdit ? null : _openCategoryPanel,
+          ),
+          FieldRow(
+            key: _deadlineRow,
+            label: translations?.t('goals.deadline') ?? 'Deadline',
+            value: _deadline == null ? null : formatMediumDate(_deadline!),
+            placeholder: translations?.t('goals.no_deadline') ?? 'No deadline',
+            clearLabel: translations?.t('common.delete') ?? 'Delete',
+            onClear: () => setState(() => _deadline = null),
+            inset: AppSpacing.sm,
+            active: _openPanel == 'deadline',
+            onTap: _openDeadlinePanel,
+          ),
+        ]),
+      ],
     );
   }
-
-  Widget _saveButton(Translations? translations) => ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _nameController,
-        builder: (context, _, _) => FilledButton(
-          onPressed: (_canSave && !_saving) ? _save : null,
-          child: Text(translations?.t('common.save') ?? 'Save'),
-        ),
-      );
 }

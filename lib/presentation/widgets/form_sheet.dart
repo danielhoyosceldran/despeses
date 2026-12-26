@@ -118,7 +118,7 @@ class FormSheetField extends StatelessWidget {
             minLines: 1,
             maxLines: maxLines,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(counterText: '', fillColor: context.appColors.mutedFill(0.6)),
+            decoration: const InputDecoration(counterText: ''),
           ),
         ),
       ],

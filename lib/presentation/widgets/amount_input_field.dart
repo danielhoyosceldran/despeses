@@ -136,3 +136,24 @@ class _AmountInputFieldState extends State<AmountInputField> {
     );
   }
 }
+
+/// An amount that needs a name: the limit of a budget, the target of a goal.
+class LabelledAmount extends StatelessWidget {
+  const LabelledAmount({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: appHeaderStyle(context.appColors)),
+            const SizedBox(height: AppSpacing.xs),
+            child,
+          ],
+        ),
+      );
+}

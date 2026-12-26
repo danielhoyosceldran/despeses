@@ -1,6 +1,5 @@
 import 'dart:developer' as developer;
 
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,13 +19,13 @@ import '../../../domain/repositories/recurring_repository.dart';
 import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/bottom_action_panel.dart';
 import '../../widgets/drag_up_fab.dart';
+import '../../widgets/entry_scaffold.dart';
+import '../../widgets/field_row.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/expense_link_picker.dart';
 import '../../widgets/simple_picker_sheet.dart';
-import '../../widgets/swipe_down_to_close.dart';
 import '../../widgets/tag_picker_sheet.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 import '../../widgets/type_tabs.dart';
@@ -308,19 +307,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     }
   }
 
-  /// Scrolls the row of the open panel into view, above the panel.
-  void _revealActiveRow() {
-    final rowContext = _rowKeys[_openPanel]?.currentContext;
-    if (!mounted || rowContext == null) return;
-    for (final policy in const [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      Scrollable.ensureVisible(rowContext,
-          duration: AppDimens.animFast, curve: AppDimens.animCurve, alignmentPolicy: policy);
-    }
-  }
-
   /// Opening a bottom panel must drop any text-field focus so the OS keyboard
   /// hides (otherwise it stacks on top of the panel).
   void _dismissKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
@@ -398,12 +384,6 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       .replaceAll('{{path}}', '${translations.t('nav.settings')} › ${translations.t('settings_nav.$section')}');
 
   Future<void> _openStep(String step) async {
-    await _showStepPanel(step);
-    // Already open from the previous step: it won't report opening again.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealActiveRow());
-  }
-
-  Future<void> _showStepPanel(String step) async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
     _dismissKeyboard();
@@ -708,122 +688,37 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     final translations = translationsAsync.asData?.value;
     final profileAsync = ref.watch(profileStreamProvider);
     final currency = profileAsync.asData?.value.currency ?? 'EUR';
-    final colors = context.appColors;
-    final semantic = context.semanticColors;
 
     if (_loadingExisting) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    return UnsavedChangesGuard(
+    final step = _openPanel;
+    final missing = [for (final field in _missingFields) _requiredFieldLabel(translations, field)];
+    return EntryScaffold(
       overlayMode: widget.onClose != null,
       onRequestClose: _requestClose,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(LucideIcons.chevronDown300),
-            onPressed: _requestClose,
-          ),
-          actions: [
-            TextButton(
-              onPressed: _openDatePanel,
-              child: Text(
-                _dateLabel(translations),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
+      translations: translations,
+      actions: [
+        TextButton(
+          onPressed: _openDatePanel,
+          child: Text(_dateLabel(translations), style: Theme.of(context).textTheme.labelLarge),
         ),
-        body: Column(
-          children: [
-            Expanded(child: _buildFieldsView(translations, colors, currency)),
-            _missingHint(translations, semantic),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-              child: Row(
-                children: [
-                  Expanded(child: _saveButton(translations)),
-                  AnimatedSize(
-                    duration: AppDimens.animFast,
-                    curve: AppDimens.animCurve,
-                    alignment: Alignment.centerLeft,
-                    child: _stepsWithNextButton.contains(_openPanel)
-                        ? Padding(
-                            padding: const EdgeInsets.only(left: AppSpacing.sm),
-                            child: _nextButton(translations, colors),
-                          )
-                        : const SizedBox(height: AppDimens.buttonHeight),
-                  ),
-                ],
-              ),
-            ),
-            BottomActionPanel(
-              isOpen: _openPanel != null,
-              maxHeight: switch (_openPanel) {
-                    'date' => 380,
-                    _ => 340,
-                  } +
-                  // Not `padding`: that one changes while the keyboard moves.
-                  MediaQuery.viewPaddingOf(context).bottom,
-              onOpened: _revealActiveRow,
-              child: _panelContent,
-            ),
-            // The open panel covers the system bar's inset by itself.
-            AnimatedContainer(
-              duration: AppDimens.animNormal,
-              curve: AppDimens.animCurve,
-              height: _openPanel == null ? MediaQuery.paddingOf(context).bottom : 0,
-            ),
-          ],
-        ),
-      ),
+        const SizedBox(width: AppSpacing.sm),
+      ],
+      problem: _showMissing ? EntryScaffold.missing(translations, missing) : null,
+      onSave: _saving ? null : _save,
+      onNext: _stepsWithNextButton.contains(step) ? () => _openNextStep(step!, requested: true) : null,
+      panel: _panelContent,
+      tallPanel: step == 'date',
+      activeRow: _rowKeys[step],
+      children: _buildFields(translations, currency),
     );
   }
-
-  /// Always enabled: pressing it with required fields empty lists them and
-  /// opens the first one.
-  Widget _saveButton(Translations? translations) => FilledButton(
-        onPressed: _saving ? null : _save,
-        child: Text(translations?.t('common.save') ?? 'Save'),
-      );
 
   /// Steps that picking an item doesn't always lead out of: the multi-select
   /// ones, and the optional ones that can be passed over.
   static const _stepsWithNextButton = {'tags', 'event', 'project', 'refundLinks'};
-
-  /// Opens the next field. Secondary: "Save" stays the main action.
-  Widget _nextButton(Translations? translations, AppColors colors) => OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.text,
-          minimumSize: const Size(AppSpacing.xxl * 2, AppDimens.buttonHeight),
-          side: BorderSide(color: colors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.radiusButton)),
-          textStyle: Theme.of(context).textTheme.titleMedium,
-        ),
-        onPressed: () {
-          final step = _openPanel;
-          if (step != null) _openNextStep(step, requested: true);
-        },
-        child: Text(translations?.t('common.next') ?? 'Next'),
-      );
-
-  Widget _missingHint(Translations? translations, AppSemanticColors semantic) {
-    final missing = _missingFields;
-    if (!_showMissing || missing.isEmpty) return const SizedBox.shrink();
-    final names = missing.map((field) => _requiredFieldLabel(translations, field)).join(', ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          (translations?.t('expenses.missing_fields') ?? 'Missing: {{fields}}').replaceAll('{{fields}}', names),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: semantic.expense),
-        ),
-      ),
-    );
-  }
 
   String _requiredFieldLabel(Translations? translations, String field) => switch (field) {
         'amount' => translations?.t('expenses.amount') ?? 'Amount',
@@ -831,90 +726,68 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         _ => translations?.t('expenses.payment_method') ?? 'Payment method',
       };
 
-  Widget _buildFieldsView(
-    Translations? translations,
-    AppColors colors,
-    String currency,
-  ) {
+  List<Widget> _buildFields(Translations? translations, String currency) {
     final labels = _labels;
-    return SwipeDownToClose(
-          onClose: _requestClose,
-          child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-          children: [
-            TypeTabs(selected: _type, onSelected: _selectType, translations: translations),
-            const SizedBox(height: AppSpacing.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AmountInputField(
-                  amountCents: _amountCents,
-                  focusNode: _amountFocus,
-                  currency: currency,
-                  fontSize: 48,
-                  onAmountChanged: (v) => setState(() => _amountCents = v),
-                  onSubmitted: () => _openNextStep('amount'),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _descriptionRow(translations, colors),
-            _rowDivider(colors),
-            _fieldTile('category', translations?.t('expenses.category') ?? 'Category', labels.category),
-            _rowDivider(colors),
-            _fieldTile('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
-            _rowDivider(colors),
-            _fieldTile('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
-            if (_canLinkExpenses) ...[
-              _rowDivider(colors),
-              _fieldTile(
-                'refundLinks',
-                translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
-                _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
-              ),
-            ],
-            _rowDivider(colors),
-            if (!_showsMore)
-              _row(
-                onTap: () => setState(() => _showsMore = true),
-                children: [
-                  Expanded(
-                    child: Text(
-                      translations?.t('expenses.more_fields') ?? 'Event, project and notes',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
-                    ),
-                  ),
-                  Icon(LucideIcons.chevronDown300, size: 16, color: colors.textMuted),
-                ],
-              )
-            else ...[
-              _fieldTile('event', translations?.t('expenses.event') ?? 'Event', labels.event),
-              _rowDivider(colors),
-              _fieldTile('project', translations?.t('expenses.project') ?? 'Project', labels.project),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _notesController,
-                focusNode: _notesFocus,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: translations?.t('expenses.notes') ?? 'Notes',
-                  // Floating, it would straddle the borderless field's edge.
-                  floatingLabelBehavior: FloatingLabelBehavior.never,
-                  alignLabelWithHint: true,
-                  counterText: '',
-                ),
-              ),
-            ],
-            if (_type == 'expense' && _linkedRefunds.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              _buildLinkedRefunds(translations, colors, currency),
-            ],
-          ],
+    return [
+      TypeTabs(selected: _type, onSelected: _selectType, translations: translations),
+      const SizedBox(height: AppSpacing.md),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AmountInputField(
+            amountCents: _amountCents,
+            focusNode: _amountFocus,
+            currency: currency,
+            fontSize: 48,
+            onAmountChanged: (v) => setState(() => _amountCents = v),
+            onSubmitted: () => _openNextStep('amount'),
           ),
-        );
+        ),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      FieldRows([
+        TextFieldRow(
+          fieldKey: const Key('description-field'),
+          label: translations?.t('common.description') ?? 'Description',
+          placeholder: translations?.t('common.optional') ?? 'Optional',
+          controller: _descriptionController,
+          focusNode: _descriptionFocus,
+          textInputAction: TextInputAction.next,
+          onSubmitted: () => _openNextStep('description'),
+        ),
+        _fieldRow('category', translations?.t('expenses.category') ?? 'Category', labels.category),
+        _fieldRow('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
+        _fieldRow('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
+        if (_canLinkExpenses)
+          _fieldRow(
+            'refundLinks',
+            translations?.t('expenses.linked_expenses') ?? 'Linked expenses',
+            _linkedExpenseIds.isEmpty ? null : '${_linkedExpenseIds.length}',
+          ),
+        if (!_showsMore)
+          MoreFieldsRow(
+            label: translations?.t('expenses.more_fields') ?? 'Event, project and notes',
+            onTap: () => setState(() => _showsMore = true),
+          )
+        else ...[
+          _fieldRow('event', translations?.t('expenses.event') ?? 'Event', labels.event),
+          _fieldRow('project', translations?.t('expenses.project') ?? 'Project', labels.project),
+        ],
+      ]),
+      if (_showsMore) ...[
+        const SizedBox(height: AppSpacing.md),
+        NotesField(
+          label: translations?.t('expenses.notes') ?? 'Notes',
+          controller: _notesController,
+          focusNode: _notesFocus,
+        ),
+      ],
+      if (_type == 'expense' && _linkedRefunds.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.md),
+        _buildLinkedRefunds(translations, context.appColors, currency),
+      ],
+    ];
   }
 
   /// Read-only summary of the refunds linked to this expense (BL-071): the
@@ -951,97 +824,15 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     );
   }
 
-  Widget _rowDivider(AppColors colors) =>
-      Divider(height: 1, indent: AppSpacing.sm, endIndent: AppSpacing.sm, color: colors.divider);
-
-  /// One line of the form. [active] tints it: its panel is open.
-  Widget _row({Key? key, VoidCallback? onTap, bool active = false, required List<Widget> children}) {
-    final radius = BorderRadius.circular(AppDimens.radiusCard);
-    return InkWell(
-      key: key,
-      onTap: onTap,
-      borderRadius: radius,
-      child: AnimatedContainer(
-        duration: AppDimens.animFast,
-        curve: AppDimens.animCurve,
-        decoration: BoxDecoration(color: context.appColors.mutedFill(active ? 0.8 : 0), borderRadius: radius),
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Row(children: children),
-      ),
-    );
-  }
-
-  /// Typed in place, unlike the rows that open a panel.
-  Widget _descriptionRow(Translations? translations, AppColors colors) {
-    final textTheme = Theme.of(context).textTheme;
-    return _row(
-      onTap: _descriptionFocus.requestFocus,
-      children: [
-        // The field carries the name for screen readers.
-        ExcludeSemantics(
-          child: Text(
-            translations?.t('common.description') ?? 'Description',
-            style: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Semantics(
-            label: translations?.t('common.description') ?? 'Description',
-            child: TextField(
-              key: const Key('description-field'),
-              controller: _descriptionController,
-              focusNode: _descriptionFocus,
-              maxLength: 300,
-              textAlign: TextAlign.end,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _openNextStep('description'),
-              style: textTheme.labelLarge,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: translations?.t('common.optional') ?? 'Optional',
-                hintStyle: textTheme.bodyMedium?.copyWith(color: colors.textMuted),
-                counterText: '',
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Tappable field row: quiet label left, picked value right. The label stays
-  /// once there is a value, so the row still says what it holds.
-  Widget _fieldTile(String step, String label, String? value) {
-    final colors = context.appColors;
-    final textTheme = Theme.of(context).textTheme;
-    return _row(
-      key: _rowKeys.putIfAbsent(step, GlobalKey.new),
-      onTap: () => _openStep(step),
-      active: _openPanel == step,
-      children: [
-        Text(label, style: textTheme.bodyMedium?.copyWith(color: colors.textMuted)),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            value ?? '',
-            textAlign: TextAlign.end,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.labelLarge,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),
-      ],
-    );
-  }
+  /// Row that opens the panel of [step].
+  Widget _fieldRow(String step, String label, String? value) => FieldRow(
+        key: _rowKeys.putIfAbsent(step, GlobalKey.new),
+        label: label,
+        value: value,
+        inset: AppSpacing.sm,
+        active: _openPanel == step,
+        onTap: () => _openStep(step),
+      );
 
   /// "Today, 25 Dec"; the weekday instead on other days, and the year when it
   /// isn't the current one.

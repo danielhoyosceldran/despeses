@@ -11,9 +11,6 @@ class AppDimens {
   /// Large panels: analytics card, settings card (`rounded-3xl`).
   static const radiusPanel = 24.0;
 
-  /// Budget card, slightly tighter than the rest (`rounded-xl`).
-  static const radiusBudget = 12.0;
-
   /// Top corners of bottom sheets (`rounded-t-[2.5rem]`).
   static const radiusSheet = 40.0;
   static const radiusPill = 100.0;

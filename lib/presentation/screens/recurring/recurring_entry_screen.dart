@@ -1,11 +1,10 @@
 import 'dart:developer' as developer;
 
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/format/date.dart';
 import '../../../core/haptics/haptics.dart';
 import '../../../core/i18n/display_name.dart';
 import '../../../core/i18n/translations.dart';
@@ -13,15 +12,15 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/amount_input_field.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/bottom_action_panel.dart';
 import '../../widgets/drag_up_fab.dart';
+import '../../widgets/entry_scaffold.dart';
+import '../../widgets/field_row.dart';
 import '../../widgets/calendar_panel.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/simple_picker_sheet.dart';
-import '../../widgets/swipe_down_to_close.dart';
 import '../../widgets/tag_picker_sheet.dart';
+import '../../widgets/type_tabs.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 
 /// Create/edit a recurring-transaction template (feature 3.13). Reuses the
@@ -70,12 +69,22 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
   Widget? _panelContent;
   GlobalKey<TagPickerContentState>? _tagPickerKey;
 
+  /// Locates each field row, to keep the one being filled in view.
+  final Map<String, GlobalKey> _rowKeys = {};
+
+  /// Whether event, project and notes have their own rows, instead of the one
+  /// that stands for them. Once shown they stay.
+  bool _showsMore = false;
+
   @override
   void initState() {
     super.initState();
     _descriptionFocus.addListener(_dismissPanelOnTextFocus);
     _notesFocus.addListener(_dismissPanelOnTextFocus);
     _amountFocus.addListener(_dismissPanelOnTextFocus);
+    _descriptionController.addListener(() {
+      if (_showProblem) setState(() {});
+    });
     if (widget.recurring != null) {
       _hydrate(widget.recurring!);
     } else {
@@ -137,6 +146,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
       _projectId = r.projectId;
       _descriptionController.text = r.description ?? '';
       _notesController.text = r.notes ?? '';
+      _showsMore = _eventId != null || _projectId != null || _notesController.text.isNotEmpty;
     });
     final tagIds = await ref.read(recurringRepositoryProvider).tagIdsOf(r.id);
     if (mounted) {
@@ -203,6 +213,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
     if (afterStep == 'tags' && (await cache.events()).isNotEmpty) return _openStep('event');
     if (afterStep != 'project' && (await cache.projects()).isNotEmpty) return _openStep('project');
     if (!mounted) return;
+    _showsMore = true;
     _closePanel();
     _notesFocus.requestFocus();
   }
@@ -221,10 +232,28 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
     if (!mounted) return;
     _dismissKeyboard();
     switch (step) {
+      case 'frequency':
+        setState(() {
+          _openPanel = 'frequency';
+          _panelContent = SimplePickerContent<String>(
+            title: translations.t('recurring.schedule'),
+            items: const ['monthly', 'weekly', 'yearly'],
+            labelOf: (f) => translations.t('recurring.freq_$f'),
+            isSelected: (f) => f == _frequency,
+            onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
+              setState(() => _frequency = selected);
+              _closePanel();
+            },
+          );
+        });
+      case 'startDate' || 'endDate':
+        _openDatePanel(isEnd: step == 'endDate');
       case 'category':
         setState(() {
           _openPanel = 'category';
           _panelContent = CategoryPickerContent(
+            key: ValueKey(_type),
             repository: ref.read(categoryRepositoryProvider),
             translations: translations,
             type: _type,
@@ -267,7 +296,10 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
             tags: tags,
             initialSelectedIds: _tagIds,
             translations: translations,
-            onChanged: (selected) => setState(() => _tagIds = selected),
+            onChanged: (selected) {
+              setState(() => _tagIds = selected);
+              _refreshLabels();
+            },
             onDone: (selected) {
               ref.read(hapticsProvider).selection();
               setState(() => _tagIds = selected);
@@ -279,6 +311,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
         final events = await ref.read(referenceDataCacheProvider).events();
         if (!mounted) return;
         setState(() {
+          _showsMore = true;
           _openPanel = 'event';
           _panelContent = SimplePickerContent<Event>(
             title: translations.t('expenses.event'),
@@ -296,6 +329,7 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
         final projects = await ref.read(referenceDataCacheProvider).projects();
         if (!mounted) return;
         setState(() {
+          _showsMore = true;
           _openPanel = 'project';
           _panelContent = SimplePickerContent<Project>(
             title: translations.t('expenses.project'),
@@ -312,15 +346,38 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
     }
   }
 
-  bool get _canSave =>
-      _amountCents > 0 &&
-      _descriptionController.text.trim().isNotEmpty &&
-      (_endDate == null || !_endDate!.isBefore(_startDate));
+  bool get _endsBeforeStart => _endDate != null && _endDate!.isBefore(DateUtils.dateOnly(_startDate));
+
+  /// Set once a save was attempted that couldn't go through: what is wrong
+  /// shows above the button until it is fixed.
+  bool _showProblem = false;
+
+  String? _problem(Translations? t) {
+    final missing = EntryScaffold.missing(t, [
+      if (_amountCents <= 0) t?.t('expenses.amount') ?? 'Amount',
+      if (_descriptionController.text.trim().isEmpty) t?.t('common.description') ?? 'Description',
+    ]);
+    if (missing != null) return missing;
+    return _endsBeforeStart ? t?.t('recurring.ends_before_start') ?? 'It ends before it starts.' : null;
+  }
+
+  void _showWhatIsWrong() {
+    ref.read(hapticsProvider).medium();
+    setState(() => _showProblem = true);
+    if (_amountCents <= 0) {
+      _openAmountPanel();
+    } else if (_descriptionController.text.trim().isEmpty) {
+      _descriptionFocus.requestFocus();
+    } else {
+      _openStep('endDate');
+    }
+  }
 
   bool _saving = false;
 
   Future<void> _save() async {
-    if (!_canSave || _saving) return;
+    if (_saving) return;
+    if (_problem(null) != null) return _showWhatIsWrong();
     setState(() => _saving = true);
     try {
       await _doSave();
@@ -398,310 +455,108 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
     }
   }
 
-  Color _typeColor(AppSemanticColors semantic) {
-    switch (_type) {
-      case 'income':
-        return semantic.income;
-      case 'refund':
-        return semantic.refund;
-      case 'ahorro':
-        return semantic.savings;
-      default:
-        return semantic.expense;
-    }
-  }
-
-  Widget _sectionLabel(String text) =>
-      Text(text, style: appHeaderStyle(context.appColors));
-
   @override
   Widget build(BuildContext context) {
     final translations = ref.watch(translationsProvider).asData?.value;
     final currency = ref.watch(profileStreamProvider).asData?.value.currency ?? 'EUR';
-    final colors = context.appColors;
-    final semantic = context.semanticColors;
+    final step = _openPanel;
 
-    return UnsavedChangesGuard(
+    return EntryScaffold(
       overlayMode: widget.onClose != null,
       onRequestClose: _requestClose,
-      child: Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
-          leading: IconButton(icon: const Icon(LucideIcons.chevronDown300), onPressed: _requestClose),
-          title: Text(_isEdit
-              ? (translations?.t('recurring.edit') ?? 'Edit recurring')
-              : (translations?.t('recurring.new') ?? 'New recurring')),
-        ),
-        body: Column(
-          children: [
-            Expanded(
-              child: SwipeDownToClose(
-                onClose: _requestClose,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-                  children: [
-                    _buildTypeSelector(translations, colors, semantic),
-                    const SizedBox(height: AppSpacing.lg),
-                    Center(
-                      child: AmountInputField(
-                        amountCents: _amountCents,
-                        focusNode: _amountFocus,
-                        currency: currency,
-                        color: _typeColor(semantic),
-                        onAmountChanged: (v) => setState(() => _amountCents = v),
-                        onSubmitted: () => _descriptionFocus.requestFocus(),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    TextField(
-                      controller: _descriptionController,
-                      focusNode: _descriptionFocus,
-                      maxLength: 300,
-                      decoration: InputDecoration(
-                        labelText: translations?.t('common.description') ?? 'Description',
-                        counterText: '',
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    // Schedule
-                    _sectionLabel(translations?.t('recurring.schedule') ?? 'Schedule'),
-                    const SizedBox(height: AppSpacing.sm),
-                    SegmentedButton<String>(
-                      segments: [
-                        ButtonSegment(value: 'monthly', label: Text(translations?.t('recurring.freq_monthly') ?? 'Monthly')),
-                        ButtonSegment(value: 'weekly', label: Text(translations?.t('recurring.freq_weekly') ?? 'Weekly')),
-                        ButtonSegment(value: 'yearly', label: Text(translations?.t('recurring.freq_yearly') ?? 'Yearly')),
-                      ],
-                      selected: {_frequency},
-                      onSelectionChanged: (s) => setState(() => _frequency = s.first),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppCard(
-                      clip: true,
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          _fieldTile(
-                            leading: translations?.t('recurring.starts') ?? 'Starts',
-                            text: DateFormat.yMMMd().format(_startDate),
-                            isPlaceholder: false,
-                            onTap: () => _openDatePanel(isEnd: false),
-                          ),
-                          Divider(height: 1, color: colors.divider),
-                          _fieldTile(
-                            leading: translations?.t('recurring.ends') ?? 'Ends',
-                            text: _endDate == null
-                                ? (translations?.t('recurring.no_end') ?? 'No end date')
-                                : DateFormat.yMMMd().format(_endDate!),
-                            isPlaceholder: _endDate == null,
-                            onTap: () => _openDatePanel(isEnd: true),
-                            onClear: _endDate == null ? null : () => setState(() => _endDate = null),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    // Details
-                    _sectionLabel(translations?.t('recurring.details') ?? 'Details'),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppCard(
-                      clip: true,
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          _fieldTile(
-                            text: _labels.category ?? (translations?.t('expenses.category') ?? 'Category'),
-                            isPlaceholder: _labels.category == null,
-                            onTap: () => _openStep('category'),
-                          ),
-                          Divider(height: 1, color: colors.divider),
-                          _fieldTile(
-                            text: _labels.paymentMethod ?? (translations?.t('expenses.payment_method') ?? 'Payment method'),
-                            isPlaceholder: _labels.paymentMethod == null,
-                            onTap: () => _openStep('paymentMethod'),
-                          ),
-                          Divider(height: 1, color: colors.divider),
-                          _fieldTile(
-                            text: _tagIds.isEmpty
-                                ? (translations?.t('expenses.tags') ?? 'Tags')
-                                : (translations?.t('expenses.selected_count').replaceAll('{{count}}', '${_tagIds.length}') ??
-                                    '${_tagIds.length} selected'),
-                            isPlaceholder: _tagIds.isEmpty,
-                            onTap: () => _openStep('tags'),
-                          ),
-                          Divider(height: 1, color: colors.divider),
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child: _fieldTile(
-                                    text: _labels.event ?? (translations?.t('expenses.event') ?? 'Event'),
-                                    isPlaceholder: _labels.event == null,
-                                    onTap: () => _openStep('event'),
-                                  ),
-                                ),
-                                VerticalDivider(width: 1, color: colors.divider),
-                                Expanded(
-                                  child: _fieldTile(
-                                    text: _labels.project ?? (translations?.t('expenses.project') ?? 'Project'),
-                                    isPlaceholder: _labels.project == null,
-                                    onTap: () => _openStep('project'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextField(
-                      controller: _notesController,
-                      focusNode: _notesFocus,
-                      maxLength: 1000,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: translations?.t('expenses.notes') ?? 'Notes',
-                        counterText: '',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_openPanel != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-                child: _stepsWithNextButton.contains(_openPanel)
-                    ? Row(
-                        children: [
-                          Expanded(child: _saveButton(translations)),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: () {
-                                final step = _openPanel;
-                                if (step == 'tags') {
-                                  _tagPickerKey?.currentState?.confirm();
-                                } else if (step != null) {
-                                  _openNextStep(step);
-                                }
-                              },
-                              child: Text(translations?.t('common.next') ?? 'Next'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : SizedBox(width: double.infinity, child: _saveButton(translations)),
-              ),
-            BottomActionPanel(
-              isOpen: _openPanel != null,
-              maxHeight: switch (_openPanel) {
-                    'startDate' || 'endDate' => 380,
-                    _ => 340,
-                  } +
-                  MediaQuery.of(context).padding.bottom,
-              child: _panelContent,
-            ),
-            if (_openPanel == null)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SizedBox(width: double.infinity, child: _saveButton(translations)),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _saveButton(Translations? translations) {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _descriptionController,
-      builder: (context, _, _) => FilledButton(
-        onPressed: (_canSave && !_saving) ? _save : null,
-        child: Text(translations?.t('common.save') ?? 'Save'),
-      ),
-    );
-  }
-
-  /// Field row for the detail/schedule cards. Optional [leading] label sits
-  /// muted before the value; [onClear] adds a trailing clear button.
-  Widget _fieldTile({
-    required String text,
-    required bool isPlaceholder,
-    String? leading,
-    VoidCallback? onTap,
-    VoidCallback? onClear,
-  }) {
-    final colors = context.appColors;
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -2),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      title: Row(
-        children: [
-          if (leading != null) ...[
-            Text(leading, style: TextStyle(color: colors.textMuted)),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Expanded(
-            child: Text(
-              text,
-              textAlign: leading != null ? TextAlign.end : TextAlign.start,
-              style: TextStyle(color: isPlaceholder ? colors.textMuted : colors.text),
+      translations: translations,
+      title: _isEdit
+          ? (translations?.t('recurring.edit') ?? 'Edit recurring')
+          : (translations?.t('recurring.new') ?? 'New recurring'),
+      problem: _showProblem ? _problem(translations) : null,
+      onSave: _saving ? null : _save,
+      onNext: _stepsWithNextButton.contains(step)
+          ? () => step == 'tags' ? _tagPickerKey?.currentState?.confirm() : _openNextStep(step!)
+          : null,
+      panel: _panelContent,
+      tallPanel: step == 'startDate' || step == 'endDate',
+      activeRow: _rowKeys[step],
+      children: [
+        TypeTabs(selected: _type, onSelected: _selectType, translations: translations),
+        const SizedBox(height: AppSpacing.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AmountInputField(
+              amountCents: _amountCents,
+              focusNode: _amountFocus,
+              currency: currency,
+              fontSize: 48,
+              onAmountChanged: (v) => setState(() => _amountCents = v),
+              onSubmitted: () => _descriptionFocus.requestFocus(),
             ),
           ),
-        ],
-      ),
-      trailing: onClear != null
-          ? IconButton(
-              icon: Icon(LucideIcons.x300, size: 16, color: colors.textMuted),
-              onPressed: onClear,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        FieldRows([
+          TextFieldRow(
+            label: translations?.t('common.description') ?? 'Description',
+            controller: _descriptionController,
+            focusNode: _descriptionFocus,
+          ),
+          _fieldRow('frequency', translations?.t('recurring.schedule') ?? 'Schedule',
+              translations?.t('recurring.freq_$_frequency') ?? _frequency),
+          _fieldRow('startDate', translations?.t('recurring.starts') ?? 'Starts', formatMediumDate(_startDate)),
+          _fieldRow(
+            'endDate',
+            translations?.t('recurring.ends') ?? 'Ends',
+            _endDate == null ? null : formatMediumDate(_endDate!),
+            placeholder: translations?.t('recurring.no_end') ?? 'No end date',
+            clearLabel: translations?.t('common.delete') ?? 'Delete',
+            onClear: () => setState(() => _endDate = null),
+          ),
+          _fieldRow('category', translations?.t('expenses.category') ?? 'Category', _labels.category),
+          _fieldRow('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method',
+              _labels.paymentMethod),
+          _fieldRow('tags', translations?.t('expenses.tags') ?? 'Tags', _labels.tags),
+          if (!_showsMore)
+            MoreFieldsRow(
+              label: translations?.t('expenses.more_fields') ?? 'Event, project and notes',
+              onTap: () => setState(() => _showsMore = true),
             )
-          : null,
-      onTap: onTap,
-    );
-  }
-
-  Widget _buildTypeSelector(Translations? translations, AppColors colors, AppSemanticColors semantic) {
-    final entries = <(String, String, Color)>[
-      ('expense', translations?.t('expenses.type_expense') ?? 'Expense', semantic.expense),
-      ('income', translations?.t('expenses.type_income') ?? 'Income', semantic.income),
-      ('refund', translations?.t('expenses.type_refund') ?? 'Refund', semantic.refund),
-      ('ahorro', translations?.t('expenses.type_ahorro') ?? 'Savings', semantic.savings),
-    ];
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: Text('|', style: TextStyle(color: colors.divider)),
-            ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _selectType(entries[i].$1),
-            child: Text(
-              entries[i].$2,
-              // Always bold so selecting an entry doesn't shift layout/wrap.
-              style: TextStyle(
-                color: _type == entries[i].$1 ? entries[i].$3 : colors.textMuted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          else ...[
+            _fieldRow('event', translations?.t('expenses.event') ?? 'Event', _labels.event),
+            _fieldRow('project', translations?.t('expenses.project') ?? 'Project', _labels.project),
+          ],
+        ]),
+        if (_showsMore) ...[
+          const SizedBox(height: AppSpacing.md),
+          NotesField(
+            label: translations?.t('expenses.notes') ?? 'Notes',
+            controller: _notesController,
+            focusNode: _notesFocus,
           ),
         ],
       ],
     );
   }
+
+  /// Row that opens the panel of [step].
+  Widget _fieldRow(
+    String step,
+    String label,
+    String? value, {
+    String placeholder = '',
+    String? clearLabel,
+    VoidCallback? onClear,
+  }) =>
+      FieldRow(
+        key: _rowKeys.putIfAbsent(step, GlobalKey.new),
+        label: label,
+        value: value,
+        placeholder: placeholder,
+        clearLabel: clearLabel,
+        onClear: onClear,
+        inset: AppSpacing.sm,
+        active: _openPanel == step,
+        onTap: () => _openStep(step),
+      );
 
   void _selectType(String newType) {
     if (newType == _type) return;
@@ -709,6 +564,8 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
       _type = newType;
       _categoryId = null; // category trees differ per type
     });
+    // An open picker still lists the categories of the previous type.
+    if (_openPanel == 'category') _openStep('category');
     _refreshLabels();
   }
 
@@ -752,20 +609,31 @@ class _RecurringEntryScreenState extends ConsumerState<RecurringEntryScreen> {
       if (match.isNotEmpty) projectLabel = match.first.name;
     }
 
+    String? tagsLabel;
+    if (_tagIds.isNotEmpty) {
+      final selected = _tagIds.toSet();
+      final names = (await cache.tags())
+          .where((t) => selected.contains(t.id))
+          .map((t) => displayNameFor(translations, name: t.name, isDefault: t.isDefault));
+      if (names.isNotEmpty) tagsLabel = names.join(', ');
+    }
+
     return _FieldLabels(
       category: categoryLabel,
       paymentMethod: paymentMethodLabel,
       event: eventLabel,
       project: projectLabel,
+      tags: tagsLabel,
     );
   }
 }
 
 class _FieldLabels {
-  const _FieldLabels({this.category, this.paymentMethod, this.event, this.project});
+  const _FieldLabels({this.category, this.paymentMethod, this.event, this.project, this.tags});
 
   final String? category;
   final String? paymentMethod;
   final String? event;
   final String? project;
+  final String? tags;
 }

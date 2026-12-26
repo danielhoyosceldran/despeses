@@ -33,8 +33,6 @@ class SearchField extends StatelessWidget {
         hintText: hint,
         hintMaxLines: 1,
         isDense: true,
-        filled: true,
-        fillColor: colors.mutedFill(0.6),
         prefixIcon: Icon(LucideIcons.search300, size: 20, color: colors.textMuted),
         prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         suffixIcon: ListenableBuilder(

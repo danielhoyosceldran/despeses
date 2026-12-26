@@ -1,24 +1,25 @@
 import 'dart:developer' as developer;
 
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/format/date.dart';
+import '../../../core/haptics/haptics.dart';
 import '../../../core/i18n/display_name.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/amount_input_field.dart';
-import '../../widgets/app_card.dart';
 import '../../widgets/app_toast.dart';
-import '../../widgets/bottom_action_panel.dart';
 import '../../widgets/drag_up_fab.dart';
+import '../../widgets/entry_scaffold.dart';
+import '../../widgets/field_row.dart';
 import '../../widgets/category_picker_sheet.dart';
 import '../../widgets/month_picker_dialog.dart';
 import '../../widgets/simple_picker_sheet.dart';
-import '../../widgets/swipe_down_to_close.dart';
 import '../../widgets/unsaved_changes_guard.dart';
 
 /// Rich entry for budgets (plan §4), reusing the same amount-field/panel pattern
@@ -65,6 +66,9 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
   String? _openPanel;
   Widget? _panelContent;
 
+  /// Locates each field row, to keep the one being filled in view.
+  final Map<String, GlobalKey> _rowKeys = {};
+
   /// Field values as hydrated/initialized; closing with different values asks
   /// before discarding them.
   late List<Object?> _initialSnapshot;
@@ -81,6 +85,9 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
       SheetOpening.whenOpened(context, _openAmountPanel);
     }
     _initialSnapshot = _snapshot();
+    _nameController.addListener(() {
+      if (_showProblem) setState(() {});
+    });
     // Focusing the name field must dismiss any open bottom panel (month
     // picker) so the OS keyboard doesn't stack on top of it.
     _nameFocus.addListener(() {
@@ -186,6 +193,73 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
     _amountFocus.requestFocus();
   }
 
+  /// What the budget follows; picking it goes on to which one.
+  Future<void> _openDimensionPanel() async {
+    final translations = await ref.read(translationsProvider.future);
+    if (!mounted) return;
+    _dismissKeyboard();
+    setState(() {
+      _openPanel = 'dimension';
+      _panelContent = SimplePickerContent<_Dimension>(
+        key: const ValueKey('dimension'),
+        title: translations.t('budgets.dimension'),
+        items: _Dimension.values,
+        labelOf: (d) => translations.t('budgets.dim_${d.name}'),
+        isSelected: (d) => d == _dimension,
+        onSelected: (selected) {
+          ref.read(hapticsProvider).selection();
+          if (selected != _dimension) _selectDimension(selected);
+          _dimensionValueId == null ? _openDimensionValuePanel() : _closePanel();
+        },
+      );
+    });
+  }
+
+  /// Every month or a range; a range goes on to its months.
+  Future<void> _openTypePanel() async {
+    final translations = await ref.read(translationsProvider.future);
+    if (!mounted) return;
+    _dismissKeyboard();
+    setState(() {
+      _openPanel = 'type';
+      _panelContent = SimplePickerContent<_BudgetType>(
+        key: const ValueKey('type'),
+        title: translations.t('budgets.type'),
+        items: _BudgetType.values,
+        labelOf: (type) => translations.t('budgets.type_${type.name}'),
+        isSelected: (type) => type == _type,
+        onSelected: (selected) {
+          ref.read(hapticsProvider).selection();
+          setState(() => _type = selected);
+          selected == _BudgetType.range && _startsMonth == null ? _openStartsPanel() : _closePanel();
+        },
+      );
+    });
+  }
+
+  void _openStartsPanel() => _openMonthPanel(
+        'starts',
+        initial: _startsMonth,
+        onSelected: (picked) {
+          setState(() => _startsMonth = picked);
+          _endsMonth == null ? _openEndsPanel() : _closePanel();
+        },
+      );
+
+  void _openEndsPanel() => _openMonthPanel(
+        'ends',
+        initial: _endsMonth,
+        onSelected: (picked) {
+          setState(() => _endsMonth = picked);
+          _closePanel();
+        },
+      );
+
+  /// Points to the Manage section that creates what the picker would list.
+  String _emptyPickerMessage(Translations translations, String section) => translations
+      .t('expenses.picker_empty')
+      .replaceAll('{{path}}', '${translations.t('nav.settings')} › ${translations.t('settings_nav.$section')}');
+
   Future<void> _openDimensionValuePanel() async {
     final translations = await ref.read(translationsProvider.future);
     if (!mounted) return;
@@ -203,6 +277,7 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
             allowBranches: true,
             selectedId: _dimensionValueId,
             onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
               setState(() {
                 _dimensionValueId = selected.id;
                 _dimensionValueLabel = displayNameFor(translations, name: selected.name, isDefault: selected.isDefault);
@@ -219,8 +294,11 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
           _panelContent = SimplePickerContent<Tag>(
             title: translations.t('budgets.dim_tag'),
             items: tags,
+            isSelected: (x) => x.id == _dimensionValueId,
+            emptyMessage: _emptyPickerMessage(translations, 'tags'),
             labelOf: (t) => displayNameFor(translations, name: t.name, isDefault: t.isDefault),
             onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
               setState(() {
                 _dimensionValueId = selected.id;
                 _dimensionValueLabel = displayNameFor(translations, name: selected.name, isDefault: selected.isDefault);
@@ -237,8 +315,11 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
           _panelContent = SimplePickerContent<Project>(
             title: translations.t('budgets.dim_project'),
             items: projects,
+            isSelected: (x) => x.id == _dimensionValueId,
+            emptyMessage: _emptyPickerMessage(translations, 'projects'),
             labelOf: (p) => p.name,
             onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
               setState(() {
                 _dimensionValueId = selected.id;
                 _dimensionValueLabel = selected.name;
@@ -256,8 +337,11 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
           _panelContent = SimplePickerContent<Event>(
             title: translations.t('budgets.dim_event'),
             items: events,
+            isSelected: (x) => x.id == _dimensionValueId,
+            emptyMessage: _emptyPickerMessage(translations, 'events'),
             labelOf: (e) => e.name,
             onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
               setState(() {
                 _dimensionValueId = selected.id;
                 _dimensionValueLabel = selected.name;
@@ -278,50 +362,67 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
     _endsMonth = endsAt == null ? null : YearMonth(endsAt.year, endsAt.month);
   }
 
-  void _openMonthPanel({required YearMonth? initial, required ValueChanged<YearMonth> onSelected}) {
+  void _openMonthPanel(String panel, {required YearMonth? initial, required ValueChanged<YearMonth> onSelected}) {
     _dismissKeyboard();
     setState(() {
-      _openPanel = 'month';
+      _openPanel = panel;
       _panelContent = MonthPickerContent(
+        key: ValueKey(panel),
         initial: initial,
         onSelected: (picked) {
+          ref.read(hapticsProvider).selection();
           onSelected(picked);
-          _closePanel();
         },
       );
     });
   }
 
-  bool get _canSave {
-    if (_nameController.text.trim().isEmpty) return false;
-    if (_amountCents <= 0) return false;
-    if (_isEdit) return true;
-    if (_dimensionValueId == null) return false;
-    // Project/event: fixed period from the entity — needs both of its dates.
-    if (_isEntityDimension) return _startsMonth != null && _endsMonth != null;
-    return switch (_type) {
-      _BudgetType.monthly => true,
-      _BudgetType.range => _startsMonth != null && _endsMonth != null,
-    };
+  /// Set once a save was attempted that couldn't go through: what is wrong
+  /// shows above the button until it is fixed.
+  bool _showProblem = false;
+
+  bool get _hasPeriod => _startsMonth != null && _endsMonth != null;
+
+  bool get _isRange => !_isEntityDimension && _type == _BudgetType.range;
+
+  /// A project or event without both dates gives the budget no period.
+  bool get _entityWithoutDates => _isEntityDimension && _dimensionValueId != null && !_hasPeriod;
+
+  String? _problem(Translations? t) {
+    final missing = EntryScaffold.missing(t, [
+      if (_amountCents <= 0) t?.t('budgets.limit') ?? 'Limit',
+      if (_nameController.text.trim().isEmpty) t?.t('common.name') ?? 'Name',
+      if (!_isEdit && _dimensionValueId == null) _dimensionLabel(t),
+      if (!_isEdit && _isRange && _startsMonth == null) t?.t('budgets.starts_month') ?? 'From',
+      if (!_isEdit && _isRange && _endsMonth == null) t?.t('budgets.ends_month') ?? 'Until',
+    ]);
+    if (missing != null) return missing;
+    if (_isEdit || !_entityWithoutDates) return null;
+    return t?.t('budgets.entity_no_dates') ??
+        'This event or project has no start/end dates. Add them first to budget it.';
   }
 
-  /// Save button that re-evaluates [_canSave] on every name keystroke without
-  /// rebuilding the rest of the screen (the name is the only `_canSave` input
-  /// not already held in state).
-  Widget _saveButton(Translations? translations) {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _nameController,
-      builder: (context, _, _) => FilledButton(
-        onPressed: (_canSave && !_saving) ? _save : null,
-        child: Text(translations?.t('common.save') ?? 'Save'),
-      ),
-    );
+  void _showWhatIsWrong() {
+    ref.read(hapticsProvider).medium();
+    setState(() => _showProblem = true);
+    if (_amountCents <= 0) {
+      _openAmountPanel();
+    } else if (_nameController.text.trim().isEmpty) {
+      _nameFocus.requestFocus();
+    } else if (_dimensionValueId == null || _entityWithoutDates) {
+      _openDimensionValuePanel();
+    } else if (_startsMonth == null) {
+      _openStartsPanel();
+    } else {
+      _openEndsPanel();
+    }
   }
 
   bool _saving = false;
 
   Future<void> _save() async {
-    if (!_canSave || _saving) return;
+    if (_saving) return;
+    if (_problem(null) != null) return _showWhatIsWrong();
     setState(() => _saving = true);
     try {
       await _doSave();
@@ -378,9 +479,10 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
     }
   }
 
-  /// Uppercase muted section header (STYLE §2.2 `appHeaderStyle`).
-  Widget _sectionLabel(String text) =>
-      Text(text, style: appHeaderStyle(context.appColors));
+  String _dimensionLabel(Translations? t) => t?.t('budgets.dim_${_dimension.name}') ?? _dimension.name;
+
+  static String? _monthLabel(YearMonth? month) =>
+      month == null ? null : cachedDateFormat(DateFormat.YEAR_ABBR_MONTH).format(DateTime(month.year, month.month));
 
   void _selectDimension(_Dimension d) => setState(() {
         _dimension = d;
@@ -392,260 +494,80 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
         _endsMonth = null;
       });
 
-  /// The dimension picker as a 2×2 grid of toggle cells (plan §4). Locked in
-  /// edit mode — the dimension can't change once the budget exists.
-  Widget _dimensionGrid(Translations? translations, AppColors colors) {
-    final cells = <(_Dimension, String)>[
-      (_Dimension.category, translations?.t('budgets.dim_category') ?? 'Category'),
-      (_Dimension.tag, translations?.t('budgets.dim_tag') ?? 'Tag'),
-      (_Dimension.project, translations?.t('budgets.dim_project') ?? 'Project'),
-      (_Dimension.event, translations?.t('budgets.dim_event') ?? 'Event'),
-    ];
-    Widget cell(int i) => Expanded(child: _trackCell(label: cells[i].$2, selected: _dimension == cells[i].$1, onTap: _isEdit ? null : () => _selectDimension(cells[i].$1)));
-    return Column(
-      children: [
-        Row(children: [cell(0), const SizedBox(width: AppSpacing.sm), cell(1)]),
-        const SizedBox(height: AppSpacing.sm),
-        Row(children: [cell(2), const SizedBox(width: AppSpacing.sm), cell(3)]),
-      ],
-    );
-  }
-
-  Widget _trackCell({required String label, required bool selected, VoidCallback? onTap}) {
-    final colors = context.appColors;
-    final disabled = onTap == null;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppDimens.animFast,
-        curve: AppDimens.animCurve,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? colors.accentFill : colors.surface,
-          borderRadius: BorderRadius.circular(AppDimens.radiusBudget),
-          border: Border.all(color: selected ? colors.accentFill : colors.border),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: disabled ? colors.textDisabled : (selected ? colors.onAccent : colors.text),
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Compact tappable field row for a card group — value or muted placeholder +
-  /// trailing chevron. `onTap: null` renders it disabled (locked in edit mode).
-  Widget _fieldTile({required String text, required bool isPlaceholder, VoidCallback? onTap}) {
-    final colors = context.appColors;
-    final disabled = onTap == null;
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -2),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      title: Text(
-        text,
-        style: TextStyle(
-          color: disabled ? colors.textDisabled : (isPlaceholder ? colors.textMuted : colors.text),
-        ),
-      ),
-      trailing: Icon(LucideIcons.chevronRight300, size: 18, color: disabled ? colors.textDisabled : colors.accent),
-      onTap: onTap,
-    );
-  }
+  /// Row that opens [panel]. What the budget follows and its period are locked
+  /// once it exists: the rows only say them.
+  Widget _fieldRow(String panel, String label, String? value, VoidCallback open, {bool locked = false}) => FieldRow(
+        key: _rowKeys.putIfAbsent(panel, GlobalKey.new),
+        label: label,
+        value: value,
+        inset: AppSpacing.sm,
+        active: _openPanel == panel,
+        onTap: _isEdit || locked ? null : open,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final translationsAsync = ref.watch(translationsProvider);
-    final translations = translationsAsync.asData?.value;
-    final profileAsync = ref.watch(profileStreamProvider);
-    final currency = profileAsync.asData?.value.currency ?? 'EUR';
-    final colors = context.appColors;
+    final translations = ref.watch(translationsProvider).asData?.value;
+    final currency = ref.watch(profileStreamProvider).asData?.value.currency ?? 'EUR';
 
-    return UnsavedChangesGuard(
+    return EntryScaffold(
       overlayMode: widget.onClose != null,
       onRequestClose: _requestClose,
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(icon: const Icon(LucideIcons.chevronDown300), onPressed: _requestClose),
-          title: Text(_isEdit ? (translations?.t('budgets.edit') ?? 'Edit budget') : (translations?.t('budgets.new') ?? 'New budget')),
+      translations: translations,
+      title: _isEdit
+          ? (translations?.t('budgets.edit') ?? 'Edit budget')
+          : (translations?.t('budgets.new') ?? 'New budget'),
+      problem: _showProblem ? _problem(translations) : null,
+      onSave: _saving ? null : _save,
+      panel: _panelContent,
+      tallPanel: _openPanel == 'starts' || _openPanel == 'ends',
+      // Picking a range opens the months before their rows exist.
+      activeRow: _openPanel == null ? null : _rowKeys.putIfAbsent(_openPanel!, GlobalKey.new),
+      children: [
+        LabelledAmount(
+          label: translations?.t('budgets.limit') ?? 'Limit',
+          child: AmountInputField(
+            amountCents: _amountCents,
+            focusNode: _amountFocus,
+            currency: currency,
+            fontSize: 48,
+            onAmountChanged: (v) => setState(() => _amountCents = v),
+            onSubmitted: () => _nameFocus.requestFocus(),
+          ),
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: SwipeDownToClose(
-                onClose: _requestClose,
-                child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-                children: [
-                  // Limit hero — the money value, Clash display, edited with the system keyboard.
-                  Center(child: Text((translations?.t('budgets.limit') ?? 'Limit'), style: appHeaderStyle(colors))),
-                  const SizedBox(height: AppSpacing.sm),
-                  Center(
-                    // Auto-advance chain: amount → name, then stop.
-                    child: AmountInputField(
-                      amountCents: _amountCents,
-                      focusNode: _amountFocus,
-                      currency: currency,
-                      color: colors.text,
-                      onAmountChanged: (v) => setState(() => _amountCents = v),
-                      onSubmitted: () => _nameFocus.requestFocus(),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  // Name — the themed input carries its own filled surface; no
-                  // wrapping card (its border would double up with the input's).
-                  TextField(
-                    controller: _nameController,
-                    focusNode: _nameFocus,
-                    decoration: InputDecoration(labelText: translations?.t('common.name') ?? 'Name'),
-                    // No onChanged/setState here: the only thing a keystroke can
-                    // change is `_canSave`, and the Save buttons listen to the
-                    // controller directly (see `_saveButton`). Rebuilding the
-                    // whole screen per character was R40a.
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  // Tracks (dimension)
-                  _sectionLabel(translations?.t('budgets.dimension') ?? 'Tracks'),
-                  const SizedBox(height: AppSpacing.sm),
-                  _dimensionGrid(translations, colors),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppCard(
-                    clip: true,
-                    padding: EdgeInsets.zero,
-                    child: _fieldTile(
-                      text: _dimensionValueLabel ?? (translations?.t('budgets.select_value') ?? 'Select value'),
-                      isPlaceholder: _dimensionValueLabel == null,
-                      onTap: _isEdit ? null : _openDimensionValuePanel,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  // Period
-                  _sectionLabel(translations?.t('budgets.type') ?? 'Period'),
-                  const SizedBox(height: AppSpacing.sm),
-                  // Project/event budgets: period is fixed to the entity's own
-                  // duration — no type picker, just a read-only summary (or a
-                  // warning if the entity has no start/end dates).
-                  if (_isEntityDimension) ...[
-                    if (_startsMonth != null && _endsMonth != null) ...[
-                      AppCard(
-                        clip: true,
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            _fieldTile(text: '${translations?.t('budgets.starts_month') ?? 'From'}  ·  ${_startsMonth!.key}', isPlaceholder: false),
-                            Divider(height: 1, color: colors.divider),
-                            _fieldTile(text: '${translations?.t('budgets.ends_month') ?? 'Until'}  ·  ${_endsMonth!.key}', isPlaceholder: false),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                        child: Text(
-                          translations?.t('budgets.period_auto_hint') ?? 'Fixed to the event or project duration.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ] else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
-                        child: Text(
-                          _dimensionValueId == null
-                              ? (translations?.t('budgets.period_auto_hint') ?? 'Fixed to the event or project duration.')
-                              : (translations?.t('budgets.entity_no_dates') ?? 'This event or project has no start/end dates. Add them first to budget it.'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                  ] else ...[
-                    SegmentedButton<_BudgetType>(
-                      segments: [
-                        ButtonSegment(value: _BudgetType.monthly, label: Text(translations?.t('budgets.type_monthly') ?? 'Monthly')),
-                        ButtonSegment(value: _BudgetType.range, label: Text(translations?.t('budgets.type_range') ?? 'Range')),
-                      ],
-                      selected: {_type},
-                      onSelectionChanged: _isEdit ? null : (s) => setState(() => _type = s.first),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    if (_type == _BudgetType.monthly)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
-                        child: Text(
-                          translations?.t('budgets.type_monthly_hint') ?? 'Recurs every month: this limit applies to each month on its own.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    if (_type == _BudgetType.range)
-                      AppCard(
-                        clip: true,
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            _fieldTile(
-                              text: _startsMonth == null ? (translations?.t('budgets.starts_month') ?? 'From') : _startsMonth!.key,
-                              isPlaceholder: _startsMonth == null,
-                              onTap: _isEdit
-                                  ? null
-                                  : () => _openMonthPanel(
-                                        initial: _startsMonth,
-                                        onSelected: (picked) => setState(() => _startsMonth = picked),
-                                      ),
-                            ),
-                            Divider(height: 1, color: colors.divider),
-                            _fieldTile(
-                              text: _endsMonth == null ? (translations?.t('budgets.ends_month') ?? 'Until') : _endsMonth!.key,
-                              isPlaceholder: _endsMonth == null,
-                              onTap: _isEdit
-                                  ? null
-                                  : () => _openMonthPanel(
-                                        initial: _endsMonth,
-                                        onSelected: (picked) => setState(() => _endsMonth = picked),
-                                      ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ],
-                ),
-              ),
-            ),
-            if (_openPanel != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: _saveButton(translations),
-                ),
-              ),
-            BottomActionPanel(
-              isOpen: _openPanel != null,
-              maxHeight: switch (_openPanel) {
-                    'month' => 380,
-                    _ => 340,
-                  } +
-                  MediaQuery.of(context).padding.bottom,
-              child: _panelContent,
-            ),
-            if (_openPanel == null)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: _saveButton(translations),
-                  ),
-                ),
-              ),
+        const SizedBox(height: AppSpacing.lg),
+        FieldRows([
+          TextFieldRow(
+            label: translations?.t('common.name') ?? 'Name',
+            controller: _nameController,
+            focusNode: _nameFocus,
+          ),
+          _fieldRow('dimension', translations?.t('budgets.dimension') ?? 'Tracks', _dimensionLabel(translations),
+              _openDimensionPanel),
+          _fieldRow('dimensionValue', _dimensionLabel(translations), _dimensionValueLabel, _openDimensionValuePanel),
+          if (!_isEntityDimension)
+            _fieldRow('type', translations?.t('budgets.type') ?? 'Period',
+                translations?.t('budgets.type_${_type.name}') ?? _type.name, _openTypePanel),
+          // A project or event lends the budget its own months.
+          if (_isRange || (_isEntityDimension && _hasPeriod)) ...[
+            _fieldRow('starts', translations?.t('budgets.starts_month') ?? 'From', _monthLabel(_startsMonth),
+                _openStartsPanel, locked: _isEntityDimension),
+            _fieldRow('ends', translations?.t('budgets.ends_month') ?? 'Until', _monthLabel(_endsMonth),
+                _openEndsPanel, locked: _isEntityDimension),
           ],
-        ),
-      ),
+        ]),
+        if (_isEntityDimension && !(_showProblem && _entityWithoutDates))
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Text(
+              _entityWithoutDates
+                  ? (translations?.t('budgets.entity_no_dates') ??
+                      'This event or project has no start/end dates. Add them first to budget it.')
+                  : (translations?.t('budgets.period_auto_hint') ?? 'Fixed to the event or project duration.'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
     );
   }
 }
