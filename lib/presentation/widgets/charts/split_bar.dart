@@ -7,7 +7,7 @@ class SplitBar extends StatelessWidget {
 
   final List<(int, Color)> parts;
 
-  static const height = 16.0;
+  static const height = 8.0;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -32,7 +32,7 @@ class _SplitPainter extends CustomPainter {
     if (total == 0) return;
     final room = size.width - _gap * (shown.length - 1) - _least * shown.length;
     canvas.save();
-    canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(5)));
+    canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(4)));
     var x = 0.0;
     for (final (value, color) in shown) {
       final width = _least + room * value / total;

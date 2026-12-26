@@ -8,8 +8,7 @@ import '../../core/theme/app_theme.dart';
 /// what is left. When spending and savings go over the income, the last stretch
 /// shows the excess instead.
 ///
-/// New amounts move the segments, then a glint crosses what is left. Made for
-/// the forest green hero.
+/// New amounts move the segments. Made for the forest green hero.
 class MonthStrip extends StatefulWidget {
   const MonthStrip({super.key, required this.income, required this.spent, required this.savings});
 
@@ -17,14 +16,14 @@ class MonthStrip extends StatefulWidget {
   final int spent;
   final int savings;
 
-  static const height = 20.0;
+  static const height = 8.0;
 
   @override
   State<MonthStrip> createState() => _MonthStripState();
 }
 
 class _MonthStripState extends State<MonthStrip> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
   late StripShares _from = _target;
   late StripShares _to = _target;
 
@@ -123,17 +122,8 @@ class _StripPainter extends CustomPainter {
   final StripShares to;
 
   static const _gap = 3.0;
-  static const _radius = Radius.circular(5);
-  static const _left = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFFFFFFF), Color(0xFFC6ECD5), Color(0xFFA5DCBC)],
-    stops: [0, 0.6, 1],
-  );
-
-  /// The segments settle in the first part; the glint takes the rest.
-  static double travel(double t) => const Interval(0, 0.55, curve: Curves.easeOutExpo).transform(t);
-  static double _glint(double t) => const Interval(0.3, 1, curve: Curves.easeInOutCubic).transform(t);
+  static const _radius = Radius.circular(4);
+  static double travel(double t) => Curves.easeOutExpo.transform(t);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -141,7 +131,7 @@ class _StripPainter extends CustomPainter {
     final parts = [
       (shares.spent, AppStripColors.spent),
       (shares.savings, AppStripColors.savings),
-      (shares.left, null),
+      (shares.left, AppStripColors.left),
       (shares.over, AppStripColors.over),
     ].where((p) => p.$1 > 0.001).toList();
     if (parts.isEmpty) {
@@ -152,32 +142,9 @@ class _StripPainter extends CustomPainter {
     var x = 0.0;
     for (final (share, color) in parts) {
       final rect = Rect.fromLTWH(x, 0, share * width, size.height);
-      final shape = RRect.fromRectAndRadius(rect, _radius);
-      if (color != null) {
-        canvas.drawRRect(shape, Paint()..color = color);
-      } else {
-        canvas.drawRRect(shape, Paint()..shader = _left.createShader(rect));
-        _paintGlint(canvas, shape, rect);
-      }
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, _radius), Paint()..color = color);
       x += rect.width + _gap;
     }
-  }
-
-  void _paintGlint(Canvas canvas, RRect shape, Rect rect) {
-    final t = _glint(animation.value);
-    if (t <= 0 || t >= 1) return;
-    final band = math.max(24.0, rect.width * 0.5);
-    final start = rect.left - band + (rect.width + band) * t;
-    final sweep = Rect.fromLTWH(start, 0, band, rect.height);
-    canvas.drawRRect(
-      shape,
-      Paint()
-        ..shader = const LinearGradient(
-          // Dark enough to show on the bright stretch.
-          colors: [Color(0x002C7450), Color(0x662C7450), Color(0x00FFFFFF)],
-          stops: [0, 0.35, 1],
-        ).createShader(sweep),
-    );
   }
 
   @override

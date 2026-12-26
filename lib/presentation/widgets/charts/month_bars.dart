@@ -6,12 +6,11 @@ import 'package:intl/intl.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/theme/app_theme.dart';
-import '../canut_art.dart';
 
-/// Months side by side, each a stack of coins as high as its amount. The
+/// Months side by side, each a bar as high as its amount. The
 /// [selected] one stands out; tapping another one goes to it.
-class MonthStacks extends StatelessWidget {
-  const MonthStacks({
+class MonthBars extends StatelessWidget {
+  const MonthBars({
     super.key,
     required this.totals,
     required this.selected,
@@ -26,18 +25,18 @@ class MonthStacks extends StatelessWidget {
   final DateTime selected;
   final String currency;
 
-  /// Coins of the selected month, and of the others.
+  /// Bar of the selected month, and of the others.
   final Color color;
   final Color restColor;
   final ValueChanged<DateTime> onTap;
 
-  /// Raises the stacks, one after another.
+  /// Raises the bars, one after another.
   final Animation<double> growth;
 
-  /// Of the coins, without the month names.
-  static const stackHeight = 80.0;
+  /// Without the month names.
+  static const barHeight = 64.0;
 
-  static double heightFor(double textScale) => stackHeight + AppSpacing.xs + 20 * textScale;
+  static double heightFor(double textScale) => barHeight + AppSpacing.xs + 20 * textScale;
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +61,8 @@ class MonthStacks extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CustomPaint(
-                        size: const Size(double.infinity, stackHeight),
-                        painter: _StackPainter(
+                        size: const Size(double.infinity, barHeight),
+                        painter: _BarPainter(
                           share: highest == 0 ? 0 : math.max(0, cents) / highest,
                           color: month == selected ? color : restColor,
                           growth: growth,
@@ -91,62 +90,37 @@ class MonthStacks extends StatelessWidget {
   }
 }
 
-class _StackPainter extends CustomPainter {
-  _StackPainter({required this.share, required this.color, required this.growth, required this.start})
-      : super(repaint: Listenable.merge([growth, CanutImages.instance]));
+class _BarPainter extends CustomPainter {
+  _BarPainter({required this.share, required this.color, required this.growth, required this.start})
+      : super(repaint: growth);
 
   final double share;
   final Color color;
   final Animation<double> growth;
 
-  /// Moment of [growth] this stack starts to rise.
+  /// Moment of [growth] this bar starts to rise.
   final double start;
 
-  static const _width = 38.0;
+  static const _width = 28.0;
 
-  // Measures of the coin image, for a width of 1.
-  static const _imageHeight = 0.5;
-  static const _edge = 0.136;
-  static const _top = 0.05;
-  static const _bottom = 0.044;
+  /// A month without spending still shows its place.
+  static const _least = 3.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final width = math.min(_width, size.width - 4);
-    final left = (size.width - width) / 2;
-    final edge = _edge * width;
-    final coin = Size(width, width * _imageHeight);
-    final ground = size.height + _bottom * width;
-    if (share == 0) {
-      // Nothing spent: only the place of its stack.
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(size.width / 2, size.height - 3), width: width * 0.6, height: 3),
-          const Radius.circular(2),
-        ),
-        Paint()..color = color,
-      );
-      return;
-    }
-    final face = coin.height - (_top + _bottom) * width - edge;
     final time = Interval(start, start + 0.6, curve: Curves.easeOutExpo).transform(growth.value);
-    final height = math.max(edge, share * (size.height - face) * time);
-    // Whole coins from the ground up, and the last one exactly at the height:
-    // the stack is as exact as a plain bar.
-    void draw(double base) => CanutImages.instance.paint(
-          canvas,
-          'token',
-          Rect.fromLTWH(left, ground - base - coin.height, coin.width, coin.height),
-          tint: color,
-        );
-    final under = ((height - edge) / edge).floor();
-    for (var i = 0; i <= under; i++) {
-      draw(i * edge);
-    }
-    if (height - edge - under * edge > 0.5) draw(height - edge);
+    final width = math.min(_width, size.width - 4);
+    final height = math.max(_least, share * size.height * time);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH((size.width - width) / 2, size.height - height, width, height),
+        Radius.circular(math.min(6, height / 2)),
+      ),
+      Paint()..color = color,
+    );
   }
 
   @override
-  bool shouldRepaint(_StackPainter old) =>
+  bool shouldRepaint(_BarPainter old) =>
       old.share != share || old.color != color || old.growth != growth || old.start != start;
 }

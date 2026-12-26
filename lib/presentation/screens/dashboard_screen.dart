@@ -20,7 +20,6 @@ import '../widgets/amount_text.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/canut_art.dart';
-import '../widgets/category_mark.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/day_grouped_list.dart';
 import '../widgets/drag_up_fab.dart';
@@ -322,18 +321,11 @@ class _Totals {
 /// [_HeroHeaderDelegate] (BL-058): the texts are laid out once at their full
 /// size and then scaled at paint time, never re-measured per frame.
 class _BalanceHeader extends StatelessWidget {
-  const _BalanceHeader({required this.t, required this.amount, required this.details, required this.showArt});
+  const _BalanceHeader({required this.t, required this.amount, required this.details});
 
   final double t;
   final Widget amount;
   final Widget details;
-  final bool showArt;
-
-  /// Kept clear of the figure and its caption for the tube and its coins.
-  static const artRoom = 84.0;
-
-  static const _art = CanutArt(CanutScene.month);
-
   /// The details finish fading in the first half of the collapse; from there on
   /// opacity is 0 (nothing painted) and the fold alone hides them, so the
   /// offscreen layer an intermediate opacity needs only exists half the time.
@@ -342,32 +334,23 @@ class _BalanceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRect(
-      child: Stack(
-        children: [
-          // Leaves by the right edge as the hero folds: only its place changes.
-          if (showArt && t < 1)
-            Positioned(top: -4, right: -24 - CanutScene.month.size.width * t, child: _art),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                maxHeight: double.infinity,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ScaledFromTopLeft(
-                      scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
-                      child: amount,
-                    ),
-                    Opacity(opacity: 1 - _fade.transform(t), child: details),
-                  ],
-                ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          maxHeight: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScaledFromTopLeft(
+                scale: lerpDouble(1, _HeroHeaderDelegate.amountMinSize / _HeroHeaderDelegate.amountMaxSize, t)!,
+                child: amount,
               ),
-            ),
+              Opacity(opacity: 1 - _fade.transform(t), child: details),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -380,15 +363,11 @@ class _HeroDetails extends StatelessWidget {
     required this.totals,
     required this.currency,
     required this.translations,
-    required this.captionInset,
   });
 
   final _Totals totals;
   final String currency;
   final Translations? translations;
-
-  /// Free space to the right of the caption.
-  final double captionInset;
 
   String get _caption {
     final t = translations;
@@ -405,12 +384,9 @@ class _HeroDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpacing.sm),
-        Padding(
-          padding: EdgeInsets.only(right: captionInset),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
-          ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(height: AppSpacing.md),
         MonthStrip(income: totals.income, spent: totals.spent, savings: totals.savings),
@@ -573,7 +549,6 @@ class _MonthPage extends ConsumerWidget {
             return ExpenseRow(
               key: ValueKey(item.id),
               expense: item,
-              showMark: true,
               translations: translations,
               selectionMode: selectionMode,
               selected: selectedIds.contains(item.id),
@@ -701,26 +676,22 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
     _theme = AppTheme.onHero(theme, AppColors.onForest);
     final totals = this.totals;
     if (totals == null) return;
-    final inset = metrics.showArt ? _BalanceHeader.artRoom : 0.0;
-    _amount = Padding(
-      padding: EdgeInsets.only(right: inset),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.topLeft,
-        child: AmountText(
-          amountCents: totals.balance,
-          currency: currency,
-          quietDecimals: false,
-          style: appDisplay(
-            AppColors.onForest,
-            fontSize: amountMaxSize,
-            color: totals.balance < 0 ? AppStripColors.over : null,
-          ),
+    _amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topLeft,
+      child: AmountText(
+        amountCents: totals.balance,
+        currency: currency,
+        quietDecimals: false,
+        style: appDisplay(
+          AppColors.onForest,
+          fontSize: amountMaxSize,
+          color: totals.balance < 0 ? AppStripColors.over : null,
         ),
       ),
     );
     _details = RepaintBoundary(
-      child: _HeroDetails(totals: totals, currency: currency, translations: translations, captionInset: inset),
+      child: _HeroDetails(totals: totals, currency: currency, translations: translations),
     );
   }
 
@@ -742,7 +713,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
         page: page,
         child: Theme(
           data: _theme,
-          child: SizedBox.expand(child: _BalanceHeader(t: t, amount: _amount, details: _details, showArt: metrics.showArt)),
+          child: SizedBox.expand(child: _BalanceHeader(t: t, amount: _amount, details: _details)),
         ),
       ),
     );
@@ -772,9 +743,6 @@ class _HeroMetrics {
 
   final double top;
   final double textScale;
-
-  /// A large text needs the whole width.
-  bool get showArt => textScale <= 1.3;
 
   // Gaps and strip, then the text lines: figure, caption, label and amount.
   double get max => 8 + 8 + 16 + MonthStrip.height + 12 + 24 + textScale * (48 + 21 + 21 + 22);
@@ -862,15 +830,14 @@ class _BudgetGrid extends StatelessWidget {
   }
 }
 
-class _BudgetProgressTile extends ConsumerWidget {
+class _BudgetProgressTile extends StatelessWidget {
   const _BudgetProgressTile({required this.budget, required this.spent});
 
   final Budget budget;
   final int spent;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mark = ref.watch(categoryMarksProvider.select((marks) => marks[budget.categoryId]));
+  Widget build(BuildContext context) {
     final ratio = budget.amount == 0 ? 0.0 : (spent / budget.amount).clamp(0.0, 1.0);
     final over = spent > budget.amount;
     final semantic = context.semanticColors;
@@ -899,7 +866,7 @@ class _BudgetProgressTile extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : mark?.colorIn(context) ?? colors.accent),
+            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : colors.accent),
           ],
         ),
       ),

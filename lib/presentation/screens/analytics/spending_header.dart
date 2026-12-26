@@ -9,7 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../domain/repositories/analytics/analytics_history.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/charts/analytics_widgets.dart';
-import '../../widgets/charts/month_stacks.dart';
+import '../../widgets/charts/month_bars.dart';
 import '../../widgets/scaled_from_top_left.dart';
 import '../../widgets/section_surface.dart';
 
@@ -41,7 +41,7 @@ class SpendingHeader extends StatelessWidget {
   /// Height of the open header, for the refresh indicator to start under it.
   static double heightOf(BuildContext context) => _heightFor(_scaleOf(context));
 
-  static double _heightFor(double scale) => 4 + scale * (_figureSize * 1.2 + (_isLarge(scale) ? 63 : 42)) + 16 + MonthStacks.heightFor(scale) + 16;
+  static double _heightFor(double scale) => 4 + scale * (_figureSize * 1.2 + (_isLarge(scale) ? 63 : 42)) + 16 + MonthBars.heightFor(scale) + 16;
 
   /// A large text takes two lines for the comparison instead of shrinking.
   static bool _isLarge(double scale) => scale > 1.3;
@@ -58,12 +58,12 @@ class SpendingHeader extends StatelessWidget {
         this,
         colors: skyOf(context),
         minExtent: 4 + scale * _foldedSize * 1.2 + 14,
-        maxExtent: _hasMonths ? _heightFor(scale) : _heightFor(scale) - MonthStacks.heightFor(scale) - AppSpacing.md,
+        maxExtent: _hasMonths ? _heightFor(scale) : _heightFor(scale) - MonthBars.heightFor(scale) - AppSpacing.md,
       ),
     );
   }
 
-  /// Whether any of the six months has something to stack.
+  /// Whether any of the six months has something to show.
   bool get _hasMonths {
     final history = this.history;
     return history == null || history.months.any((m) => history.spentIn(m) != 0);
@@ -141,7 +141,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             line(header._comparison, text.labelLarge!.copyWith(fontSize: 14)),
           if (header._hasMonths) ...[
             const SizedBox(height: AppSpacing.md),
-            MonthStacks(
+            MonthBars(
               totals: [for (final m in history.months) (m, history.spentIn(m))],
               selected: history.month,
               currency: header.currency,

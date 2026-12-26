@@ -12,9 +12,6 @@ import 'package:flutter/services.dart' show rootBundle;
 /// color come in two: a white matte one, tinted here, and its reflections
 /// (`*_shine`), laid over it untinted.
 enum CanutScene {
-  /// An ivory tube letting coins go. Lies on the green hero.
-  month('month', Size(138, 109)),
-
   /// A standing tube, a coin on its way in: nothing here yet.
   empty('empty', Size(240, 205)),
 

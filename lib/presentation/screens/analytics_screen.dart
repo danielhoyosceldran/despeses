@@ -8,7 +8,6 @@ import '../../core/i18n/translations.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/fab_side.dart';
 import '../../core/theme/app_theme.dart';
-import '../../domain/repositories/analytics/analytics_category.dart' show CategorySlice;
 import '../../domain/repositories/analytics/analytics_history.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
@@ -675,8 +674,7 @@ class _MonthSection extends ConsumerWidget {
     );
   }
 
-  /// What moved the most, then every category with its difference from the
-  /// average. What the categories leave out closes the list, so that it adds up
+  /// What moved the most, then every category. What the categories leave out closes the list, so that it adds up
   /// to the header's figure.
   List<Widget> _categoryRows(BuildContext context, WidgetRef ref, CategorySectionData data, SpendingHistory history) {
     final t = data.translations;
@@ -687,17 +685,6 @@ class _MonthSection extends ConsumerWidget {
     final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents) + uncategorized;
     double shareOf(int cents) => total == 0 ? 0 : cents / total;
     Color colorOf(String id) => marks[id]?.colorIn(context) ?? context.dataColors.rest;
-
-    String? comparison(CategorySlice slice) {
-      final average = history.averageOf(data.subtrees[slice.categoryId] ?? {slice.categoryId});
-      if (average == null) return null;
-      final change = slice.amountCents - average;
-      // Less than one unit away is on it.
-      if (change.abs() < 100) return t.t('analytics.on_average');
-      return t
-          .t(change > 0 ? 'analytics.over_average' : 'analytics.under_average')
-          .replaceAll('{{amount}}', formatAmount(change.abs(), currency));
-    }
 
     return [
       if (changes.isNotEmpty) ...[
@@ -711,7 +698,6 @@ class _MonthSection extends ConsumerWidget {
             text: t
                 .t(change > 0 ? 'analytics.change_more' : 'analytics.change_less')
                 .replaceAll('{{amount}}', formatAmount(change.abs(), currency)),
-            up: change > 0,
           ),
       ],
       if (data.slices.isNotEmpty || uncategorized != 0) ...[
@@ -725,11 +711,10 @@ class _MonthSection extends ConsumerWidget {
         ),
         for (final slice in data.slices)
           BreakdownRow(
-            leading: CategoryMark(marks[slice.categoryId]),
+            color: colorOf(slice.categoryId),
             label: data.labels[slice.categoryId] ?? '',
             amount: formatAmount(slice.amountCents, currency),
             share: shareOf(slice.amountCents),
-            meta: comparison(slice),
             onTap: () {
               final category = data.categoryById[slice.categoryId];
               if (category == null) return;
@@ -738,7 +723,7 @@ class _MonthSection extends ConsumerWidget {
           ),
         if (uncategorized != 0)
           BreakdownRow(
-            leading: const CategoryMark(null),
+            color: context.dataColors.rest,
             label: t.t('analytics.no_category'),
             amount: formatAmount(uncategorized, currency),
             share: shareOf(uncategorized),
@@ -746,7 +731,8 @@ class _MonthSection extends ConsumerWidget {
       ],
       if (history.refunds != 0)
         BreakdownRow(
-          leading: const CategoryMark(null, icon: LucideIcons.undo2300),
+          // Not a part of the bar: only the dot's place, to line up the names.
+          color: Colors.transparent,
           label: t.t('analytics.refunds'),
           amount: formatAmount(-history.refunds, currency),
         ),
@@ -803,7 +789,7 @@ class _MonthView {
 
   final Animation<double> growth;
 
-  /// The figures are on screen: the stacks may rise.
+  /// The figures are on screen: the bars may rise.
   final VoidCallback onShown;
   final ValueChanged<DateTime> onMonth;
   final Future<void> Function() onRefresh;
@@ -811,32 +797,23 @@ class _MonthView {
 
 /// One category that is away from its average.
 class _ChangeLine extends StatelessWidget {
-  const _ChangeLine({required this.name, required this.text, required this.up});
+  const _ChangeLine({required this.name, required this.text});
 
   final String name;
   final String text;
-  final bool up;
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelLarge!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-      child: Row(
+      // The amount goes under a name it doesn't fit beside.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: AppSpacing.md,
         children: [
-          Icon(up ? LucideIcons.trendingUp300 : LucideIcons.trendingDown300, size: 20, color: context.appColors.textMuted),
-          const SizedBox(width: AppSpacing.smMd),
-          // The amount goes under a name it doesn't fit beside.
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: AppSpacing.md,
-              children: [
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-                Text(text, style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-              ],
-            ),
-          ),
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          Text(text, style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
         ],
       ),
     );

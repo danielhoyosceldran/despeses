@@ -8,7 +8,6 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_math.dart';
-import 'category_mark.dart';
 
 /// Transaction row, without a box: title over a quiet category line, and the
 /// signed amount (income in green, savings in slate, the rest in ink).
@@ -21,7 +20,6 @@ class ExpenseRow extends ConsumerWidget {
     this.onLongPress,
     this.selectionMode = false,
     this.selected = false,
-    this.showMark = false,
   });
 
   final Expense expense;
@@ -30,10 +28,6 @@ class ExpenseRow extends ConsumerWidget {
   final VoidCallback? onLongPress;
   final bool selectionMode;
   final bool selected;
-
-  /// Leads with the category's mark. While selecting, the checkbox takes its
-  /// place.
-  final bool showMark;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,17 +62,8 @@ class ExpenseRow extends ConsumerWidget {
             child: Row(
               children: [
                 if (selectionMode) ...[
-                  if (showMark)
-                    SizedBox.square(
-                      dimension: CategoryMark.size,
-                      child: Checkbox(value: selected, onChanged: (_) => onTap()),
-                    )
-                  else
-                    Checkbox(value: selected, onChanged: (_) => onTap()),
-                  SizedBox(width: showMark ? AppSpacing.smMd : AppSpacing.xs),
-                ] else if (showMark) ...[
-                  CategoryMark(ref.watch(categoryMarksProvider.select((marks) => marks[expense.categoryId]))),
-                  const SizedBox(width: AppSpacing.smMd),
+                  Checkbox(value: selected, onChanged: (_) => onTap()),
+                  const SizedBox(width: AppSpacing.xs),
                 ],
                 Expanded(
                   child: Column(

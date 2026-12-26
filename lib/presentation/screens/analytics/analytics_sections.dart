@@ -8,7 +8,6 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/canut_art.dart';
-import '../../widgets/category_mark.dart';
 import '../../widgets/charts/analytics_widgets.dart';
 import '../../widgets/charts/breakdown_row.dart';
 import '../../widgets/charts/spend_timeline.dart';
@@ -71,7 +70,6 @@ class EventsSection extends ConsumerWidget {
         sliver: SliverList.builder(
           itemCount: events.length,
           itemBuilder: (context, i) => BreakdownRow(
-            leading: const CategoryMark(null, icon: LucideIcons.calendar300),
             label: events[i].name,
             amount: formatAmount(totals[events[i].id] ?? 0, currency),
             meta: _dates(events[i]),

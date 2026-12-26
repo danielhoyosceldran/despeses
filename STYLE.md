@@ -78,8 +78,7 @@ Amount color by type: `context.amountColorForType(type)` → income = green,
 savings (`ahorro`) = slate, expense and refund = ink (`text`).
 
 `AppStripColors` holds the month strip's stretches on the hero: spent (white
-30%), savings (white 58%), over (`#FFB4A8`), empty (white 12%). What is left is
-a white-to-mint vertical gradient.
+30%), savings (white 58%), left (`#D5F0E0`), over (`#FFB4A8`), empty (white 12%).
 
 ### 1.4 Chart palette — `AppDataColors` (`context.dataColors`)
 
@@ -284,8 +283,10 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Hero figure** — `appDisplay` 48, white, or `AppStripColors.over` when the
   month is overspent. Caption `bodySmall`. Spent and Savings: 8px dot in their
   stretch's color, `bodySmall` label, `labelLarge` amount.
-- **`MonthStrip`** (`month_strip.dart`) — 20px tall, stretches radius 5, 3px
-  apart, `AppStripColors`.
+- **`MonthStrip`** (`month_strip.dart`) — 8px tall, stretches radius 4, 3px
+  apart, flat `AppStripColors`.
+- **Budget preview** (Dashboard) — every bar in `accent`, or `over` when exceeded:
+  no category colors there.
 - **`TargetRow`** (`target_row.dart`, Budgets and Goals) — no box, padding 8/12,
   8 between rows, selected on `mutedFill(0.7)`. Name and figure `labelLarge`,
   detail, caption and note `bodySmall`, all money tabular. Bar in its category's
@@ -297,8 +298,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
   its end. Budgets summary on it: `appDisplay` 34, caption `bodySmall`.
 - **Canut figures** (`canut_art.dart`, images in `assets/figures/`) — 3D renders
   of enamelled tubes with gold bands, struck gold coins and glossy tokens, under one
-  studio light from the top left. Ivory tube on the green hero, green one in empty
-  states, glass ones on Budgets. Same images in both themes, with their own soft
+  studio light from the top left. Green tube in empty states, glass ones on
+  Budgets. None on the Dashboard or in charts. Same images in both themes, with their own soft
   shadow. Never draw new ones by hand: add a scene to `tool/figures/` and run
   `python tool/figures/render.py`, so all share material and light.
 - **Tinted figures** — tokens and category shapes are a white matte image multiplied
@@ -357,19 +358,16 @@ stay ink/neutral.
   Figure `appDisplay` 40, scaled to 26 when folded; `bodySmall` label; comparison
   in `labelLarge` 14, in one line shrunk to fit (two lines with text over 1.3).
   More or less than before is never red or green: red is for exceeded limits.
-- **`MonthStacks`** — the enamel token rendered for the tubes, stacked: 80 high,
-  up to 38 wide, tinted. The last coin rests exactly at the amount, so a stack is
-  as exact as a bar. Month names in `labelSmall`, the selected one bold. No amount:
-  a 3px dash. In details, the category's color (`accent` for tags), the other
+- **`MonthBars`** — flat bars, up to 64 high and 28 wide, radius 6. Month names in `labelSmall`, the selected one bold. No amount:
+  3px high. In details, the category's color (`accent` for tags), the other
   months 65 % faded into `bg`.
-- **`SplitBar`** — 16 high, outer radius 5, inner 2, 2px gaps, no part under 3px.
+- **`SplitBar`** — 8 high, outer radius 4, inner 2, 2px gaps, no part under 3px.
   Categories in their own color, tags in `dataColors`.
-- **Lines against the average** — `bodySmall` caption; trend icon 20 muted, name and
-  amount in `labelLarge`.
-- **`BreakdownRow`** — padding 8; `labelLarge` name (1 line, ellipsis) and
-  tabular amount; `bodySmall` meta and % (1 decimal under 10 %). Led by a 40px
-  mark (categories, events) or a 10px color dot (tags), or with an ink
-  `ThinProgressBar` below (details). 16px muted chevron when tappable.
+- **Lines against the average** — `bodySmall` caption; name and amount in
+  `labelLarge`.
+- **`BreakdownRow`** — padding 8; `labelLarge` name (1 line, ellipsis) over
+  `bodySmall` % (1 decimal under 10 %) and meta; tabular `labelLarge` amount. A
+  10px dot in its color under a `SplitBar`, nothing without one. 16px muted chevron when tappable.
 - **`SpendTimeline`** — straight 2px `accent` line over an 8 % `accent` fill,
   hairline `border` baseline, `labelSmall` dates. Touch readout on `surfaceAlt`:
   `labelLarge` amount, `bodySmall` date.
@@ -427,8 +425,8 @@ tinted `accent`.
   they go back holds them. The page is built on touch down and a drag frame only
   moves layers, without rebuilding; the keyboard waits until the sheet has
   settled (`SheetOpening.whenOpened`). Instant with reduced motion.
-- **Month strip** — on new amounts the stretches settle (~600ms `easeOutExpo`),
-  then a glint crosses what is left (1100ms in all). Still with reduced motion.
+- **Month strip** — on new amounts the stretches settle (600ms `easeOutExpo`).
+  Still with reduced motion.
 - **Tab switch** (`app_shell`) — `AnimatedSwitcher` 280ms, slide (0.06→0) + fade,
   in `easeOutCubic` / out `easeInCubic`.
 - **Nav pill** (`app_shell` `_NavBar`) — `AnimatedPositioned` pill
@@ -462,8 +460,8 @@ tinted `accent`.
   scales in (`AnimatedSwitcher`, 140ms, 0.9→1) over the body showing the target
   section's icon (40) + name: `surface` fill (auto light/dark), hairline
   `borderSoft`, `radiusPanel` 24, `AppShadows.card`.
-- **Coin stacks** (`MonthStacks`) — rise once, the first time Analytics shows
-  figures: 1000 ms, each stack 80 ms after the one before, easeOutExpo.
+- **Month bars** (`MonthBars`) — rise once, the first time Analytics shows
+  figures: 1000 ms, each bar 80 ms after the one before, easeOutExpo.
 - **Motion tokens** (`AppDimens`): `animFast 200ms`, `animNormal 300ms`,
   `animCurve easeOutCubic`.
 
@@ -476,7 +474,7 @@ tinted `accent`.
   `AppShadows`) or a `TextTheme` slot.
 - Forest green for actions; other live color on section headers, categories,
   money and data viz.
-- Buttons are flat. Light effects belong to `ForestSurface`, `MonthStrip` and the
-  canut figures. No figures on entry screens or forms: speed comes first.
+- Buttons are flat. Light effects belong to `ForestSurface` and the canut figures.
+  No figures on the Dashboard, in charts, on entry screens or in forms.
 - Both themes must be handled — go through the `ThemeExtension`s.
 - Code comments in English.

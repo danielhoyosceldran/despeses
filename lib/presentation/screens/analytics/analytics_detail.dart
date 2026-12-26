@@ -17,7 +17,7 @@ import '../../widgets/amount_text.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/charts/analytics_widgets.dart';
 import '../../widgets/charts/breakdown_row.dart';
-import '../../widgets/charts/month_stacks.dart';
+import '../../widgets/charts/month_bars.dart';
 import '../../widgets/day_grouped_list.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/expense_row.dart';
@@ -184,7 +184,7 @@ class _MonthByMonth extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: MonthStacks(
+            child: MonthBars(
               totals: totals,
               selected: month,
               currency: currency,

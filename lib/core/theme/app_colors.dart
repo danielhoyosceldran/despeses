@@ -276,6 +276,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
 abstract final class AppStripColors {
   static const spent = Color(0x4DFFFFFF);
   static const savings = Color(0x94FFFFFF);
+  static const left = Color(0xFFD5F0E0);
   static const over = Color(0xFFFFB4A8);
   static const empty = Color(0x1FFFFFFF);
 }
