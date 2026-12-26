@@ -4,31 +4,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'empty_state.dart';
 
-/// Single-select list sheet (payment method / event / project): tapping an
-/// item selects it and closes immediately (auto-advance, plan §3.1).
-Future<T?> showSimplePickerSheet<T>(
-  BuildContext context, {
-  required String title,
-  required List<T> items,
-  required String Function(T) labelOf,
-}) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.6,
-        child: SimplePickerContent<T>(
-          title: title,
-          items: items,
-          labelOf: labelOf,
-          onSelected: (item) => Navigator.of(context).pop(item),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Embeddable body of the simple picker, usable inside a [BottomActionPanel]
 /// or a modal sheet.
 class SimplePickerContent<T> extends StatelessWidget {

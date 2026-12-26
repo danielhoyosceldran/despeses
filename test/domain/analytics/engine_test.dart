@@ -33,14 +33,6 @@ void main() {
   }
 
   group('tags', () {
-    test('coverageGap is the fraction of untagged spend transactions', () async {
-      final tags = await db.select(db.tags).get();
-      await add(100, 'expense', DateTime(2026, 3, 1), tagIds: [tags.first.id]);
-      await add(100, 'expense', DateTime(2026, 3, 2)); // untagged
-      final t = TagAnalytics(db);
-      expect(await t.coverageGap(DateRange.month(DateTime(2026, 3)), 'EUR'), closeTo(0.5, 1e-9));
-    });
-
     test('byTag counts a multi-tag expense fully in each tag', () async {
       final tags = await db.select(db.tags).get();
       await add(500, 'expense', DateTime(2026, 3, 1), tagIds: [tags[0].id, tags[1].id]);

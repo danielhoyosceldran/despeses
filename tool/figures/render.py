@@ -3,9 +3,7 @@
 Usage: python tool/figures/render.py [quality 0-1] [name,name...]
 
 A page in headless Edge path traces each scene of jobs.json on the graphics card
-and posts the pixels back here. Scenes with mode 2 (matte, white) and mode 1
-(reflections only) come in pairs: the app tints the first and lays the second,
-`*_shine`, over it.
+and posts the pixels back here.
 """
 import json
 import os
@@ -42,14 +40,9 @@ def save(name, w, h, data):
     job = jobs[name]
     a = np.frombuffer(data, np.float32).reshape(h, w, 4)[::-1].astype(np.float64)
     rgb, alpha = a[..., :3], np.clip(a[..., 3:], 0, 1)
-    if job.get("mode") == 1:
-        shine = np.clip(rgb.mean(-1, keepdims=True), 0, 1) ** (1 / 2.2)
-        pixels = np.concatenate([np.ones_like(rgb), shine], -1)
-    else:
-        c = rgb / np.maximum(alpha, 1e-4) * job.get("exp", 1)
-        c = np.clip(c if job.get("mode") == 2 else grade(c), 0, 1)
-        c = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
-        pixels = np.concatenate([c, alpha], -1)
+    c = np.clip(grade(rgb / np.maximum(alpha, 1e-4)), 0, 1)
+    c = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+    pixels = np.concatenate([c, alpha], -1)
     image = Image.fromarray((pixels * 255 + 0.5).astype(np.uint8), "RGBA")
     image = image.resize(tuple(job["out"]), Image.LANCZOS)
     image.save(os.path.join(OUT, name + ".webp"), quality=90, alpha_quality=95, method=6)

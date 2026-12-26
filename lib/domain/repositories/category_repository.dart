@@ -214,7 +214,7 @@ class CategoryRepository {
   }
 
   /// Every category id → the set of all its descendant ids, computed from a
-  /// single full scan. Hot analytics loops (breakdown/ranking/monthlyByRoot)
+  /// single full scan. Hot analytics loops (e.g. breakdown)
   /// need the subtree of many categories at once; calling [descendantIds] per
   /// node re-scanned the whole table each time (R2 N+1). Build the map once and
   /// look each subtree up in O(1).

@@ -101,8 +101,6 @@ changing or reordering a step.
 
 ### 1.5 Chip fills
 
-- `iconChipBackground(color)` → data color at **10%** (icon-chip background, icon
-  in full color). E.g. income chip = emerald @10% behind an emerald icon.
 - `pillBackground(color)` → color at **15%** (selection/chip UI treatment).
 
 ---

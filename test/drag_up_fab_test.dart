@@ -12,11 +12,7 @@ class _NoHaptics implements HapticsService {
   @override
   Future<void> medium() async {}
   @override
-  Future<void> heavy() async {}
-  @override
   Future<void> selection() async {}
-  @override
-  Future<void> vibrate() async {}
 }
 
 Widget _app({ValueChanged<Object?>? onResult}) => ProviderScope(

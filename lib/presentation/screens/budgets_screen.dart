@@ -7,6 +7,7 @@ import '../../core/navigation/bottom_up_route.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
+import '../../domain/repositories/analytics/analytics_budgets.dart';
 import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
@@ -311,7 +312,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         final spent = progress.spent[budget.id] ?? 0;
         final left = budget.amount - spent;
         final projected = _showActiveOnly && spent > 0 && left >= 0
-            ? ref.read(budgetAnalyticsProvider).paceOf(budget, spent, asOf: now).projectedEndCents ?? 0
+            ? BudgetPace(budget, spent, asOf: now).projectedEndCents ?? 0
             : 0;
         return TargetRow(
           name: budget.name,

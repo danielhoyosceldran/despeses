@@ -8,31 +8,6 @@ import '../../data/database.dart';
 import '../../domain/repositories/category_repository.dart';
 import 'empty_state.dart';
 
-/// Drill-down category picker (plan §3.1): a leaf (no children) selects and
-/// closes immediately; a branch descends into its children, named in the header.
-Future<Category?> showCategoryPickerSheet(
-  BuildContext context, {
-  required CategoryRepository repository,
-  required Translations translations,
-  required String type,
-}) {
-  return showModalBottomSheet<Category>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: CategoryPickerContent(
-          repository: repository,
-          translations: translations,
-          type: type,
-          onSelected: (category) => Navigator.of(context).pop(category),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Embeddable body of the category picker, usable inside a [BottomActionPanel]
 /// or a modal sheet.
 class CategoryPickerContent extends StatefulWidget {

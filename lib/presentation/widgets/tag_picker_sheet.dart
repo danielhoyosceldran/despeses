@@ -6,34 +6,6 @@ import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import 'empty_state.dart';
 
-/// Grouped multi-select tag picker (plan §3.1): chips grouped by tag group,
-/// with an explicit "Next" button — unlike other fields, tag selection does
-/// not auto-advance because it is multi-select.
-Future<List<String>?> showTagPickerSheet(
-  BuildContext context, {
-  required List<TagGroup> groups,
-  required List<Tag> tags,
-  required List<String> initialSelectedIds,
-  required Translations translations,
-}) {
-  return showModalBottomSheet<List<String>>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: TagPickerContent(
-          groups: groups,
-          tags: tags,
-          initialSelectedIds: initialSelectedIds,
-          translations: translations,
-          onDone: (selected) => Navigator.of(context).pop(selected),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Embeddable body of the tag picker, usable inside a [BottomActionPanel] or
 /// a modal sheet.
 class TagPickerContent extends StatefulWidget {

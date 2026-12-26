@@ -60,17 +60,4 @@ void main() {
     expect(incomeSlices.single.categoryId, incomeRoot.id);
     expect(incomeSlices.single.amountCents, 5000);
   });
-
-  test('ranking returns shares that sum to 1 and a correct average ticket', () async {
-    final roots = await categories.listChildren(null, type: 'expense');
-    await add(300, 'expense', DateTime(2026, 3, 1), categoryId: roots[0].id);
-    await add(100, 'expense', DateTime(2026, 3, 2), categoryId: roots[0].id);
-    await add(200, 'expense', DateTime(2026, 3, 3), categoryId: roots[1].id);
-
-    final ranking = await analytics.ranking(march, type: 'expense', currency: 'EUR');
-    expect(ranking.first.categoryId, roots[0].id); // 400 > 200
-    expect(ranking.first.amountCents, 400);
-    expect(ranking.first.averageTicketCents, 200); // 400 / 2 txns
-    expect(ranking.map((e) => e.share).reduce((a, b) => a + b), closeTo(1.0, 1e-9));
-  });
 }

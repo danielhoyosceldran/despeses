@@ -121,7 +121,7 @@ class BudgetRepository {
     }
   }
 
-  /// Sums `expense` (+) and `refund` (-) over the budget's configured period;
+  /// Sums `expense` (+) and `refund` (-) over each budget's configured period;
   /// `income` is ignored. Recurses into category descendants so a budget on a
   /// parent category also counts its subcategories' expenses.
   ///
@@ -133,12 +133,8 @@ class BudgetRepository {
   /// For `monthly` budgets the period is a single month — the month of
   /// [inMonth] (defaults to the current month). `range` budgets ignore
   /// [inMonth] and sum across their whole window.
-  Future<int> calculateProgress(Budget budget, {DateTime? inMonth}) async {
-    return (await progressFor([budget], inMonth: inMonth))[budget.id] ?? 0;
-  }
-
-  /// [calculateProgress] for many budgets at once, keyed by budget id (BL-063).
-  /// Instead of one query per budget, the spend of the union of every period
+  ///
+  /// Keyed by budget id. Instead of one query per budget, the spend of the union of every period
   /// is aggregated in SQL per month and per category/project/event (plus one
   /// query per month and tag for tag budgets, joined to `expense_tags` and
   /// date-filtered), then each budget sums the months of its own window.

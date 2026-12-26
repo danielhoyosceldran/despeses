@@ -136,7 +136,7 @@ void main() {
           matching = inWindow.where((e) => tagged.contains(e.id));
         }
         expect(batched[b.id], expenseOutflow(matching), reason: '${b.name} @ $inMonth');
-        expect(await budgets.calculateProgress(b, inMonth: inMonth), batched[b.id]);
+        expect((await budgets.progressFor([b], inMonth: inMonth))[b.id], batched[b.id]);
       }
     }
   });

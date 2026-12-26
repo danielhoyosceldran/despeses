@@ -40,12 +40,6 @@ class HapticsService {
   Future<void> light() => _gate(HapticFeedback.lightImpact);
 
   Future<void> medium() => _gate(HapticFeedback.mediumImpact);
-
-  Future<void> heavy() => _gate(HapticFeedback.heavyImpact);
-
-  /// Strongest alert. Uses [HapticFeedback.heavyImpact] rather than
-  /// [HapticFeedback.vibrate] so it stays on the immediate actuator path.
-  Future<void> vibrate() => _gate(HapticFeedback.heavyImpact);
 }
 
 /// Access point for haptics. Read it (`ref.read(hapticsProvider).light()`)

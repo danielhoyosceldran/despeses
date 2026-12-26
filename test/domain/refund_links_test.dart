@@ -35,7 +35,6 @@ void main() {
     final r2 = await add('refund', DateTime(2026, 10, 20), links: [e1]);
 
     expect((await repo.linkedExpenseIdsOf(r1)).toSet(), {e1, e2});
-    expect((await repo.linkedExpensesOf(r1)).map((e) => e.id), [e2, e1]);
     expect((await repo.refundsLinkedTo(e1)).map((e) => e.id), [r2, r1]);
     expect(await repo.refundsLinkedTo(e2), hasLength(1));
   });

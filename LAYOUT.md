@@ -32,22 +32,21 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `BottomActionPanel` | In-screen animated bottom panel (not modal). Height 0→content, rounded top. Hosts pickers. Swaps its content in place while open. |
 | `AmountInputField` | Amount hero as an editable text field using the device's numeric keyboard, with the currency symbol after it. Keyboard action key = "Next". Used as the amount hero on the expense/budget/goal/recurring entry screens. |
 | `ExpenseFilterSheet` | Modal sheet. "Filters" title; scrolling body: Type (chips: expense, income, refund, savings), Date (From · To, each clearable once set) and Amount (Minimum · Maximum), always shown; then collapsible multi-select rows, one open at a time (name left, summary of the selection or "Any" right): Category, Tags, Payment method, Event and Project (chips; Event/Project only when any exist). Pinned "Clear"/"Apply" Row. Within a section any selected value matches; sections combine. The Category section is a checkbox tree grouped by transaction type: a type header, then each root category followed by its subcategories, indented by depth; checking a parent filters its whole subtree. An inverted From/To or Min/Max range is swapped on Apply with a warning toast. |
-| `CategoryPickerSheet` / `...Content` | Drill-down picker (modal 70% or embedded). Header naming the level once ("Category" at the root; inside a branch, back arrow + ancestors › branch, the whole header goes back) + ListView of rows (name, check on the current selection and on the branches leading to it, chevron on branches). Leaf selects; branch descends. Message when there is nothing to pick. With `allowBranches` (budget entry only), each entered branch lists an "All of X" row first, which selects the branch itself. |
-| `SimplePickerSheet` / `...Content` | Single-select (modal 60% or embedded). Title + ListView of ListTiles; tap selects & closes. Optional: check on the current selection, leading clear row, message when there is nothing to pick. |
-| `TagPickerSheet` / `...Content` | Grouped multi-select (modal 70% or embedded). Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
+| `CategoryPickerContent` | Drill-down picker, embedded. Header naming the level once ("Category" at the root; inside a branch, back arrow + ancestors › branch, the whole header goes back) + ListView of rows (name, check on the current selection and on the branches leading to it, chevron on branches). Leaf selects; branch descends. Message when there is nothing to pick. With `allowBranches` (budget entry only), each entered branch lists an "All of X" row first, which selects the branch itself. |
+| `SimplePickerContent` | Single-select, embedded. Title + ListView of ListTiles; tap selects. Optional: check on the current selection, leading clear row, message when there is nothing to pick. |
+| `TagPickerContent` | Grouped multi-select, embedded. Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
 | `EntityListTile` | Catalog row: `EntityAvatar` (emoji or initial), name, optional line below, star or chevron; checkbox, edit pencil and drag handle while selecting. |
 | `HairlineListTile` | Settings row: leading icon, title, optional text below, trailing chevron (or a custom widget); optional divider. |
 | `showEntityFormSheet` | `FormSheet` with Name, optional Icon (with a live avatar preview), optional "Favorite" switch and optional color swatches. |
 | `showEventProjectFormSheet` | `FormSheet` with Name, multiline Description, and Start and End date `FieldRow`s. |
-| `MonthPickerDialog` / `...Content` | Month picker (Dialog 300×340 or embedded). Year stepper Row + 3-col grid of 12 months. |
+| `MonthPickerContent` | Month picker, embedded. Year stepper Row + 3-col grid of 12 months. |
 | `AppCard` | Rounded surface container, configurable padding/margin. |
 | `SearchField` | Search text field: leading search icon, hint, trailing clear button when non-empty. Used by Transactions and Budgets. |
 | `TargetRow` | Amount moving toward a target. Line 1: name + leading figure; line 2: detail + what the figure is; then `ThinProgressBar` and an optional note. Leading Checkbox in selection mode. Used for budgets and goals. |
 | `ThinProgressBar` | Thin horizontal progress bar (track + fill). Budget progress. |
 | `ErrorRetry` | Centered async-failure placeholder: alert icon, message, outlined "Retry" button. Shown in place of a stuck spinner when a section/month load fails (Analytics sections, Dashboard month). |
 | `EmptyState` | Centered "nothing here" placeholder. On whole screens: a figure (`CanutArt`: nothing yet, or nothing found), the text, an optional line on what to do and an optional action; scrolls when short of room. In the pickers opened from an entry screen: the text alone. |
-| `CanutArt` / `CanutTubes` | Decorative figures, skipped by screen readers: a scene, or up to three glass tubes with as many of their nine tokens as their target is along (all nine only once reached, a tenth on top when exceeded). |
-| `CategoryMark` / `BudgetMark` | Square mark leading a row: the category's emoji or its shape (a subcategory uses its top category's when it has none). A tag, event or project budget shows an icon. |
+| `CanutArt` | Decorative figure of an empty state, skipped by screen readers. |
 
 ---
 

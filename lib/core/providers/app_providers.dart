@@ -4,7 +4,6 @@ import '../../data/database.dart';
 import '../../domain/backup/auto_backup_service.dart';
 import '../../domain/backup/backup_folder.dart';
 import '../../domain/backup/backup_service.dart';
-import '../../domain/repositories/analytics/analytics_budgets.dart';
 import '../../domain/repositories/analytics/analytics_category.dart';
 import '../../domain/repositories/analytics/analytics_events.dart';
 import '../../domain/repositories/analytics/analytics_history.dart';
@@ -124,9 +123,6 @@ final eventAnalyticsProvider = Provider<EventAnalytics>(
 );
 final historyAnalyticsProvider = Provider<HistoryAnalytics>(
   (ref) => HistoryAnalytics(ref.watch(databaseProvider)),
-);
-final budgetAnalyticsProvider = Provider<BudgetAnalytics>(
-  (ref) => BudgetAnalytics(ref.watch(budgetRepositoryProvider)),
 );
 
 const budgetProgressKeepAlive = Duration(seconds: 30);

@@ -95,7 +95,7 @@ void main() {
   });
 
   group('budgets', () {
-    test('pace flags over-spending relative to elapsed time and projects the close', () async {
+    test('pace projects the close from the elapsed time', () async {
       final categories = CategoryRepository(db);
       final budgets = BudgetRepository(db, categories);
       final root = (await categories.listChildren(null, type: 'expense')).first;
@@ -114,12 +114,11 @@ void main() {
       await add(600, 'expense', DateTime(2026, 3, 10), categoryId: root.id);
       final budget = (await budgets.listAll()).firstWhere((b) => b.id == id);
 
-      final analytics = BudgetAnalytics(budgets);
-      final pace = await analytics.pace(budget, asOf: DateTime(2026, 3, 15));
+      final asOf = DateTime(2026, 3, 15);
+      final spent = (await budgets.progressFor([budget], inMonth: asOf))[budget.id]!;
+      final pace = BudgetPace(budget, spent, asOf: asOf);
       expect(pace.spentCents, 600);
-      expect(pace.limitCents, 1000);
       expect(pace.timeFraction, closeTo(15 / 61, 1e-9));
-      expect(pace.overPace, isTrue); // 0.6 spent > ~0.25 elapsed
       expect(pace.projectedEndCents, 2440); // 600 / (15/61)
     });
 
@@ -141,10 +140,9 @@ void main() {
 
     test('range pace is day-level: a 1-month range is not fully elapsed on day 1', () async {
       final budget = await rangeBudget('2026-03', '2026-03');
-      final analytics = BudgetAnalytics(BudgetRepository(db, CategoryRepository(db)));
 
-      final first = await analytics.pace(budget, asOf: DateTime(2026, 3, 1, 9));
-      final last = await analytics.pace(budget, asOf: DateTime(2026, 3, 31, 23));
+      final first = BudgetPace(budget, 0, asOf: DateTime(2026, 3, 1, 9));
+      final last = BudgetPace(budget, 0, asOf: DateTime(2026, 3, 31, 23));
 
       expect(first.timeFraction, closeTo(1 / 31, 1e-9));
       expect(last.timeFraction, closeTo(1.0, 1e-9));
@@ -152,11 +150,10 @@ void main() {
 
     test('range pace clamps before the start and after the end', () async {
       final budget = await rangeBudget('2026-03', '2026-04');
-      final analytics = BudgetAnalytics(BudgetRepository(db, CategoryRepository(db)));
 
-      final before = await analytics.pace(budget, asOf: DateTime(2026, 2, 28));
-      final after = await analytics.pace(budget, asOf: DateTime(2026, 5, 1));
-      final firstOfSecondMonth = await analytics.pace(budget, asOf: DateTime(2026, 4, 1));
+      final before = BudgetPace(budget, 0, asOf: DateTime(2026, 2, 28));
+      final after = BudgetPace(budget, 0, asOf: DateTime(2026, 5, 1));
+      final firstOfSecondMonth = BudgetPace(budget, 0, asOf: DateTime(2026, 4, 1));
 
       expect(before.timeFraction, 0);
       expect(after.timeFraction, closeTo(1.0, 1e-9));

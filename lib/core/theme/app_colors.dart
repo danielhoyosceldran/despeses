@@ -285,10 +285,6 @@ abstract final class AppStripColors {
 /// full color as foreground.
 Color pillBackground(Color semantic) => semantic.withValues(alpha: 0.15);
 
-/// Colored icon-chip fill from the mock: data color at 10% opacity, full color
-/// as the icon tint (e.g. `bg-emerald-500/10`).
-Color iconChipBackground(Color c) => c.withValues(alpha: 0.10);
-
 /// Chart palette: up to seven series, told apart in this order around a ring
 /// (colour-blind readers included), its own steps per theme. Never cycled: what
 /// comes after the last one shares [rest]. Never a UI surface fill.

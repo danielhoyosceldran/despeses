@@ -12,10 +12,6 @@ import 'package:intl/intl.dart';
 /// helper stays a drop-in for the old `formatAmount(cents, currency)`.
 String _moneyLocale = 'en';
 
-/// The locale money is currently formatted in. Kept in sync with the profile
-/// language by the app root.
-String get moneyLocale => _moneyLocale;
-
 /// Sets the active money-formatting locale (no-op for null/empty).
 void setMoneyLocale(String? locale) {
   if (locale != null && locale.isNotEmpty) _moneyLocale = locale;

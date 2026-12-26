@@ -63,7 +63,7 @@ void main() {
     );
     final budget = (await budgets.listAll()).firstWhere((b) => b.id == budgetId);
 
-    expect(await budgets.calculateProgress(budget, inMonth: DateTime(2026, 2, 15)), 1000 + 500 - 200);
+    expect((await budgets.progressFor([budget], inMonth: DateTime(2026, 2, 15)))[budget.id], 1000 + 500 - 200);
   });
 
   test('range budget only counts expenses within its month window', () async {
@@ -83,7 +83,7 @@ void main() {
     );
     final budget = (await budgets.listAll()).firstWhere((b) => b.id == budgetId);
 
-    expect(await budgets.calculateProgress(budget), 300);
+    expect((await budgets.progressFor([budget]))[budget.id], 300);
   });
 
   test('create rejects zero or multiple dimensions set', () async {

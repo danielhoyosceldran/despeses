@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 
 import '../../../data/database.dart';
-import 'analytics_category.dart';
 import 'analytics_math.dart';
 
 /// Every figure of an event/project, worked out from a single read of its
@@ -85,23 +84,5 @@ class EventAnalytics {
       outOfRange: outOfRange,
       expenses: expenses,
     );
-  }
-
-  /// A6.4 — spend by (expense) category within the event/project.
-  Future<List<CategorySlice>> categoryBreakdown({String? eventId, String? projectId}) async {
-    final expenses = (await _scopeExpenses(eventId: eventId, projectId: projectId))
-        .where((e) => e.type == 'expense')
-        .toList();
-    final byCategory = <String?, int>{};
-    final countByCategory = <String?, int>{};
-    for (final e in expenses) {
-      byCategory[e.categoryId] = (byCategory[e.categoryId] ?? 0) + e.amount;
-      countByCategory[e.categoryId] = (countByCategory[e.categoryId] ?? 0) + 1;
-    }
-    return [
-      for (final entry in byCategory.entries)
-        if (entry.key != null && entry.value != 0)
-          CategorySlice(categoryId: entry.key!, amountCents: entry.value, count: countByCategory[entry.key] ?? 0),
-    ];
   }
 }

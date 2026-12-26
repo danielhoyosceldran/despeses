@@ -10,7 +10,6 @@ import 'core/format/money.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router.dart';
 import 'core/theme/app_theme.dart';
-import 'presentation/widgets/canut_art.dart';
 
 void main() {
   runZonedGuarded(() async {
@@ -40,9 +39,6 @@ void main() {
         );
       };
     }
-
-    // Not awaited: the figures appear as soon as they are decoded.
-    CanutImages.instance.load();
 
     runApp(const AppRestartScope(child: DespesesApp()));
   }, (error, stack) {

@@ -16,9 +16,6 @@ class AppDimens {
   static const radiusPill = 100.0;
   static const radiusButton = 18.0;
 
-  /// Square category mark that leads a row.
-  static const radiusMark = 12.0;
-
   /// Bottom corners of the colored heroes.
   static const radiusHero = 28.0;
 
@@ -51,10 +48,6 @@ class AppSpacing {
 class AppShadows {
   static List<BoxShadow> card(AppColors colors) => [
         BoxShadow(blurRadius: 24, offset: const Offset(0, 8), color: colors.shadow),
-      ];
-
-  static List<BoxShadow> fab(AppColors colors) => [
-        BoxShadow(blurRadius: 20, offset: const Offset(0, 8), color: colors.shadow),
       ];
 
   static List<BoxShadow> sheet(AppColors colors) => [

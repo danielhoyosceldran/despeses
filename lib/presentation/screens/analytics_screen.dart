@@ -11,7 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/repositories/analytics/analytics_history.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
-import '../widgets/category_mark.dart';
+import '../widgets/category_color.dart';
 import '../widgets/charts/analytics_widgets.dart';
 import '../widgets/charts/breakdown_row.dart';
 import '../widgets/charts/split_bar.dart';
@@ -678,13 +678,13 @@ class _MonthSection extends ConsumerWidget {
   /// to the header's figure.
   List<Widget> _categoryRows(BuildContext context, WidgetRef ref, CategorySectionData data, SpendingHistory history) {
     final t = data.translations;
-    final marks = ref.watch(categoryMarksProvider);
+    final colors = ref.watch(categoryColorsProvider);
     final uncategorized = history.uncategorized;
     final changes = history.changes(data.subtrees);
     if (data.slices.isEmpty && uncategorized == 0 && changes.isEmpty) return const [];
     final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents) + uncategorized;
     double shareOf(int cents) => total == 0 ? 0 : cents / total;
-    Color colorOf(String id) => marks[id]?.colorIn(context) ?? context.dataColors.rest;
+    Color colorOf(String id) => colors[id]?.colorIn(context) ?? context.dataColors.rest;
 
     return [
       if (changes.isNotEmpty) ...[

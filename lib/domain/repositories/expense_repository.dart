@@ -440,25 +440,13 @@ class ExpenseRepository {
     return rows.map((r) => r.expenseId).toList();
   }
 
-  /// The expenses [refundId] is linked to, newest first.
-  Future<List<Expense>> linkedExpensesOf(String refundId) => _linkedRows(
-        _db.expenseRefundLinks.expenseId,
-        _db.expenseRefundLinks.refundId.equals(refundId),
-      );
-
   /// The refunds linked to [expenseId], newest first.
-  Future<List<Expense>> refundsLinkedTo(String expenseId) => _linkedRows(
-        _db.expenseRefundLinks.refundId,
-        _db.expenseRefundLinks.expenseId.equals(expenseId),
-      );
-
-  /// Expense rows whose id is in [idColumn] of the links matching [where].
-  Future<List<Expense>> _linkedRows(Expression<String> idColumn, Expression<bool> where) {
+  Future<List<Expense>> refundsLinkedTo(String expenseId) {
     final l = _db.expenseRefundLinks;
     final query = _db.select(_db.expenses)
       ..where((e) => e.id.isInQuery(_db.selectOnly(l)
-        ..addColumns([idColumn])
-        ..where(where)))
+        ..addColumns([l.refundId])
+        ..where(l.expenseId.equals(expenseId))))
       ..orderBy([(e) => OrderingTerm.desc(e.date), (e) => OrderingTerm.desc(e.createdAt)]);
     return query.get();
   }

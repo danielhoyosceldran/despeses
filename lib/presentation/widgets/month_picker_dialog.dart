@@ -19,24 +19,6 @@ class YearMonth {
   int get hashCode => Object.hash(year, month);
 }
 
-/// Own month picker (plan §3.2): a year stepper + a 12-month grid, used for
-/// budgets of type `range` (start/end month) and `months` (multi-select).
-Future<YearMonth?> showMonthPickerDialog(BuildContext context, {YearMonth? initial}) {
-  return showDialog<YearMonth>(
-    context: context,
-    builder: (context) => Dialog(
-      child: SizedBox(
-        width: 300,
-        height: 340,
-        child: MonthPickerContent(
-          initial: initial,
-          onSelected: (yearMonth) => Navigator.of(context).pop(yearMonth),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Embeddable body of the month picker (year stepper + 12-month grid),
 /// usable inside a [BottomActionPanel] or a modal dialog.
 class MonthPickerContent extends StatefulWidget {

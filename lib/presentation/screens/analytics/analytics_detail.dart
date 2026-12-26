@@ -11,7 +11,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../widgets/canut_art.dart';
-import '../../widgets/category_mark.dart';
+import '../../widgets/category_color.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_top_bar.dart';
@@ -290,7 +290,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     final historyArgs = (month: month, currency: currency);
     final historyAsync = ref.watch(spendingHistoryProvider(historyArgs));
     final all = ref.watch(categoriesListProvider).valueOrNull ?? const <Category>[];
-    final mark = ref.watch(categoryMarksProvider.select((marks) => marks[category.id]));
+    final color = ref.watch(categoryColorsProvider.select((colors) => colors[category.id]));
 
     Widget body;
     if (slicesAsync.hasError || txAsync.hasError || historyAsync.hasError) {
@@ -333,7 +333,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
             average: history.monthlyAverageOf(ids),
             month: month,
             currency: currency,
-            color: mark?.colorIn(context) ?? context.appColors.accent,
+            color: color?.colorIn(context) ?? context.appColors.accent,
             translations: t,
             onMonth: (m) => setState(() => _month = m),
           ),
