@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +10,6 @@ import '../../data/database.dart';
 import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
-import '../widgets/category_mark.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/drag_up_fab.dart';
 import '../widgets/empty_state.dart';
@@ -293,11 +290,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         .toList();
     final visible = inTab.where((b) => _matches(b.name)).toList();
     final over = context.semanticColors.over;
-    final pace = ref.read(budgetAnalyticsProvider);
-
-    final marks = ref.watch(categoryMarksProvider);
-    Color colorOf(Budget b) => marks[b.categoryId]?.colorIn(context) ?? context.appColors.accent;
-    double ratioOf(Budget b) => b.amount == 0 ? 0 : (progress.spent[b.id] ?? 0) / b.amount;
 
     return _page(
       tr,
@@ -306,20 +298,21 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       empty: tr(_showActiveOnly ? 'budgets.empty' : 'budgets.no_expired'),
       emptyHint: _showActiveOnly ? tr('budgets.empty_hint') : null,
       noMatch: tr('budgets.no_match'),
-      summary: () => _Summary(
+      summary: () => (
         figure: _showActiveOnly
             ? tr('budgets.within_of')
                 .replaceAll('{{count}}', '${inTab.where((b) => (progress.spent[b.id] ?? 0) <= b.amount).length}')
                 .replaceAll('{{total}}', '${inTab.length}')
             : '${inTab.length}',
         caption: tr(_showActiveOnly ? 'budgets.within' : 'budgets.expired'),
-        fills: _fullest([for (final b in inTab) (ratioOf(b), ratioOf(b) > 1 ? over : colorOf(b))]),
       ),
       row: (index) {
         final budget = visible[index];
         final spent = progress.spent[budget.id] ?? 0;
         final left = budget.amount - spent;
-        final projected = _showActiveOnly && spent > 0 ? pace.paceOf(budget, spent, asOf: now).projectedEndCents : null;
+        final projected = _showActiveOnly && spent > 0 && left >= 0
+            ? ref.read(budgetAnalyticsProvider).paceOf(budget, spent, asOf: now).projectedEndCents ?? 0
+            : 0;
         return TargetRow(
           name: budget.name,
           detail: tr('budgets.spent_of')
@@ -328,15 +321,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           figure: formatMoney(left.abs(), budget.currency),
           caption: tr(left < 0 ? 'budgets.over' : (_showActiveOnly ? 'budgets.left' : 'budgets.unspent')),
           figureColor: left < 0 ? over : null,
-          ratio: ratioOf(budget),
-          barColor: left < 0 ? over : colorOf(budget),
-          leading: BudgetMark(budget),
-          // Where it is heading at this pace; on the last day, it is there.
-          note: projected == null || projected == spent
+          ratio: budget.amount == 0 ? 0 : spent / budget.amount,
+          barColor: left < 0 ? over : context.appColors.accent,
+          // Only as a warning: at this pace it will pass the limit.
+          note: projected <= budget.amount
               ? null
               : tr(budget.budgetType == 'monthly' ? 'budgets.projected_month' : 'budgets.projected_end')
                   .replaceAll('{{amount}}', formatMoney(projected, budget.currency)),
-          noteColor: projected != null && projected > budget.amount ? over : null,
+          noteColor: over,
           selectionMode: _selectionMode,
           selected: _selectedIds.contains(budget.id),
           onLongPress: () => _toggleSelection(budget.id),
@@ -365,9 +357,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final visible = inTab.where((g) => _matches(g.$1.name)).toList();
     final savings = context.semanticColors.savings;
 
-    final marks = ref.watch(categoryMarksProvider);
-    Color colorOf(SavingsGoal g) => marks[g.categoryId]?.colorIn(context) ?? savings;
-
     return _page(
       tr,
       total: inTab.length,
@@ -375,12 +364,11 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       empty: tr(_showActiveOnly ? 'goals.empty' : 'goals.no_completed'),
       emptyHint: _showActiveOnly ? tr('goals.empty_hint') : null,
       noMatch: tr('goals.no_match'),
-      summary: () => _Summary(
+      summary: () => (
         figure: '${inTab.length}',
         caption: tr(_showActiveOnly
             ? (inTab.length == 1 ? 'goals.in_progress_one' : 'goals.in_progress_other')
             : 'goals.completed'),
-        fills: _fullest([for (final (goal, progress) in inTab) (progress.ratio, colorOf(goal))]),
       ),
       row: (index) {
         final (goal, progress) = visible[index];
@@ -394,8 +382,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           caption: tr(progress.reached ? 'goals.reached' : 'goals.left'),
           figureColor: progress.reached ? savings : null,
           ratio: progress.ratio,
-          barColor: progress.reached ? savings : colorOf(goal),
-          leading: CategoryMark(marks[goal.categoryId]),
+          barColor: savings,
           // How much per month is still needed to hit the deadline.
           note: perMonth == null || progress.reached
               ? null
@@ -413,18 +400,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 AppColors _honeyOf(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? AppColors.onHoneyDark : AppColors.onHoneyLight;
 
-/// The three nearest their target, for the header's tubes.
-List<(double, Color)> _fullest(List<(double, Color)> fills) =>
-    (fills..sort((a, b) => b.$1.compareTo(a.$1))).take(3).toList();
-
 /// How a tab is doing, on its header.
-class _Summary {
-  const _Summary({required this.figure, required this.caption, required this.fills});
-
-  final String figure;
-  final String caption;
-  final List<(double, Color)> fills;
-}
+typedef _Summary = ({String figure, String caption});
 
 /// The end of the honey header. Its [summary] scrolls away under the tabs and
 /// leaves only the rounded edge, pinned.
@@ -441,10 +418,8 @@ class _HoneyHeader extends StatelessWidget {
       delegate: _HoneyHeaderDelegate(
         summary: summary,
         colors: _honeyOf(context),
-        // A large text needs the whole width.
-        showTubes: scale <= 1.3,
-        // Figure and a caption of up to two lines, or the tubes.
-        height: summary == null ? 0 : math.max(CanutTubes.size.height + AppSpacing.sm, AppSpacing.lg + scale * 86),
+        // The figure and its caption.
+        height: summary == null ? 0 : AppSpacing.md + scale * 62,
       ),
     );
   }
@@ -454,13 +429,11 @@ class _HoneyHeaderDelegate extends SliverPersistentHeaderDelegate {
   const _HoneyHeaderDelegate({
     required this.summary,
     required this.colors,
-    required this.showTubes,
     required this.height,
   });
 
   final _Summary? summary;
   final AppColors colors;
-  final bool showTubes;
   final double height;
 
   @override
@@ -486,31 +459,21 @@ class _HoneyHeaderDelegate extends SliverPersistentHeaderDelegate {
                       left: AppSpacing.lg,
                       right: AppSpacing.lg,
                       height: height,
-                      child: Row(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(summary.figure, maxLines: 1, style: appDisplay(colors, fontSize: 34)),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  summary.caption,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
-                                ),
-                              ],
-                            ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(summary.figure, maxLines: 1, style: appDisplay(colors, fontSize: 34)),
                           ),
-                          if (showTubes) ...[
-                            const SizedBox(width: AppSpacing.md),
-                            CanutTubes(summary.fills),
-                          ],
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            summary.caption,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.textMuted),
+                          ),
                         ],
                       ),
                     ),
@@ -523,5 +486,5 @@ class _HoneyHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_HoneyHeaderDelegate old) =>
-      old.summary != summary || old.colors != colors || old.showTubes != showTubes || old.height != height;
+      old.summary != summary || old.colors != colors || old.height != height;
 }

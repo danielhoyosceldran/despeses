@@ -76,10 +76,10 @@ Two collections behind a `SegmentedButton` toggle (Budgets | Goals).
 - **Tab toggle** (hidden in selection mode): full-width `SegmentedButton` — Budgets / Goals. Kept in sync with the body `PageView` (tapping animates the page; swiping updates the segment). Switching clears selection.
 - **FAB**: "＋ Add" (icon and label) → BudgetEntryScreen (Budgets tab) or GoalEntryScreen (Goals tab), new. Tap, or drag up to interactively pull the entry screen up from the bottom.
 - **Body**: horizontal `PageView` (swipe budgets ↔ goals, mirroring the Dashboard month swipe; disabled in selection mode). Each page is its own scroll view, live (no refresh), top→bottom:
-  1. **Summary**, continuing the header: "N of M within the limit", "N goals in progress", or the count of "Expired"/"Completed" ones; at the right `CanutTubes` with the three nearest their target (hidden with large text). Scrolls away under the tabs. Absent when the tab has nothing.
+  1. **Summary**, continuing the header: "N of M within the limit", "N goals in progress", or the count of "Expired"/"Completed" ones. Text only. Scrolls away under the tabs. Absent when the tab has nothing.
   2. **Search field** (hidden in selection mode and when the tab has nothing): filters the list by name; the text is shared by both tabs.
-  3. `TargetRow`s led by a `BudgetMark` or `CategoryMark` (hidden in selection mode):
-  - **Budgets**: figure = what is left ("left"), what was exceeded ("over") or, once expired, what was not used ("unspent"); detail = "spent of limit"; note = projected spend at the end of the month or period at this pace (active ones with spending).
+  3. `TargetRow`s, text and bar only:
+  - **Budgets**: figure = what is left ("left"), what was exceeded ("over") or, once expired, what was not used ("unspent"); detail = "spent of limit"; note = projected spend at the end of the month or period, only as a warning: an active budget still within its limit that will pass it at this pace.
   - **Goals**: figure = what is missing ("to go") or, once reached, the amount saved ("reached"); detail = "saved of target"; note = "save X/month" when a deadline is set.
   - Both: `EmptyState`, a different one when the search matches nothing; `ErrorRetry` when loading fails; tap = edit/toggle; long-press = select.
 

@@ -20,7 +20,6 @@ class TargetRow extends StatelessWidget {
     this.figureColor,
     this.note,
     this.noteColor,
-    this.leading,
     this.selectionMode = false,
     this.selected = false,
   });
@@ -43,8 +42,6 @@ class TargetRow extends StatelessWidget {
   final String? note;
   final Color? noteColor;
 
-  /// Mark before the texts, hidden while selecting. The bar runs below both.
-  final Widget? leading;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool selectionMode;
@@ -74,15 +71,7 @@ class TargetRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        if (leading != null && !selectionMode) ...[
-                          leading!,
-                          const SizedBox(width: AppSpacing.smMd),
-                        ],
-                        Expanded(child: _texts(textTheme)),
-                      ],
-                    ),
+                    _texts(textTheme),
                     const SizedBox(height: AppSpacing.sm),
                     ThinProgressBar(value: ratio, fillColor: barColor),
                     if (note != null) ...[

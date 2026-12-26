@@ -14,7 +14,7 @@ for actions. Buttons are flat. Light and volume belong to the Dashboard's green
 hero and to the **canut figures** (tubes, coins, balls: a "canut" is the little
 tube coins were kept in). Each section is getting a header color: green on
 Dashboard, **honey** on Budgets, **sky** on Analytics; the rest are still plain. Categories carry their
-own color and shape. Red is only for warnings and exceeded limits.
+own color, seen in Analytics and in their catalog. Red is only for warnings and exceeded limits.
 
 Everything is theme-aware (light + dark). Colors are read through
 `ThemeExtension`s via `context.appColors` / `context.semanticColors`, never by
@@ -289,27 +289,18 @@ All use `colors.shadow` (pre-baked opacity per theme).
   no category colors there.
 - **`TargetRow`** (`target_row.dart`, Budgets and Goals) — no box, padding 8/12,
   8 between rows, selected on `mutedFill(0.7)`. Name and figure `labelLarge`,
-  detail, caption and note `bodySmall`, all money tabular. Bar in its category's
-  color (`accent` without one); note `bodySmall`, `over` when a projection passes
-  the limit;
-  bar, figure and caption turn `over` when exceeded. Once a goal is
-  reached, bar, figure and caption turn `savings`.
+  detail, caption and note `bodySmall`, all money tabular. One bar color
+  per list, no category colors: `accent` for budgets, `savings` for goals. Bar,
+  figure and caption turn `over` when a budget is exceeded; its projection note is
+  always `over`. Figure and caption turn `savings` once a goal is reached.
 - **`SectionSurface`** — flat section color, bottom corners `radiusHero` 28 at
   its end. Budgets summary on it: `appDisplay` 34, caption `bodySmall`.
 - **Canut figures** (`canut_art.dart`, images in `assets/figures/`) — 3D renders
   of enamelled tubes with gold bands, struck gold coins and glossy tokens, under one
-  studio light from the top left. Green tube in empty states, glass ones on
-  Budgets. None on the Dashboard or in charts. Same images in both themes, with their own soft
-  shadow. Never draw new ones by hand: add a scene to `tool/figures/` and run
-  `python tool/figures/render.py`, so all share material and light.
-- **Tinted figures** — tokens and category shapes are a white matte image multiplied
-  by the color, plus its untinted reflections (`*_shine`) on top.
-- **`CanutTubes`** — tokens in the category's color or `over`. They drop in once,
-  one after another, 900ms in all (at once with animations off).
-- **`CategoryMark`** — 40 square, `radiusMark` 12, its color at 15%. Emoji 20, or
-  one of five 3D shapes at 32 in that color (pill, ring, arch, cube, flower).
-  Without a color of its own, a top category takes `dataColors.series` by its place.
-  Neutral: `surfaceAlt`, icon 18 `textMuted`.
+  studio light from the top left. Only in empty states. Same images in both themes,
+  with their own soft shadow. Never draw new ones by hand: add a scene to
+  `tool/figures/` and run `python tool/figures/render.py`, so all share material and
+  light.
 - **`EmptyState`** with a figure — text `titleMedium`, hint `bodySmall`, centered.
 - **Hub row** (`HairlineListTile`, Manage and Account) — min height 60, padding
   `md`/`sm`; bare icon 22 in ink, title `labelLarge` (up to 2 lines), below it
@@ -475,6 +466,6 @@ tinted `accent`.
 - Forest green for actions; other live color on section headers, categories,
   money and data viz.
 - Buttons are flat. Light effects belong to `ForestSurface` and the canut figures.
-  No figures on the Dashboard, in charts, on entry screens or in forms.
+  Figures only in empty states.
 - Both themes must be handled — go through the `ThemeExtension`s.
 - Code comments in English.
