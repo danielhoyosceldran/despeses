@@ -69,6 +69,7 @@ void main() {
       await db.customStatement(
           'UPDATE expenses SET date = ?', [expenseDate.millisecondsSinceEpoch ~/ 1000]);
     }
+    if (version < 14) await db.customStatement('ALTER TABLE profile DROP COLUMN category_icons_enabled');
     if (version < 10) await stripProfileToV9(db);
     // Tables created by later versions don't exist yet.
     for (final step in AppDatabase.tablesAddedInVersion.entries) {
@@ -186,6 +187,16 @@ void main() {
     // Stored as the wall-clock components encoded as UTC.
     final stored = await db.customSelect('SELECT date FROM expenses').getSingle();
     expect(stored.read<int>('date'), DateTime.utc(2026, 7, 1, 0, 30).millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('v13 → v14 adds profile.category_icons_enabled, on', () async {
+    await writeDatabaseAt(13);
+
+    final db = AppDatabase(NativeDatabase(File(dbPath())), service);
+    addTearDown(db.close);
+
+    expect((await db.select(db.profile).getSingle()).categoryIconsEnabled, isTrue);
+    expect((await db.select(db.expenses).get()).single.id, 'e1');
   });
 
   test('v12 → v13 creates the wishlist, empty and usable', () async {

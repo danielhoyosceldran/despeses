@@ -30,6 +30,8 @@ class Profile extends Table {
   TextColumn get favoritePaymentMethodId => text()
       .nullable()
       .customConstraint('REFERENCES payment_methods(id) ON DELETE SET NULL')();
+  /// Whether transaction rows show their category's icon. Added in schema v14.
+  BoolColumn get categoryIconsEnabled => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 

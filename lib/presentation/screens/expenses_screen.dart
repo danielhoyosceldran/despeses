@@ -369,7 +369,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             _filterChips(t, currency),
           ],
           Expanded(
-            child: StreamBuilder<List<SearchableExpense>>(
+            child: ColoredBox(
+              color: colors.ground,
+              child: StreamBuilder<List<SearchableExpense>>(
               stream: visible ? _stream : null,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -406,6 +408,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   child: list,
                 );
               },
+              ),
             ),
           ),
         ],
@@ -428,7 +431,7 @@ class _ListDerived {
   final DateTime today;
   final List<Expense> expenses;
 
-  /// [DayGroup] header, then its [Expense] rows, then [dayGroupGap]; per day.
+  /// [DayGroup] header, then its [DayRow]s; per day.
   final List<Object> items;
 
   static final _cache = Expando<_ListDerived>('transactionsDerived');
@@ -456,7 +459,7 @@ class _ListDerived {
           : source.take(ExpenseRepository.pageSize);
       expenses = [for (final e in matches) e is UnmappedExpense ? e.expense : e as Expense];
     }
-    final items = dayGroupedItems(expenses, translations, yearIfNotCurrent: true);
+    final items = dayGroupedItems(expenses, translations);
     final derived = _ListDerived._(query, translations, categoryLabels, today, expenses, items);
     _cache[source] = derived;
     return derived;
@@ -541,20 +544,20 @@ class _TransactionList extends StatelessWidget {
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  if (item is Expense) {
+                  if (item case (:final Expense expense, :final bool first, :final bool last)) {
                     return ExpenseRow(
-                      key: ValueKey(item.id),
-                      expense: item,
+                      key: ValueKey(expense.id),
+                      expense: expense,
+                      first: first,
+                      last: last,
                       translations: translations,
                       selectionMode: selectionMode,
-                      selected: selectedIds.contains(item.id),
-                      onTap: () => onTap(item),
-                      onLongPress: () => onLongPress(item),
+                      selected: selectedIds.contains(expense.id),
+                      onTap: () => onTap(expense),
+                      onLongPress: () => onLongPress(expense),
                     );
                   }
-                  if (item is DayGroup) return DayGroupHeader(group: item);
-                  // dayGroupGap: spacing after a day's last row.
-                  return const SizedBox(height: AppSpacing.xs);
+                  return DayGroupHeader(group: item as DayGroup);
                 },
               ),
             ],

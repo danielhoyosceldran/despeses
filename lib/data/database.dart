@@ -106,7 +106,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Schema version this build creates/migrates to. Static so code without a
   /// live connection (e.g. backup validation) can check a file against it.
-  static const int currentSchemaVersion = 13;
+  static const int currentSchemaVersion = 14;
 
   /// Accounting-date columns (table → SQL column names), stored with
   /// [CivilDateTimeType] since schema v11 (BL-042). Before v11 they held
@@ -130,6 +130,7 @@ class AppDatabase extends _$AppDatabase {
   /// version is supposed to have.
   static const Map<int, Map<String, Set<String>>> columnsAddedInVersion = {
     10: {'profile': {'favorite_payment_method_id'}}, // BL-024
+    14: {'profile': {'category_icons_enabled'}},
   };
 
   /// Tables each schema bump after the baseline created: version → SQL table
@@ -199,8 +200,8 @@ class AppDatabase extends _$AppDatabase {
           }
 
           // Columns added to existing tables, driven by columnsAddedInVersion
-          // (v10, BL-024: profile.favorite_payment_method_id). Other kinds of
-          // step (new tables, data fixes) go in their own `if (from < N)`
+          // (v10, BL-024: profile.favorite_payment_method_id; v14:
+          // profile.category_icons_enabled). Other kinds of step (new tables, data fixes) go in their own `if (from < N)`
           // block.
           for (final step in columnsAddedInVersion.entries) {
             if (from >= step.key) continue;

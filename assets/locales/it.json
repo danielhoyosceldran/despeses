@@ -155,7 +155,8 @@
     "theme_light": "Chiaro",
     "theme_dark": "Scuro",
     "theme_system": "Sistema",
-    "haptics": "Vibrazione"
+    "haptics": "Vibrazione",
+    "category_icons": "Icone delle categorie"
   },
   "recurring": {
     "title": "Ricorrenti",
@@ -538,6 +539,7 @@
     "clear_selection": "Deseleziona",
     "delete_selection": "Elimina selezionati",
     "color_swatch": "Colore {{n}}",
+    "icon_option": "Icona {{n}}",
     "clear_search": "Cancella ricerca",
     "remove_filter": "Rimuovi filtro"
   },

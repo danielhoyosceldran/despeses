@@ -59,6 +59,7 @@ class EntityListTile extends StatelessWidget {
     this.subtitle,
     this.color,
     this.icon,
+    this.mark,
     this.opens = false,
     this.onEdit,
     this.editLabel,
@@ -72,6 +73,9 @@ class EntityListTile extends StatelessWidget {
   final String? subtitle;
   final Color? color;
   final String? icon;
+
+  /// Replaces the avatar made of [icon] and [color].
+  final Widget? mark;
 
   final VoidCallback? onTap;
 
@@ -117,7 +121,7 @@ class EntityListTile extends StatelessWidget {
                   width: EntityAvatar.size,
                   child: selectionMode
                       ? Checkbox(value: selected, onChanged: toggle == null ? null : (_) => toggle())
-                      : EntityAvatar(title: title, icon: icon, color: color),
+                      : mark ?? EntityAvatar(title: title, icon: icon, color: color),
                 ),
                 const SizedBox(width: AppSpacing.smMd),
                 Expanded(

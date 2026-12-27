@@ -544,6 +544,20 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileData> {
         requiredDuringInsert: false,
         $customConstraints: 'REFERENCES payment_methods(id) ON DELETE SET NULL',
       );
+  static const VerificationMeta _categoryIconsEnabledMeta =
+      const VerificationMeta('categoryIconsEnabled');
+  @override
+  late final GeneratedColumn<bool> categoryIconsEnabled = GeneratedColumn<bool>(
+    'category_icons_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("category_icons_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -577,6 +591,7 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileData> {
     hapticsEnabled,
     hapticsStrength,
     favoritePaymentMethodId,
+    categoryIconsEnabled,
     createdAt,
     updatedAt,
   ];
@@ -640,6 +655,15 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileData> {
         ),
       );
     }
+    if (data.containsKey('category_icons_enabled')) {
+      context.handle(
+        _categoryIconsEnabledMeta,
+        categoryIconsEnabled.isAcceptableOrUnknown(
+          data['category_icons_enabled']!,
+          _categoryIconsEnabledMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -689,6 +713,10 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileData> {
         DriftSqlType.string,
         data['${effectivePrefix}favorite_payment_method_id'],
       ),
+      categoryIconsEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}category_icons_enabled'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -722,6 +750,9 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
   /// none is marked. Cleared by the database when that method is deleted.
   /// Added in schema v10.
   final String? favoritePaymentMethodId;
+
+  /// Whether transaction rows show their category's icon. Added in schema v14.
+  final bool categoryIconsEnabled;
   final DateTime createdAt;
   final DateTime updatedAt;
   const ProfileData({
@@ -732,6 +763,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
     required this.hapticsEnabled,
     required this.hapticsStrength,
     this.favoritePaymentMethodId,
+    required this.categoryIconsEnabled,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -749,6 +781,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
         favoritePaymentMethodId,
       );
     }
+    map['category_icons_enabled'] = Variable<bool>(categoryIconsEnabled);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -765,6 +798,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
       favoritePaymentMethodId: favoritePaymentMethodId == null && nullToAbsent
           ? const Value.absent()
           : Value(favoritePaymentMethodId),
+      categoryIconsEnabled: Value(categoryIconsEnabled),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -785,6 +819,9 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
       favoritePaymentMethodId: serializer.fromJson<String?>(
         json['favoritePaymentMethodId'],
       ),
+      categoryIconsEnabled: serializer.fromJson<bool>(
+        json['categoryIconsEnabled'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -802,6 +839,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
       'favoritePaymentMethodId': serializer.toJson<String?>(
         favoritePaymentMethodId,
       ),
+      'categoryIconsEnabled': serializer.toJson<bool>(categoryIconsEnabled),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -815,6 +853,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
     bool? hapticsEnabled,
     int? hapticsStrength,
     Value<String?> favoritePaymentMethodId = const Value.absent(),
+    bool? categoryIconsEnabled,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => ProfileData(
@@ -827,6 +866,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
     favoritePaymentMethodId: favoritePaymentMethodId.present
         ? favoritePaymentMethodId.value
         : this.favoritePaymentMethodId,
+    categoryIconsEnabled: categoryIconsEnabled ?? this.categoryIconsEnabled,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -845,6 +885,9 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
       favoritePaymentMethodId: data.favoritePaymentMethodId.present
           ? data.favoritePaymentMethodId.value
           : this.favoritePaymentMethodId,
+      categoryIconsEnabled: data.categoryIconsEnabled.present
+          ? data.categoryIconsEnabled.value
+          : this.categoryIconsEnabled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -860,6 +903,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
           ..write('hapticsEnabled: $hapticsEnabled, ')
           ..write('hapticsStrength: $hapticsStrength, ')
           ..write('favoritePaymentMethodId: $favoritePaymentMethodId, ')
+          ..write('categoryIconsEnabled: $categoryIconsEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -875,6 +919,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
     hapticsEnabled,
     hapticsStrength,
     favoritePaymentMethodId,
+    categoryIconsEnabled,
     createdAt,
     updatedAt,
   );
@@ -889,6 +934,7 @@ class ProfileData extends DataClass implements Insertable<ProfileData> {
           other.hapticsEnabled == this.hapticsEnabled &&
           other.hapticsStrength == this.hapticsStrength &&
           other.favoritePaymentMethodId == this.favoritePaymentMethodId &&
+          other.categoryIconsEnabled == this.categoryIconsEnabled &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -901,6 +947,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
   final Value<bool> hapticsEnabled;
   final Value<int> hapticsStrength;
   final Value<String?> favoritePaymentMethodId;
+  final Value<bool> categoryIconsEnabled;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const ProfileCompanion({
@@ -911,6 +958,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
     this.hapticsEnabled = const Value.absent(),
     this.hapticsStrength = const Value.absent(),
     this.favoritePaymentMethodId = const Value.absent(),
+    this.categoryIconsEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -922,6 +970,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
     this.hapticsEnabled = const Value.absent(),
     this.hapticsStrength = const Value.absent(),
     this.favoritePaymentMethodId = const Value.absent(),
+    this.categoryIconsEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -933,6 +982,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
     Expression<bool>? hapticsEnabled,
     Expression<int>? hapticsStrength,
     Expression<String>? favoritePaymentMethodId,
+    Expression<bool>? categoryIconsEnabled,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -945,6 +995,8 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
       if (hapticsStrength != null) 'haptics_strength': hapticsStrength,
       if (favoritePaymentMethodId != null)
         'favorite_payment_method_id': favoritePaymentMethodId,
+      if (categoryIconsEnabled != null)
+        'category_icons_enabled': categoryIconsEnabled,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -958,6 +1010,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
     Value<bool>? hapticsEnabled,
     Value<int>? hapticsStrength,
     Value<String?>? favoritePaymentMethodId,
+    Value<bool>? categoryIconsEnabled,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -970,6 +1023,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
       hapticsStrength: hapticsStrength ?? this.hapticsStrength,
       favoritePaymentMethodId:
           favoritePaymentMethodId ?? this.favoritePaymentMethodId,
+      categoryIconsEnabled: categoryIconsEnabled ?? this.categoryIconsEnabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1001,6 +1055,11 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
         favoritePaymentMethodId.value,
       );
     }
+    if (categoryIconsEnabled.present) {
+      map['category_icons_enabled'] = Variable<bool>(
+        categoryIconsEnabled.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1020,6 +1079,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileData> {
           ..write('hapticsEnabled: $hapticsEnabled, ')
           ..write('hapticsStrength: $hapticsStrength, ')
           ..write('favoritePaymentMethodId: $favoritePaymentMethodId, ')
+          ..write('categoryIconsEnabled: $categoryIconsEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -10115,6 +10175,7 @@ typedef $$ProfileTableCreateCompanionBuilder =
       Value<bool> hapticsEnabled,
       Value<int> hapticsStrength,
       Value<String?> favoritePaymentMethodId,
+      Value<bool> categoryIconsEnabled,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -10127,6 +10188,7 @@ typedef $$ProfileTableUpdateCompanionBuilder =
       Value<bool> hapticsEnabled,
       Value<int> hapticsStrength,
       Value<String?> favoritePaymentMethodId,
+      Value<bool> categoryIconsEnabled,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -10196,6 +10258,11 @@ class $$ProfileTableFilterComposer
 
   ColumnFilters<int> get hapticsStrength => $composableBuilder(
     column: $table.hapticsStrength,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get categoryIconsEnabled => $composableBuilder(
+    column: $table.categoryIconsEnabled,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10272,6 +10339,11 @@ class $$ProfileTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get categoryIconsEnabled => $composableBuilder(
+    column: $table.categoryIconsEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -10334,6 +10406,11 @@ class $$ProfileTableAnnotationComposer
 
   GeneratedColumn<int> get hapticsStrength => $composableBuilder(
     column: $table.hapticsStrength,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get categoryIconsEnabled => $composableBuilder(
+    column: $table.categoryIconsEnabled,
     builder: (column) => column,
   );
 
@@ -10402,6 +10479,7 @@ class $$ProfileTableTableManager
                 Value<bool> hapticsEnabled = const Value.absent(),
                 Value<int> hapticsStrength = const Value.absent(),
                 Value<String?> favoritePaymentMethodId = const Value.absent(),
+                Value<bool> categoryIconsEnabled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ProfileCompanion(
@@ -10412,6 +10490,7 @@ class $$ProfileTableTableManager
                 hapticsEnabled: hapticsEnabled,
                 hapticsStrength: hapticsStrength,
                 favoritePaymentMethodId: favoritePaymentMethodId,
+                categoryIconsEnabled: categoryIconsEnabled,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -10424,6 +10503,7 @@ class $$ProfileTableTableManager
                 Value<bool> hapticsEnabled = const Value.absent(),
                 Value<int> hapticsStrength = const Value.absent(),
                 Value<String?> favoritePaymentMethodId = const Value.absent(),
+                Value<bool> categoryIconsEnabled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ProfileCompanion.insert(
@@ -10434,6 +10514,7 @@ class $$ProfileTableTableManager
                 hapticsEnabled: hapticsEnabled,
                 hapticsStrength: hapticsStrength,
                 favoritePaymentMethodId: favoritePaymentMethodId,
+                categoryIconsEnabled: categoryIconsEnabled,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

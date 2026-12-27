@@ -53,6 +53,7 @@ La fuente de verdad de las columnas es `lib/data/tables.dart`.
 | v11 | Fechas contables como fecha/hora civil (BL-042). Sin columnas nuevas: paso de datos `_convertToCivilDates`. |
 | v12 | Tabla nueva `expense_refund_links` (BL-071): vínculo opcional reembolso ↔ gasto. Declarada en `tablesAddedInVersion`; los reembolsos existentes quedan sin asociar. |
 | v13 | Lista de deseos: tablas nuevas `wishes`, `wish_tags`, `wish_links` y `wish_photos`, declaradas en `tablesAddedInVersion`. |
+| v14 | `profile.category_icons_enabled`: mostrar u ocultar el icono de la categoría en los movimientos. Columna nueva (activada por defecto), declarada en `columnsAddedInVersion`. |
 
 ### Lista de deseos (v13)
 

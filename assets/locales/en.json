@@ -155,7 +155,8 @@
     "theme_light": "Light",
     "theme_dark": "Dark",
     "theme_system": "System",
-    "haptics": "Haptics"
+    "haptics": "Haptics",
+    "category_icons": "Category icons"
   },
   "recurring": {
     "title": "Recurring",
@@ -538,6 +539,7 @@
     "clear_selection": "Clear selection",
     "delete_selection": "Delete selected",
     "color_swatch": "Color {{n}}",
+    "icon_option": "Icon {{n}}",
     "clear_search": "Clear search",
     "remove_filter": "Remove filter"
   },

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/i18n/translations.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_switch.dart';
+import 'category_mark.dart';
 import 'entity_list_tile.dart';
 import 'form_sheet.dart';
 
@@ -52,6 +53,10 @@ class EntityFormResult {
 ///
 /// A non-null [initialFavorite] adds a "Favorite" toggle row (payment
 /// methods, BL-024) whose state comes back in [EntityFormResult.favorite].
+///
+/// With [asCategory], the icon is picked from [categoryIcons] instead of typed;
+/// [fallbackColor] is the one it shows without a color of its own. An icon the
+/// form doesn't ask for ([withIcon] off) comes back as it was.
 Future<EntityFormResult?> showEntityFormSheet(
   BuildContext context, {
   required String title,
@@ -62,6 +67,8 @@ Future<EntityFormResult?> showEntityFormSheet(
   bool withColor = true,
   bool withIcon = true,
   bool? initialFavorite,
+  bool asCategory = false,
+  Color? fallbackColor,
 }) {
   return showModalBottomSheet<EntityFormResult>(
     context: context,
@@ -77,6 +84,8 @@ Future<EntityFormResult?> showEntityFormSheet(
       withColor: withColor,
       withIcon: withIcon,
       initialFavorite: initialFavorite,
+      asCategory: asCategory,
+      fallbackColor: fallbackColor,
     ),
   );
 }
@@ -91,6 +100,8 @@ class _EntityForm extends StatefulWidget {
     required this.withColor,
     required this.withIcon,
     required this.initialFavorite,
+    required this.asCategory,
+    required this.fallbackColor,
   });
 
   final String title;
@@ -101,6 +112,8 @@ class _EntityForm extends StatefulWidget {
   final bool withColor;
   final bool withIcon;
   final bool? initialFavorite;
+  final bool asCategory;
+  final Color? fallbackColor;
 
   @override
   State<_EntityForm> createState() => _EntityFormState();
@@ -142,12 +155,14 @@ class _EntityFormState extends State<_EntityForm> {
       leading: widget.withIcon
           ? ListenableBuilder(
               listenable: Listenable.merge([_name, _icon]),
-              builder: (context, _) =>
-                  EntityAvatar(title: _name.text, icon: _icon.text, color: hexToColor(_color)),
+              builder: (context, _) => widget.asCategory
+                  ? CategoryMark(
+                      title: _name.text, icon: _icon.text, color: hexToColor(_color) ?? widget.fallbackColor)
+                  : EntityAvatar(title: _name.text, icon: _icon.text, color: hexToColor(_color)),
             )
           : null,
       children: [
-        if (widget.withIcon)
+        if (widget.withIcon && !widget.asCategory)
           FormSheetField(label: t.t('common.icon_optional'), controller: _icon, maxLength: 50),
         if (_favorite != null)
           Row(
@@ -185,7 +200,69 @@ class _EntityFormState extends State<_EntityForm> {
               ),
             ],
           ),
+        if (widget.withIcon && widget.asCategory)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.t('common.icon_optional'), style: appHeaderStyle(context.appColors)),
+              const SizedBox(height: AppSpacing.xs),
+              Transform.translate(
+                offset: const Offset(-10, 0),
+                child: ValueListenableBuilder(
+                  valueListenable: _icon,
+                  builder: (context, value, _) => Wrap(children: [
+                    for (final (index, MapEntry(key: name, value: icon)) in categoryIcons.entries.indexed)
+                      _IconOption(
+                        icon: icon,
+                        selected: value.text == categoryIconValue(name),
+                        label: t.t('a11y.icon_option').replaceAll('{{n}}', '${index + 1}'),
+                        // Tapping the picked one again goes back to the initial.
+                        onTap: () =>
+                            _icon.text = value.text == categoryIconValue(name) ? '' : categoryIconValue(name),
+                      ),
+                  ]),
+                ),
+              ),
+            ],
+          ),
       ],
+    );
+  }
+}
+
+class _IconOption extends StatelessWidget {
+  const _IconOption({required this.icon, required this.selected, required this.label, required this.onTap});
+
+  final IconData icon;
+  final bool selected;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(width: 2, color: selected ? colors.text : Colors.transparent),
+              ),
+              child: Icon(icon, size: 22, color: selected ? colors.text : colors.textMuted),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

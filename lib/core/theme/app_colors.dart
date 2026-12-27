@@ -27,6 +27,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color text;
   final Color textMuted;
   final Color textDisabled;
+  /// Ground under white cards, so they stand out. Dark cards already read above
+  /// [bg].
+  Color get ground => bg.computeLuminance() > 0.5 ? Color.alphaBlend(mutedFill(0.6), bg) : bg;
+
   /// Forest green for text, icons and marks: readable on [bg] and [surface].
   final Color accent;
 

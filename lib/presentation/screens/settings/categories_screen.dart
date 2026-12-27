@@ -10,6 +10,7 @@ import '../../../domain/repositories/errors.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/catalog_scaffold.dart';
+import '../../widgets/category_mark.dart';
 import '../../widgets/entity_form_sheet.dart';
 import '../../widgets/entity_list_tile.dart';
 import '../../widgets/type_tabs.dart';
@@ -39,6 +40,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> with Catalo
     _load();
   }
 
+  /// Icons are only offered while transactions show them.
+  bool get _iconsEnabled => ref.read(profileStreamProvider).valueOrNull?.categoryIconsEnabled ?? true;
+
+  /// The color a child of [path]'s last category takes without its own.
+  Color? _inheritedColor(List<Category> path) =>
+      path.reversed.map((c) => hexToColor(c.color)).nonNulls.firstOrNull;
+
   String? get _currentParentId => _path.isEmpty ? null : _path.last.id;
 
   /// Reads the children of [path]'s last category, then shows both together.
@@ -63,6 +71,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> with Catalo
       context,
       title: translations.t(_path.isEmpty ? 'categories.new' : 'categories.add_sub'),
       translations: translations,
+      asCategory: true,
+      withIcon: _iconsEnabled,
+      fallbackColor: _path.isEmpty ? null : _inheritedColor(_path),
     );
     if (result == null) return;
     final repo = ref.read(categoryRepositoryProvider);
@@ -111,6 +122,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> with Catalo
       initialName: currentName,
       initialColor: category.color,
       initialIcon: category.icon,
+      asCategory: true,
+      withIcon: _iconsEnabled,
+      fallbackColor: _inheritedColor([for (final c in _path) if (c.id != category.id) c]) ?? randomCategoryColor(category.id),
     );
     if (result == null) return;
     final repo = ref.read(categoryRepositoryProvider);
@@ -239,8 +253,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> with Catalo
           return EntityListTile(
             key: ValueKey(category.id),
             title: name(category),
-            color: hexToColor(category.color),
-            icon: category.icon,
+            mark: CategoryMark(
+              title: name(category),
+              icon: category.icon,
+              color: hexToColor(category.color) ?? _inheritedColor(_path) ?? randomCategoryColor(category.id),
+            ),
             opens: true,
             onTap: () => _open([..._path, category]),
             onEdit: () => _edit(category),

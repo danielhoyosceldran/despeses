@@ -218,35 +218,36 @@ class TransactionsByDay extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final group in groupByDay(expenses, translations, yearIfNotCurrent: true)) ...[
+        for (final group in groupByDay(expenses, translations)) ...[
           DayGroupHeader(group: group),
-          for (final e in group.items)
+          for (final (:expense, :first, :last) in dayRows(group))
             ExpenseRow(
-              expense: e,
+              expense: expense,
+              first: first,
+              last: last,
               translations: translations,
-              onTap: () => openAnalyticsTransaction(context, ref, e.id),
+              onTap: () => openAnalyticsTransaction(context, ref, expense.id),
             ),
-          const SizedBox(height: AppSpacing.xs),
         ],
       ],
     );
   }
 }
 
-Widget detailScaffold({required String title, required Widget body, List<Widget> actions = const []}) => Scaffold(
-      body: Column(
-        children: [
-          Builder(
-            builder: (context) =>
-                AppTopBar(
+Widget detailScaffold({required String title, required Widget body, List<Widget> actions = const []}) => Builder(
+      builder: (context) => Scaffold(
+        backgroundColor: context.appColors.ground,
+        body: Column(
+          children: [
+            AppTopBar(
               title: title,
               onBack: () => Navigator.of(context).maybePop(),
               actions: actions,
               showSettings: false,
             ),
-          ),
-          Expanded(child: body),
-        ],
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
 

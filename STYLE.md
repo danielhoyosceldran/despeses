@@ -60,6 +60,8 @@ branching on brightness at the call site.
 
 - `borderSoft` → `border` at 50% alpha. The default divider for card outlines,
   row separators, stat tiles, transaction rows, inputs.
+- `ground` → `mutedFill(0.6)` over `bg` in light, plain `bg` in dark. Behind the
+  lists of day cards: Dashboard, the Transactions list, Analytics details.
 - `mutedFill([opacity = 0.6])` → `surfaceAlt` at the given alpha. Used at **0.60**
   (every field: inputs, search, date bounds), **0.50** (segmented track),
   **0.70** (selected rows), **0.80** (active nav pill, row of the open panel).
@@ -295,10 +297,18 @@ All use `colors.shadow` (pre-baked opacity per theme).
   `mutedFill(0.7)` in ink. Links: icon 18 `textMuted`, `labelLarge` address
   without its scheme; the line under them `bodySmall`.
 - **Transaction row** (shared `ExpenseRow`, used by the dashboard, the
-  transactions list and the analytics details) — no box; min height 60, padding
-  `sm`, tint `mutedFill(0.7)` radius 16 when selected. Title `labelLarge`,
-  category below in `bodySmall`. Signed amount in `labelLarge` tabular via
-  `amountColorForType` (income and refund `+`, expense and savings `-`).
+  transactions list and the analytics details) — slice of its day's card:
+  `surface`, radius 16 on the card's outer corners, 1px `borderSoft` between
+  rows, no shadow; min height 64, padding `md` × `smMd`; `mutedFill(0.7)` over
+  it when selected. Title `labelLarge`, category below in `bodySmall`. Amount in
+  `labelLarge` tabular via `amountColorForType` (`+` on income and refund, no
+  sign on expense and savings).
+- **`CategoryMark`** (`category_mark.dart`) — 40 square, radius 12. Fill: the
+  category's color at 20% (24% dark) over `surface`; Lucide icon 22 or initial
+  `labelLarge` in the same hue, darkened (lightness ≤ 0.22) or lightened (≥ 0.78
+  in dark) to read at 4.5:1. The color is the category's own, else its closest
+  ancestor's, else one of `chartPalette` fixed by its id. Without a category:
+  `surfaceAlt` and ink. Doesn't grow with the text size.
 - **Green hero** (`ForestSurface`, `forest_surface.dart`) — three plain
   gradients, no blur: ground `#1F5C40 → #12402B`, a light from the top right
   (`#2F6F50`), and one soft diagonal reflection (white 8% at its peak). The light
@@ -353,7 +363,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Form sheet** (`FormSheet`) — title `titleLarge`, padding `lg`; labels above
   the fields in `appHeaderStyle`; fields on `mutedFill(0.6)`. Color swatches: 24
   dots in 48 targets, the picked one inside a 2px ink ring. Date rows as the
-  entry field rows.
+  entry field rows. Category icons: 22 `textMuted` in 48 targets, the picked one
+  in ink inside a 2px ink ring of radius 12.
 - **Recurring rows** — no box. Amounts signed and colored as in transaction rows;
   a paused or finished template in `textMuted`. Pending actions 44 high, label
   15 w600: Skip `textMuted`, Edit `accent`, Confirm tonal
@@ -361,13 +372,13 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Budget preview** (Dashboard) — no box; name `labelLarge`, percentage
   `bodySmall` tabular, `ThinProgressBar` in ink. Bar and percentage turn `over`
   when exceeded.
-- **Recurring-due row** — `mutedFill(0.6)`, radius 16, min height 56,
+- **Recurring-due row** — `surface`, radius 16, min height 56,
   `labelLarge`, chevron 20 muted.
 - **`PressableScale`** (`pressable_scale.dart`) — scale-on-press wrapper (0.95,
   120ms, easeOutCubic); wraps the FAB and the Manage tiles. Reacts to the raw touch, without waiting
   to know whether it is a tap.
-- **Day-group header** — `appHeaderStyle` label at 12, `textMuted` at 80% so it
-  recedes into the background. Padding `sm` above and `xs` below; `xs` after the day's last row.
+- **Day-group header** — `appHeaderStyle` label and amount, the amount tabular.
+  Padding `md` above, `sm` below, `xs` at the sides.
 
 ---
 

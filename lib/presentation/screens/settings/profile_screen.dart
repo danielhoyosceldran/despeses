@@ -12,7 +12,7 @@ import '../../widgets/app_top_bar.dart';
 import '../../widgets/choice_sheet.dart';
 import '../../widgets/hairline_list_tile.dart';
 
-/// Language, theme, currency and haptics, one row each. Only EUR is supported,
+/// Language, theme, category icons, haptics and currency, one row each. Only EUR is supported,
 /// so the currency is shown but can't be changed.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -77,6 +77,15 @@ class ProfileScreen extends ConsumerWidget {
                       );
                       if (picked != null) await repo.setTheme(picked);
                     },
+                  ),
+                  HairlineListTile(
+                    icon: LucideIcons.shapes300,
+                    title: tr('profile.category_icons'),
+                    trailing: AppSwitch(
+                      value: profile.categoryIconsEnabled,
+                      onChanged: repo.setCategoryIconsEnabled,
+                      semanticLabel: tr('profile.category_icons'),
+                    ),
                   ),
                   HairlineListTile(
                     icon: LucideIcons.vibrate300,

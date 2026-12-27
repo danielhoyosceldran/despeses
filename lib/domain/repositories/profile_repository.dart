@@ -37,6 +37,12 @@ class ProfileRepository {
     );
   }
 
+  Future<void> setCategoryIconsEnabled(bool enabled) async {
+    await (_db.update(_db.profile)..where((p) => p.id.equals(1))).write(
+      ProfileCompanion(categoryIconsEnabled: Value(enabled), updatedAt: Value(DateTime.now())),
+    );
+  }
+
   /// Marks [paymentMethodId] as the favorite preselected on new transactions,
   /// or clears the favorite when null. Only one can be favorite at a time.
   Future<void> setFavoritePaymentMethod(String? paymentMethodId) async {

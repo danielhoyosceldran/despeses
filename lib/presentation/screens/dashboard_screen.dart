@@ -194,6 +194,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final metrics = _HeroMetrics.of(context);
 
     return Scaffold(
+      backgroundColor: context.appColors.ground,
       floatingActionButton: DragUpFab(
         pageBuilder: (_, close) => ExpenseEntryScreen(onClose: close),
         tooltip: translations?.t('expenses.add') ?? 'Add transaction',
@@ -273,7 +274,7 @@ class _RecurringDueRow extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.lg),
       child: Material(
-        color: colors.mutedFill(0.6),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppDimens.radiusCard),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppDimens.radiusCard),
@@ -567,20 +568,20 @@ class _MonthPage extends ConsumerWidget {
         final items = derived.items;
         Widget buildItem(BuildContext context, int index) {
           final item = items[index];
-          if (item is Expense) {
+          if (item case (:final Expense expense, :final bool first, :final bool last)) {
             return ExpenseRow(
-              key: ValueKey(item.id),
-              expense: item,
+              key: ValueKey(expense.id),
+              expense: expense,
+              first: first,
+              last: last,
               translations: translations,
               selectionMode: selectionMode,
-              selected: selectedIds.contains(item.id),
-              onTap: () => selectionMode ? onToggleSelection(item) : onOpenEntry(expenseId: item.id),
-              onLongPress: () => onToggleSelection(item),
+              selected: selectedIds.contains(expense.id),
+              onTap: () => selectionMode ? onToggleSelection(expense) : onOpenEntry(expenseId: expense.id),
+              onLongPress: () => onToggleSelection(expense),
             );
           }
-          if (item is DayGroup) return DayGroupHeader(group: item);
-          // dayGroupGap: spacing after a day's last row.
-          return const SizedBox(height: AppSpacing.xs);
+          return DayGroupHeader(group: item as DayGroup);
         }
 
         return RefreshIndicator(
@@ -613,7 +614,7 @@ class _MonthPage extends ConsumerWidget {
 }
 
 /// Everything [_MonthPage] derives from one stream snapshot: the
-/// transactions, the flattened lazy-list items (day headers, rows, gaps) and
+/// transactions, the flattened lazy-list items (day headers, rows) and
 /// the hero totals. Memoized per snapshot list (BL-057), so rebuilds that
 /// don't change the data — selection, budgets reload, tab switches — don't
 /// re-filter, re-group and re-total the whole month.
@@ -627,7 +628,7 @@ class _MonthDerived {
   final DateTime today;
   final List<Expense> expenses;
 
-  /// [DayGroup] header, then its [Expense] rows, then [dayGroupGap]; per day.
+  /// [DayGroup] header, then its [DayRow]s; per day.
   final List<Object> items;
   final _Totals totals;
 
@@ -647,7 +648,7 @@ class _MonthDerived {
         cached.today == today) {
       return cached;
     }
-    final items = dayGroupedItems(monthExpenses, translations);
+    final items = dayGroupedItems(monthExpenses, translations, singleMonth: true);
     final derived = _MonthDerived._(
         currency, translations, today, monthExpenses, items, _Totals.of(monthExpenses, currency));
     _cache[monthExpenses] = derived;
