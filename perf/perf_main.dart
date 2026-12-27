@@ -28,6 +28,7 @@ import 'package:despeses/presentation/screens/expenses_screen.dart';
 import 'package:despeses/presentation/widgets/day_grouped_list.dart';
 import 'package:despeses/presentation/widgets/drag_up_fab.dart';
 import 'package:despeses/presentation/widgets/expense_row.dart';
+import 'package:despeses/presentation/widgets/thin_progress_bar.dart';
 
 const _eventId = 'perf-event';
 const _eventRows = 300;
@@ -58,15 +59,17 @@ Future<void> main() async {
 }
 
 /// From `main()` to the first frame on screen, and to the first one that shows
-/// the Dashboard's transactions. Only means something once the data is seeded.
+/// the Dashboard's transactions, and its budgets above them. Only means something once the data is seeded.
 void _measureStartup(Stopwatch launch) {
   final binding = WidgetsBinding.instance;
   int? firstFrame;
   int? rows;
+  int? budgets;
   void report() {
-    if (firstFrame == null || rows == null) return;
+    if (firstFrame == null || rows == null || budgets == null) return;
     // Rows built while the first frame is held back are seen when it is let go.
-    _emit('startup', {'firstFrame': _ms(firstFrame!), 'data': _ms(rows! > firstFrame! ? rows! : firstFrame!)});
+    int shown(int built) => built > firstFrame! ? built : firstFrame!;
+    _emit('startup', {'firstFrame': _ms(firstFrame!), 'data': _ms(shown(rows!)), 'budgets': _ms(shown(budgets!))});
   }
 
   binding.waitUntilFirstFrameRasterized.then((_) {
@@ -74,14 +77,15 @@ void _measureStartup(Stopwatch launch) {
     report();
   });
   final row = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(ExpenseRow));
+  final budget = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(ThinProgressBar));
   void check(Duration _) {
-    if (rows != null) return;
-    if (row.evaluate().isEmpty) {
+    if (rows == null && row.evaluate().isNotEmpty) rows = launch.elapsedMicroseconds;
+    if (budget.evaluate().isNotEmpty) {
+      budgets = launch.elapsedMicroseconds;
+      report();
+    } else {
       binding.addPostFrameCallback(check);
-      return;
     }
-    rows = launch.elapsedMicroseconds;
-    report();
   }
 
   binding.addPostFrameCallback(check);
