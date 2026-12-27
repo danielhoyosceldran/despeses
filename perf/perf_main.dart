@@ -293,6 +293,9 @@ class _Harness {
           }
           return null;
         });
+    // With a favorite payment method, which the form starts with.
+    final method = await (_db.select(_db.paymentMethods)..limit(1)).getSingle();
+    await _db.update(_db.profile).write(ProfileCompanion(favoritePaymentMethodId: Value(method.id)));
     await pull('frames.addSheet.first', 1);
     await pull('frames.addSheet.again', 8);
   }
