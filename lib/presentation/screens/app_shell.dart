@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,17 +25,12 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   static const _exitWindow = Duration(seconds: 2);
   DateTime? _lastBackAt;
 
-  /// The copy keeps the database busy, so at launch it waits for the first
-  /// screen to have its data.
-  static const _launchBackupDelay = Duration(seconds: 2);
-  late final Timer _launchBackup;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _materializeDue();
-    _launchBackup = Timer(_launchBackupDelay, _autoBackup);
+    _autoBackup();
     if (kSeedPerfData) {
       // Dev-only profiling dataset (BL-056); a no-op unless the db is empty.
       seedPerfDatasetIfEmpty(ref.read(databaseProvider), ref.read(categoryRepositoryProvider));
@@ -46,7 +39,6 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    _launchBackup.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -60,7 +52,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // 3.13).
     if (state == AppLifecycleState.resumed) {
       _materializeDue();
-      if (!_launchBackup.isActive) _autoBackup();
+      _autoBackup();
     }
   }
 
@@ -212,7 +204,7 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    final bottomSafe = MediaQuery.of(context).padding.bottom;
     final n = icons.length;
 
     return Container(

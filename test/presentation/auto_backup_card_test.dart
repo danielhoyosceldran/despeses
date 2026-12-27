@@ -67,9 +67,6 @@ void main() {
       child: const DespesesApp(),
     ));
     await settle();
-    expect(service.runs, 0, reason: 'the copy must not compete with the first screen');
-    await tester.pump(const Duration(seconds: 2));
-    await settle();
     expect(service.runs, 1);
     expect(find.textContaining('automatic backup failed'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
