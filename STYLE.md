@@ -330,7 +330,11 @@ All use `colors.shadow` (pre-baked opacity per theme).
   `tool/figures/` and run `python tool/figures/render.py`, so all share material and
   light.
 - **`EmptyState`** with a figure — text `titleMedium`, hint `bodySmall`, centered.
-- **Hub row** (`HairlineListTile`, Manage and Account) — min height 60, padding
+- **Hub tile** (`HubTile`, Manage) — flat `mutedFill(0.6)`, radius 16, no border or
+  shadow; padding `md`, `smMd` between tiles, min height 112 (72 when wide). Bare
+  icon 24 in ink, title `labelLarge` (up to 2 lines; a lone word shrinks to fit), line below `bodySmall` at
+  height 1.35. Shrinks on press (`PressableScale`). No chevron.
+- **Hub row** (`HairlineListTile`, Account) — min height 60, padding
   `md`/`sm`; bare icon 22 in ink, title `labelLarge` (up to 2 lines), below it
   `bodySmall` at height 1.35 (up to 4). A warning tints the icon or that line `over`;
   chevron 16 `textMuted`. No tinted square behind the icon.
@@ -361,7 +365,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **Recurring-due row** — `mutedFill(0.6)`, radius 16, min height 56,
   `labelLarge`, chevron 20 muted.
 - **`PressableScale`** (`pressable_scale.dart`) — scale-on-press wrapper (0.95,
-  120ms, easeOutCubic); wraps the FAB. Reacts to the raw touch, without waiting
+  120ms, easeOutCubic); wraps the FAB and the Manage tiles. Reacts to the raw touch, without waiting
   to know whether it is a tap.
 - **Day-group header** — `appSectionStyle` label + optional signed day total (14 tabular,
   `textMuted`).

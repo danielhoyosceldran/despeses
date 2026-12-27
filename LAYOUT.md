@@ -36,7 +36,8 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `SimplePickerContent` | Single-select, embedded. Title + ListView of ListTiles; tap selects. Optional: check on the current selection, leading clear row, message when there is nothing to pick. |
 | `TagPickerContent` | Grouped multi-select, embedded. Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
 | `EntityListTile` | Catalog row: `EntityAvatar` (emoji or initial), name, optional line below, star or chevron; checkbox, edit pencil and drag handle while selecting. |
-| `HairlineListTile` | Settings row: leading icon, title, optional text below, trailing chevron (or a custom widget). |
+| `HubTile` | Tappable box of the Manage grid: icon above the title. Wide variant, for a whole row: icon beside the title and an optional line below it. |
+| `HairlineListTile` | Account hub row: leading icon, title, optional text below, trailing chevron (or a custom widget). |
 | `showEntityFormSheet` | `FormSheet` with Name, optional Icon (with a live avatar preview), optional "Favorite" switch and optional color swatches. |
 | `showEventProjectFormSheet` | `FormSheet` with Name, multiline Description, and Start and End date `FieldRow`s. |
 | `MonthPickerContent` | Month picker, embedded. Year stepper Row + 3-col grid of 12 months. |
@@ -110,7 +111,7 @@ Sectioned screen navigated by a section FAB.
 ### Settings (`settings_screen.dart`)
 "Manage" tab: the data transactions are classified with.
 - **Header**: `AppTopBar` title + gear (→ Account hub).
-- **Body**: `ListView` of `HairlineListTile` nav rows (icon, title, chevron), without a card: Recurring, Categories, Tags, Tag groups, Payment methods, Events, Projects. The Recurring row says under its title how many occurrences wait to be confirmed, when any.
+- **Body**: scrolling grid of `HubTile` boxes. First, Recurring across the whole width, saying under its title how many occurrences wait to be confirmed, when any. Below, two columns: Categories · Tags, Tag groups · Payment methods, Events · Projects. Three columns when wide (landscape, tablet), one with very large text. The boxes of a row are equally tall and grow with their text.
 
 ### Account (`account_screen.dart`)
 Settings hub, pushed over the shell from the header gear.

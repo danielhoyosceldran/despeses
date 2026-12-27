@@ -14,6 +14,7 @@ import 'package:despeses/domain/repositories/event_project_repository.dart';
 import 'package:despeses/main.dart';
 import 'package:despeses/presentation/screens/settings/categories_screen.dart';
 import 'package:despeses/presentation/screens/settings/events_screen.dart';
+import 'package:despeses/presentation/widgets/hub_tile.dart';
 
 void main() {
   late AppDatabase db;
@@ -57,6 +58,54 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     appRouter.go('/dashboard');
   }
+
+  testWidgets('Manage is a grid whose boxes open their screen', (tester) async {
+    await pumpApp(tester, '/settings');
+    final recurring = tester.getRect(find.widgetWithText(HubTile, 'Recurrentes'));
+    final categories = tester.getRect(find.widgetWithText(HubTile, 'Categorías'));
+    final tags = tester.getRect(find.widgetWithText(HubTile, 'Etiquetas'));
+    expect(find.byType(HubTile), findsNWidgets(7));
+    expect(categories.top, tags.top);
+    expect(categories.size, tags.size);
+    expect(categories.right, lessThan(tags.left));
+    expect(recurring.left, categories.left);
+    expect(recurring.right, tags.right);
+
+    await tester.tap(find.text('Categorías'));
+    await settle(tester);
+    expect(find.byType(CategoriesScreen), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the Manage grid fits large text and a landscape phone', (tester) async {
+    await pumpApp(tester, '/settings');
+    Rect tile(String title) => tester.getRect(find.widgetWithText(HubTile, title, skipOffstage: false));
+
+    tester.view.physicalSize = const Size(800, 400);
+    await settle(tester);
+    expect(tile('Grupos de etiquetas').top, tile('Categorías').top);
+
+    tester.view.physicalSize = const Size(360, 780);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await settle(tester);
+    expect(tile('Etiquetas').top, greaterThan(tile('Categorías').bottom));
+    await unmount(tester);
+  });
+
+  testWidgets('a long one-word name is not cut in half in its box', (tester) async {
+    await db.update(db.profile).write(const ProfileCompanion(language: Value('ca')));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester, '/settings');
+    tester.view.physicalSize = const Size(360, 780);
+    await settle(tester);
+    final name = find.text('Esdeveniments');
+    final box = tester.getRect(find.widgetWithText(HubTile, 'Esdeveniments'));
+    expect(tester.widget<Text>(name).maxLines, 1);
+    expect(tester.getRect(name).right, lessThanOrEqualTo(box.right - 16 + 0.01));
+    await unmount(tester);
+  });
 
   testWidgets('system back clears the selection, then goes up, then leaves', (tester) async {
     await db.delete(db.categories).go();

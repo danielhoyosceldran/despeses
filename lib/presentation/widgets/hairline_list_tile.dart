@@ -3,8 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Row of the Manage and Settings screens: bare icon, title and
-/// chevron.
+/// Row of the Account hub: bare icon, title and chevron.
 class HairlineListTile extends StatelessWidget {
   const HairlineListTile({
     super.key,
