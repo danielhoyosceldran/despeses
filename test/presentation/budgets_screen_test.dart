@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull, Column;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:despeses/core/providers/app_providers.dart';
@@ -14,6 +15,8 @@ void main() {
   late String savings;
 
   setUp(() async {
+    // Texts cached by an earlier test never arrive in the next one.
+    rootBundle.clear();
     db = AppDatabase(NativeDatabase.memory());
     await db.select(db.profile).get();
     await db.update(db.profile).write(const ProfileCompanion(language: Value('en')));
@@ -120,5 +123,43 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('hidden, it ignores writes, and is up to date when coming back', (tester) async {
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        id: 'b', name: 'Groceries', categoryId: Value(food), amount: 10000, currency: 'EUR', budgetType: 'monthly'));
+    await db.into(db.savingsGoals).insert(SavingsGoalsCompanion.insert(
+        id: 'g', name: 'Japan', categoryId: savings, targetAmount: 100000, currency: 'EUR'));
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db)],
+      child: const DespesesApp(),
+    ));
+    await settle(tester);
+    await tester.tap(find.text('Budgets').last);
+    await settle(tester);
+    Finder inScreen(String text) => find.descendant(
+        of: find.byType(BudgetsScreen, skipOffstage: false), matching: find.text(text, skipOffstage: false));
+    expect(inScreen('€100.00'), findsOneWidget);
+
+    await tester.tap(find.text('Month').last);
+    await settle(tester);
+    await add('e1', 'expense', 4000, food);
+    await add('s1', 'ahorro', 25000, savings);
+    await settle(tester);
+    expect(inScreen('€100.00'), findsOneWidget, reason: 'the hidden screen was rebuilt by a write');
+
+    await tester.tap(find.text('Budgets').last);
+    await tester.pump();
+    expect(find.descendant(of: find.byType(BudgetsScreen), matching: find.byType(CircularProgressIndicator)),
+        findsNothing);
+    await settle(tester);
+    expect(inScreen('€60.00'), findsOneWidget);
+    await tester.tap(inScreen('Goals'));
+    await settle(tester);
+    expect(inScreen('€750.00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

@@ -392,6 +392,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   onLongPress: _toggleSelection,
                   onClearAll: _clearAll,
                   summary: window == null ? null : _summary(currency),
+                  active: visible,
                 );
                 // Always wrapped, also when there is nothing left to load:
                 // adding or removing the wrapper would rebuild the list from
@@ -475,11 +476,15 @@ class _TransactionList extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onClearAll,
+    required this.active,
     this.summary,
   });
 
   /// Totals of all matching rows when [derived] holds only a window of them.
   final Stream<ExpenseSummary>? summary;
+
+  /// False while the tab is hidden: the totals stop following writes too.
+  final bool active;
   final _ListDerived derived;
   final String currency;
   final Translations? translations;
@@ -507,7 +512,7 @@ class _TransactionList extends StatelessWidget {
                 child: summary == null
                     ? ResultsSummaryHeader(expenses: expenses, currency: currency, translations: translations)
                     : StreamBuilder<ExpenseSummary>(
-                        stream: summary,
+                        stream: active ? summary : null,
                         builder: (context, snapshot) => ResultsSummaryHeader(
                           expenses: expenses,
                           currency: currency,

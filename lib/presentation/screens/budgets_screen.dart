@@ -9,7 +9,8 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_budgets.dart';
-import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
+import '../../domain/repositories/budget_repository.dart' show monthKeyOf, BudgetMonthProgress;
+import '../../domain/repositories/savings_goal_repository.dart' show GoalProgress;
 import '../../domain/repositories/wish_repository.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
@@ -36,6 +37,9 @@ enum _Tab { budgets, goals, wishes }
 class BudgetsScreen extends ConsumerStatefulWidget {
   const BudgetsScreen({super.key});
 
+  /// Its place in the bottom bar (see [currentTabIndexProvider]).
+  static const tabIndex = 2;
+
   @override
   ConsumerState<BudgetsScreen> createState() => _BudgetsScreenState();
 }
@@ -52,6 +56,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   late final PageController _pageController;
 
   bool get _selectionMode => _selectedIds.isNotEmpty;
+
+  /// What was last shown. While another tab is on screen it stays as it is and
+  /// nothing is watched, so writes made there don't recompute budgets and goals
+  /// nor rebuild this screen; the last figures are shown until the new ones
+  /// arrive when coming back.
+  Widget? _shown;
+  BudgetMonthProgress? _lastBudgets;
+  List<(SavingsGoal, GoalProgress)>? _lastGoals;
 
   String get _currentMonthKey => monthKeyOf(DateTime.now());
 
@@ -136,6 +148,11 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final onScreen = ref.watch(currentTabIndexProvider.select((index) => index == BudgetsScreen.tabIndex));
+    return onScreen ? _shown = _buildScreen(context) : _shown ??= _buildScreen(context);
+  }
+
+  Widget _buildScreen(BuildContext context) {
     final t = ref.watch(translationsProvider).asData?.value;
     String tr(String k) => t?.t(k) ?? k;
     final honey = _honeyOf(context);
@@ -303,7 +320,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final now = DateTime.now();
     final provider = budgetProgressProvider(DateTime(now.year, now.month));
     final async = ref.watch(provider);
-    final progress = async.valueOrNull;
+    final progress = _lastBudgets = async.valueOrNull ?? (async.hasError ? null : _lastBudgets);
     if (progress == null) {
       return async.hasError
           ? _bare(ErrorRetry(
@@ -382,7 +399,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final now = DateTime.now();
     final provider = goalProgressProvider(DateTime(now.year, now.month, now.day));
     final async = ref.watch(provider);
-    final goals = async.valueOrNull;
+    final goals = _lastGoals = async.valueOrNull ?? (async.hasError ? null : _lastGoals);
     if (goals == null) {
       return async.hasError
           ? _bare(ErrorRetry(
