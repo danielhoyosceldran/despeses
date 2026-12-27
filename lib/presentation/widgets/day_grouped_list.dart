@@ -11,12 +11,11 @@ import '../../data/database.dart';
 /// pages, Transactions tab): the flattened lazy-list items, the per-day header
 /// and the results summary header.
 
-/// One day of transactions; [total] is the signed net in the profile currency.
+/// One day of transactions.
 class DayGroup {
   DayGroup(this.label);
   final String label;
   final List<Expense> items = [];
-  int total = 0;
 }
 
 /// Marker item: vertical gap after the last row of a day group.
@@ -53,7 +52,6 @@ String dayLabel(DateTime date, Translations? translations, {bool yearIfNotCurren
 /// Groups [expenses] (already sorted newest first) by calendar day.
 List<DayGroup> groupByDay(
   List<Expense> expenses,
-  String currency,
   Translations? translations, {
   bool yearIfNotCurrent = false,
 }) {
@@ -68,7 +66,6 @@ List<DayGroup> groupByDay(
       groups.add(DayGroup(dayLabel(e.date, translations, yearIfNotCurrent: yearIfNotCurrent)));
     }
     groups[i].items.add(e);
-    if (e.currency == currency) groups[i].total += signedCents(e);
   }
   return groups;
 }
@@ -77,12 +74,11 @@ List<DayGroup> groupByDay(
 /// [Expense] rows, then [dayGroupGap].
 List<Object> dayGroupedItems(
   List<Expense> expenses,
-  String currency,
   Translations? translations, {
   bool yearIfNotCurrent = false,
 }) {
   final items = <Object>[];
-  for (final group in groupByDay(expenses, currency, translations, yearIfNotCurrent: yearIfNotCurrent)) {
+  for (final group in groupByDay(expenses, translations, yearIfNotCurrent: yearIfNotCurrent)) {
     items
       ..add(group)
       ..addAll(group.items)
@@ -91,34 +87,20 @@ List<Object> dayGroupedItems(
   return items;
 }
 
-/// Per-day header: day label (left) and, with [showTotal], the signed day total
-/// (right). The Dashboard leaves the total out to keep its list quiet.
+/// Per-day header: a small, faint day label.
 class DayGroupHeader extends StatelessWidget {
-  const DayGroupHeader({super.key, required this.group, required this.currency, this.showTotal = true});
+  const DayGroupHeader({super.key, required this.group});
 
   final DayGroup group;
-  final String currency;
-  final bool showTotal;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, AppSpacing.xs),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(group.label, style: appSectionStyle(colors)),
-          if (showTotal)
-            Text(
-              formatSigned(group.total, currency),
-              style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    fontSize: 14,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-            ),
-        ],
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.xs),
+      child: Text(
+        group.label,
+        style: appHeaderStyle(colors, fontSize: 12).copyWith(color: colors.textMuted.withValues(alpha: 0.8)),
       ),
     );
   }

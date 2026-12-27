@@ -379,7 +379,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   );
                 }
                 if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                final derived = _ListDerived.of(snapshot.data!, _query, currency, t, categoryLabels);
+                final derived = _ListDerived.of(snapshot.data!, _query, t, categoryLabels);
                 final window = _window;
                 final list = _TransactionList(
                   derived: derived,
@@ -418,10 +418,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 /// per stream snapshot so rebuilds that don't change the data (selection,
 /// typing the same query) don't re-filter and re-group the whole list.
 class _ListDerived {
-  _ListDerived._(this.query, this.currency, this.translations, this.categoryLabels, this.today, this.expenses, this.items);
+  _ListDerived._(this.query, this.translations, this.categoryLabels, this.today, this.expenses, this.items);
 
   final TransactionQuery? query;
-  final String currency;
   final Translations? translations;
   final Map<String, String> categoryLabels;
 
@@ -434,14 +433,13 @@ class _ListDerived {
 
   static final _cache = Expando<_ListDerived>('transactionsDerived');
 
-  static _ListDerived of(List<SearchableExpense> source, TransactionQuery? query, String currency,
+  static _ListDerived of(List<SearchableExpense> source, TransactionQuery? query,
       Translations? translations, Map<String, String> categoryLabels) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final cached = _cache[source];
     if (cached != null &&
         identical(cached.query, query) &&
-        cached.currency == currency &&
         identical(cached.translations, translations) &&
         identical(cached.categoryLabels, categoryLabels) &&
         cached.today == today) {
@@ -458,8 +456,8 @@ class _ListDerived {
           : source.take(ExpenseRepository.pageSize);
       expenses = [for (final e in matches) e is UnmappedExpense ? e.expense : e as Expense];
     }
-    final items = dayGroupedItems(expenses, currency, translations, yearIfNotCurrent: true);
-    final derived = _ListDerived._(query, currency, translations, categoryLabels, today, expenses, items);
+    final items = dayGroupedItems(expenses, translations, yearIfNotCurrent: true);
+    final derived = _ListDerived._(query, translations, categoryLabels, today, expenses, items);
     _cache[source] = derived;
     return derived;
   }
@@ -554,9 +552,9 @@ class _TransactionList extends StatelessWidget {
                       onLongPress: () => onLongPress(item),
                     );
                   }
-                  if (item is DayGroup) return DayGroupHeader(group: item, currency: currency);
+                  if (item is DayGroup) return DayGroupHeader(group: item);
                   // dayGroupGap: spacing after a day's last row.
-                  return const SizedBox(height: AppSpacing.smMd);
+                  return const SizedBox(height: AppSpacing.xs);
                 },
               ),
             ],

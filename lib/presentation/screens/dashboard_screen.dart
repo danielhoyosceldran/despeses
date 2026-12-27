@@ -578,9 +578,9 @@ class _MonthPage extends ConsumerWidget {
               onLongPress: () => onToggleSelection(item),
             );
           }
-          if (item is DayGroup) return DayGroupHeader(group: item, currency: currency, showTotal: false);
+          if (item is DayGroup) return DayGroupHeader(group: item);
           // dayGroupGap: spacing after a day's last row.
-          return const SizedBox(height: AppSpacing.smMd);
+          return const SizedBox(height: AppSpacing.xs);
         }
 
         return RefreshIndicator(
@@ -647,7 +647,7 @@ class _MonthDerived {
         cached.today == today) {
       return cached;
     }
-    final items = dayGroupedItems(monthExpenses, currency, translations);
+    final items = dayGroupedItems(monthExpenses, translations);
     final derived = _MonthDerived._(
         currency, translations, today, monthExpenses, items, _Totals.of(monthExpenses, currency));
     _cache[monthExpenses] = derived;

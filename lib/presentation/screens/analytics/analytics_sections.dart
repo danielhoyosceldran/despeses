@@ -194,7 +194,7 @@ class _EventBody extends ConsumerWidget {
                   t?.t('analytics.transactions') ?? 'Transactions',
                   trailing: '${d.expenses.length}',
                 ),
-                TransactionsByDay(expenses: d.expenses, currency: currency, translations: t),
+                TransactionsByDay(expenses: d.expenses, translations: t),
               ],
             );
           },

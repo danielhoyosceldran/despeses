@@ -81,7 +81,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
       body = _content(context, t, data);
     } else if (async.hasValue) {
       // Deleted meanwhile, from another tab.
-      body = TransactionsByDay(expenses: const [], currency: budget.currency, translations: t);
+      body = TransactionsByDay(expenses: const [], translations: t);
     } else {
       body = const Center(child: CircularProgressIndicator());
     }
@@ -174,7 +174,7 @@ class GoalDetailScreen extends ConsumerWidget {
       body = _content(context, ref, t, current, data.$2);
     } else if (async.hasValue) {
       // Deleted meanwhile, from another tab.
-      body = TransactionsByDay(expenses: const [], currency: current.currency, translations: t);
+      body = TransactionsByDay(expenses: const [], translations: t);
     } else {
       body = const Center(child: CircularProgressIndicator());
     }
@@ -235,6 +235,6 @@ List<Widget> _movements(WidgetRef ref, Translations? t, List<Expense> expenses, 
         ),
     ],
     DetailSectionHeader(t?.t('analytics.transactions') ?? 'Transactions', trailing: '${expenses.length}'),
-    TransactionsByDay(expenses: expenses, currency: currency, translations: t),
+    TransactionsByDay(expenses: expenses, translations: t),
   ];
 }

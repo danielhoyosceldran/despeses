@@ -15,7 +15,7 @@ TextStyle appHeaderStyle(AppColors colors, {double fontSize = 14}) => TextStyle(
       color: colors.textMuted,
     );
 
-/// Title of a stretch of a list: a day, a section.
+/// Title of a stretch of a list: a section.
 TextStyle appSectionStyle(AppColors colors) => TextStyle(
       fontFamily: 'Inter',
       fontSize: 17,

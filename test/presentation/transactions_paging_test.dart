@@ -217,8 +217,8 @@ void main() {
     await search(tester, 'PELUQUERÍA');
     expect(results(tester), ['b', 'a']);
     expect(find.descendant(of: screen, matching: find.text('2 results')), findsOneWidget);
-    // In the results header and again in their day's header.
-    expect(find.descendant(of: screen, matching: find.textContaining('37.50')), findsNWidgets(2));
+    // Only in the results header: the day headers carry no total.
+    expect(find.descendant(of: screen, matching: find.textContaining('37.50')), findsOneWidget);
 
     for (final (text, ids) in [
       ('collegi nandu', ['a']),

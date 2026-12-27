@@ -133,8 +133,7 @@ source for every money/headline style — use it directly for amounts that aren'
 a named `TextTheme` slot.
 
 ### 2.2 Labels
-- `appSectionStyle(colors)` — 17 w700 ink: title of a stretch of a list (a day,
-  a section).
+- `appSectionStyle(colors)` — 17 w700 ink: title of a stretch of a list (a section).
 - `appHeaderStyle(colors, {fontSize = 14})` — w500 `textMuted`: small label above
   a field or beside a figure.
 
@@ -367,8 +366,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`PressableScale`** (`pressable_scale.dart`) — scale-on-press wrapper (0.95,
   120ms, easeOutCubic); wraps the FAB and the Manage tiles. Reacts to the raw touch, without waiting
   to know whether it is a tap.
-- **Day-group header** — `appSectionStyle` label + optional signed day total (14 tabular,
-  `textMuted`).
+- **Day-group header** — `appHeaderStyle` label at 12, `textMuted` at 80% so it
+  recedes into the background. Padding `sm` above and `xs` below; `xs` after the day's last row.
 
 ---
 

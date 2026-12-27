@@ -201,11 +201,10 @@ class MonthByMonth extends StatelessWidget {
 /// Transactions grouped under a per-day header (newest day first). Each row
 /// opens the transaction for editing.
 class TransactionsByDay extends ConsumerWidget {
-  const TransactionsByDay({super.key, required this.expenses, required this.currency, required this.translations});
+  const TransactionsByDay({super.key, required this.expenses, required this.translations});
 
   /// Already sorted newest first.
   final List<Expense> expenses;
-  final String currency;
   final Translations? translations;
 
   @override
@@ -219,15 +218,15 @@ class TransactionsByDay extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final group in groupByDay(expenses, currency, translations, yearIfNotCurrent: true)) ...[
-          DayGroupHeader(group: group, currency: currency),
+        for (final group in groupByDay(expenses, translations, yearIfNotCurrent: true)) ...[
+          DayGroupHeader(group: group),
           for (final e in group.items)
             ExpenseRow(
               expense: e,
               translations: translations,
               onTap: () => openAnalyticsTransaction(context, ref, e.id),
             ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.xs),
         ],
       ],
     );
@@ -358,7 +357,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
             t?.t('analytics.transactions') ?? 'Transactions',
             trailing: '${expenses.length}',
           ),
-          TransactionsByDay(expenses: expenses, currency: currency, translations: t),
+          TransactionsByDay(expenses: expenses, translations: t),
         ],
       );
     }
@@ -459,7 +458,7 @@ class _TagDetailScreenState extends ConsumerState<TagDetailScreen> {
                   t?.t('analytics.transactions') ?? 'Transactions',
                   trailing: '${d.expenses.length}',
                 ),
-                TransactionsByDay(expenses: d.expenses, currency: currency, translations: t),
+                TransactionsByDay(expenses: d.expenses, translations: t),
               ],
             );
           },
