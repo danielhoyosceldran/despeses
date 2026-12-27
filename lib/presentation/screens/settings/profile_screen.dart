@@ -52,7 +52,6 @@ class ProfileScreen extends ConsumerWidget {
                     icon: LucideIcons.languages300,
                     title: tr('profile.language'),
                     subtitle: _languageNames[profile.language] ?? profile.language.toUpperCase(),
-                    showDivider: false,
                     onTap: () async {
                       final picked = await showChoiceSheet(
                         context,
@@ -69,7 +68,6 @@ class ProfileScreen extends ConsumerWidget {
                     icon: LucideIcons.sunMoon300,
                     title: tr('profile.theme'),
                     subtitle: tr('profile.theme_${profile.theme}'),
-                    showDivider: false,
                     onTap: () async {
                       final picked = await showChoiceSheet(
                         context,
@@ -88,14 +86,12 @@ class ProfileScreen extends ConsumerWidget {
                       onChanged: repo.setHapticsEnabled,
                       semanticLabel: tr('profile.haptics'),
                     ),
-                    showDivider: false,
                   ),
                   HairlineListTile(
                     icon: LucideIcons.coins300,
                     title: tr('profile.currency'),
                     subtitle: profile.currency,
                     trailing: const SizedBox.shrink(),
-                    showDivider: false,
                   ),
                 ],
               ),

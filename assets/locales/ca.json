@@ -4,15 +4,12 @@
     "expenses": "Moviments",
     "budgets": "Pressupostos",
     "analytics": "Anàlisi",
-    "settings": "Gestió",
-    "export": "Exportar"
+    "settings": "Gestió"
   },
   "analytics": {
-    "to": "Fins a",
     "spent": "Gastat",
     "empty_category": "Sense dades de categoria.",
     "empty_tag": "Sense dades d'etiqueta.",
-    "empty_event": "Sense dades d'esdeveniment.",
     "section_category": "Categories",
     "section_tags": "Etiquetes",
     "vs_more": "{{amount}} més que el mes anterior",
@@ -76,12 +73,10 @@
     "name": "Nom",
     "description": "Descripció",
     "color": "Color",
-    "icon": "Icona",
     "starts_at": "Data d'inici",
     "ends_at": "Data de fi",
     "error_load": "Error en carregar les dades.",
     "error_save": "No s'ha pogut desar. Les teves dades encara són aquí: torna-ho a provar.",
-    "error_delete": "Error en eliminar.",
     "retry": "Reintentar",
     "delete_named": "Eliminar \"{{name}}\"?",
     "delete_with_budgets": "\"{{name}}\" té {{count}} pressupost(os) que també s'eliminaran. Continuar?",
@@ -103,7 +98,6 @@
     "selected_one": "1 seleccionat"
   },
   "categories": {
-    "add": "Afegir categoria",
     "add_sub": "Afegir subcategoria",
     "edit": "Editar categoria",
     "empty": "Encara no hi ha categories.",
@@ -241,7 +235,6 @@
     "title": "Títol",
     "price": "Preu",
     "no_price": "Sense preu",
-    "link": "Enllaç",
     "link_hint": "Enganxa un enllaç",
     "paste": "Enganxa",
     "open_link": "Obre l'enllaç",
@@ -412,7 +405,6 @@
     "date_to": "Fins a",
     "clear_filters": "Netejar filtres",
     "type_ahorro": "Estalvi",
-    "tag": "Etiqueta",
     "amount_min": "Mínim",
     "amount_max": "Màxim",
     "linked_expenses": "Despeses associades",

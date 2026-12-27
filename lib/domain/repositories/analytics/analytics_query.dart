@@ -5,24 +5,21 @@ import 'analytics_math.dart';
 
 /// Shared expense fetch: everything in [range] for the profile [currency].
 /// Multi-currency consolidation is out of scope, so callers pass the single
-/// profile currency and other-currency rows are ignored. [types] restricts the
-/// rows to those transaction types in SQL.
+/// profile currency and other-currency rows are ignored.
 ///
 /// Prefer [aggregateExpenses] whenever only totals/counts are needed: this
 /// loads full rows and is meant for lists and per-row statistics.
 Future<List<Expense>> expensesInRange(
   AppDatabase db,
   DateRange range,
-  String currency, {
-  Iterable<String>? types,
-}) {
+  String currency,
+) {
   final query = db.select(db.expenses)
     ..where((e) => e.currency.equals(currency))
     ..where((e) => e.date.isBiggerOrEqualValue(range.from))
     ..where((e) => e.date.isSmallerOrEqualValue(range.to))
     // Scheduled (future-dated) rows don't count until their day.
     ..where((e) => e.date.isSmallerThanValue(scheduledFrom()));
-  if (types != null) query.where((e) => e.type.isIn(types));
   return query.get();
 }
 

@@ -164,7 +164,7 @@ muted, except with `quietDecimals: false` (hero).
 | Token | Value | Use |
 |---|---|---|
 | `radiusCard` | 16 | cards, inputs, ink and tint of rows |
-| `radiusPanel` | 24 | large panels (`AppCard.large`), section preview |
+| `radiusPanel` | 24 | large panels, section preview |
 | `radiusSheet` | 40 | top corners of bottom sheets / `BottomActionPanel` |
 | `radiusButton` | 18 | buttons, FAB, nav pill |
 | `radiusHero` | 28 | bottom corners of the green hero |
@@ -235,8 +235,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 ## 5. Shared-widget styling
 
 - **`AppCard`** (`app_card.dart`) — `surface`, hairline `borderSoft`, radius 16.
-  `AppCard.large` = radius 24 (large panels). No shadow by
-  default (hairline carries it). Children are only clipped to the rounded corners
+  No shadow (hairline carries it). Children are only clipped to the rounded corners
   when `clip: true` (edge-drawing lists/ink); otherwise no clip, so inset content
   near a corner is never sliced.
 - **`AppTopBar`** (`app_top_bar.dart`) — in-body header, `SafeArea` top,

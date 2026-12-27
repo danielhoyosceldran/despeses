@@ -232,7 +232,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           semanticLabel: tr('backup.auto_title'),
           onChanged: _busy ? null : (on) => _autoBackup((s) => s.setEnabled(on)),
         ),
-        showDivider: false,
       ),
       if (settings.enabled) ...[
         if (settings.lastFailed)
@@ -243,21 +242,18 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             subtitle: tr('backup.auto_retry'),
             trailing: Icon(LucideIcons.refreshCw300, size: 18, color: context.appColors.textMuted),
             onTap: _busy ? null : () => _autoBackup((s) => s.runIfDue()),
-            showDivider: false,
           ),
         HairlineListTile(
           icon: LucideIcons.folder300,
           title: tr('backup.auto_folder'),
           subtitle: settings.folderName,
           onTap: _busy ? null : () => _autoBackup((s) => s.chooseFolder()),
-          showDivider: false,
         ),
         HairlineListTile(
           icon: LucideIcons.checkCircle2300,
           title: tr('backup.auto_last'),
           subtitle: last == null ? tr('backup.auto_none') : formatDateTime(last),
           trailing: const SizedBox.shrink(),
-          showDivider: false,
         ),
       ],
     ];
@@ -290,14 +286,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : null,
                     onTap: _busy ? null : _export,
-                    showDivider: false,
                   ),
                   HairlineListTile(
                     icon: LucideIcons.download300,
                     title: tr('backup.restore_title'),
                     subtitle: tr('backup.restore_subtitle'),
                     onTap: _busy ? null : _import,
-                    showDivider: false,
                   ),
                   if (_undoFile != null)
                     HairlineListTile(
@@ -305,7 +299,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       title: tr('backup.undo_title'),
                       subtitle: tr('backup.undo_subtitle').replaceAll('{{date}}', _takenAtLabel(_undoFile!)),
                       onTap: _busy ? null : () => _undoRestore(_undoFile!),
-                      showDivider: false,
                     ),
                   if (autoBackup.isSupported)
                     ValueListenableBuilder(

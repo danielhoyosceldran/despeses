@@ -11,25 +11,23 @@ String formatAmount(int cents, String currency) => formatMoney(cents, currency);
 /// Small "i" icon button that opens [showStatInfoSheet] with a beginner-friendly
 /// explanation of the chart/stat it's attached to.
 class StatInfoButton extends StatelessWidget {
-  const StatInfoButton({super.key, required this.title, required this.body, this.example});
+  const StatInfoButton({super.key, required this.title, required this.body});
 
   final String title;
   final String body;
-  final Widget? example;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       icon: Icon(LucideIcons.info300, size: 20, color: context.appColors.textMuted),
       tooltip: title,
-      onPressed: () => showStatInfoSheet(context, title: title, body: body, example: example),
+      onPressed: () => showStatInfoSheet(context, title: title, body: body),
     );
   }
 }
 
-/// Bottom sheet explaining a single statistic in plain language, with an
-/// optional [example] widget (e.g. a sample chart) illustrating it.
-void showStatInfoSheet(BuildContext context, {required String title, required String body, Widget? example}) {
+/// Bottom sheet explaining a single statistic in plain language.
+void showStatInfoSheet(BuildContext context, {required String title, required String body}) {
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -47,10 +45,6 @@ void showStatInfoSheet(BuildContext context, {required String title, required St
               Text(title, style: Theme.of(ctx).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.smMd),
               Text(body, style: Theme.of(ctx).textTheme.bodyMedium!.copyWith(color: colors.text)),
-              if (example != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                example,
-              ],
             ],
           ),
         ),

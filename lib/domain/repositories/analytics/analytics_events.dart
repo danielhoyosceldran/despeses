@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../data/database.dart';
 import 'analytics_math.dart';
 
-/// Every figure of an event/project, worked out from a single read of its
+/// Every figure of an event, worked out from a single read of its
 /// counted transactions.
 class EventSummary {
   const EventSummary({
@@ -19,7 +19,7 @@ class EventSummary {
   /// [savings].
   final int total;
 
-  /// Savings (`ahorro`) set aside under the event/project, shown apart from
+  /// Savings (`ahorro`) set aside under the event, shown apart from
   /// [total].
   final int savings;
 
@@ -37,33 +37,24 @@ class EventSummary {
   final List<Expense> expenses;
 }
 
-/// Event/Project spend analytics (Analytics › Eventos y Proyectos, section A6).
-/// A "scope" is exactly one of an event or a project id.
+/// Event spend analytics (Analytics › Eventos, section A6).
 class EventAnalytics {
   EventAnalytics(this._db);
 
   final AppDatabase _db;
 
-  Future<List<Expense>> _scopeExpenses({String? eventId, String? projectId}) {
-    // Scheduled (future-dated) rows don't count until their day.
-    final q = _db.select(_db.expenses)..where((e) => e.date.isSmallerThanValue(scheduledFrom()));
-    if (eventId != null) {
-      q.where((e) => e.eventId.equals(eventId));
-    } else if (projectId != null) {
-      q.where((e) => e.projectId.equals(projectId));
-    }
-    return q.get();
-  }
-
-  /// All the figures of the event/project; [startsAt] and [endsAt] are its
-  /// dates, if it has them.
+  /// All the figures of the event; [startsAt] and [endsAt] are its dates, if it
+  /// has them.
   Future<EventSummary> summary({
-    String? eventId,
-    String? projectId,
+    required String eventId,
     DateTime? startsAt,
     DateTime? endsAt,
   }) async {
-    final expenses = await _scopeExpenses(eventId: eventId, projectId: projectId)
+    final query = _db.select(_db.expenses)
+      ..where((e) => e.eventId.equals(eventId))
+      // Scheduled (future-dated) rows don't count until their day.
+      ..where((e) => e.date.isSmallerThanValue(scheduledFrom()));
+    final expenses = await query.get()
       ..sort((a, b) => b.date.compareTo(a.date));
     final total = expenseOutflow(expenses);
 

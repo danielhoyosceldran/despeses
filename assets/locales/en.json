@@ -4,15 +4,12 @@
     "expenses": "Transactions",
     "budgets": "Budgets",
     "analytics": "Analytics",
-    "settings": "Manage",
-    "export": "Export"
+    "settings": "Manage"
   },
   "analytics": {
-    "to": "To",
     "spent": "Spent",
     "empty_category": "No category data.",
     "empty_tag": "No tag data.",
-    "empty_event": "No event data.",
     "section_category": "Categories",
     "section_tags": "Tags",
     "vs_more": "{{amount}} more than in {{month}}",
@@ -76,12 +73,10 @@
     "name": "Name",
     "description": "Description",
     "color": "Color",
-    "icon": "Icon",
     "starts_at": "Start date",
     "ends_at": "End date",
     "error_load": "Failed to load data.",
     "error_save": "Couldn't save. Your data is still here: try again.",
-    "error_delete": "Failed to delete.",
     "retry": "Retry",
     "delete_named": "Delete \"{{name}}\"?",
     "delete_with_budgets": "\"{{name}}\" has {{count}} budget(s) that will also be deleted. Continue?",
@@ -103,7 +98,6 @@
     "selected_one": "1 selected"
   },
   "categories": {
-    "add": "Add category",
     "add_sub": "Add subcategory",
     "edit": "Edit category",
     "empty": "No categories yet.",
@@ -241,7 +235,6 @@
     "title": "Title",
     "price": "Price",
     "no_price": "No price",
-    "link": "Link",
     "link_hint": "Paste a link",
     "paste": "Paste",
     "open_link": "Open link",
@@ -412,7 +405,6 @@
     "date_to": "To",
     "clear_filters": "Clear filters",
     "type_ahorro": "Savings",
-    "tag": "Tag",
     "amount_min": "Minimum",
     "amount_max": "Maximum",
     "linked_expenses": "Linked expenses",

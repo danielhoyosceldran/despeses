@@ -17,7 +17,6 @@ class AmountInputField extends StatefulWidget {
     required this.focusNode,
     this.onSubmitted,
     this.currency,
-    this.color,
     this.fontSize,
   });
 
@@ -28,7 +27,6 @@ class AmountInputField extends StatefulWidget {
   /// Fired by the keyboard's action key (`Next`).
   final VoidCallback? onSubmitted;
   final String? currency;
-  final Color? color;
 
   /// Defaults to the theme's small display size.
   final double? fontSize;
@@ -87,7 +85,6 @@ class _AmountInputFieldState extends State<AmountInputField> {
     final base = appDisplay(
       colors,
       fontSize: widget.fontSize ?? theme.fontSize!,
-      color: widget.color,
     );
     return Row(
       mainAxisSize: MainAxisSize.min,

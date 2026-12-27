@@ -33,14 +33,12 @@ class AccountScreen extends ConsumerWidget {
                   title: tr('settings_nav.profile'),
                   subtitle: [tr('profile.language'), tr('profile.theme'), tr('profile.haptics')].join(' · '),
                   onTap: () => context.push('/account/profile'),
-                  showDivider: false,
                 ),
                 HairlineListTile(
                   icon: LucideIcons.share300,
                   title: tr('settings_nav.export'),
                   subtitle: 'CSV · PDF',
                   onTap: () => context.push('/account/export'),
-                  showDivider: false,
                 ),
                 // Whether the automatic copies are fine, without going in.
                 ValueListenableBuilder(
@@ -58,7 +56,6 @@ class AccountScreen extends ConsumerWidget {
                               : null,
                       subtitleColor: failed ? context.semanticColors.over : null,
                       onTap: () => context.push('/account/backup'),
-                      showDivider: false,
                     );
                   },
                 ),

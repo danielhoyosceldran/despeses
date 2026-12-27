@@ -4,15 +4,12 @@
     "expenses": "Movimientos",
     "budgets": "Presupuestos",
     "analytics": "Análisis",
-    "settings": "Gestión",
-    "export": "Exportar"
+    "settings": "Gestión"
   },
   "analytics": {
-    "to": "Hasta",
     "spent": "Gastado",
     "empty_category": "Sin datos de categoría.",
     "empty_tag": "Sin datos de etiqueta.",
-    "empty_event": "Sin datos de evento.",
     "section_category": "Categorías",
     "section_tags": "Etiquetas",
     "vs_more": "{{amount}} más que en {{month}}",
@@ -76,12 +73,10 @@
     "name": "Nombre",
     "description": "Descripción",
     "color": "Color",
-    "icon": "Icono",
     "starts_at": "Fecha de inicio",
     "ends_at": "Fecha de fin",
     "error_load": "Error al cargar los datos.",
     "error_save": "No se pudo guardar. Tus datos siguen aquí: inténtalo de nuevo.",
-    "error_delete": "Error al eliminar.",
     "retry": "Reintentar",
     "delete_named": "¿Eliminar \"{{name}}\"?",
     "delete_with_budgets": "\"{{name}}\" tiene {{count}} presupuesto(s) que también se eliminarán. ¿Continuar?",
@@ -103,7 +98,6 @@
     "selected_one": "1 seleccionado"
   },
   "categories": {
-    "add": "Añadir categoría",
     "add_sub": "Añadir subcategoría",
     "edit": "Editar categoría",
     "empty": "No hay categorías todavía.",
@@ -241,7 +235,6 @@
     "title": "Título",
     "price": "Precio",
     "no_price": "Sin precio",
-    "link": "Enlace",
     "link_hint": "Pega un enlace",
     "paste": "Pegar",
     "open_link": "Abrir enlace",
@@ -412,7 +405,6 @@
     "date_to": "Hasta",
     "clear_filters": "Limpiar filtros",
     "type_ahorro": "Ahorro",
-    "tag": "Etiqueta",
     "amount_min": "Mínimo",
     "amount_max": "Máximo",
     "linked_expenses": "Gastos asociados",

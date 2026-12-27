@@ -316,21 +316,18 @@ class _SettingsGearButtonState extends ConsumerState<_SettingsGearButton> {
   }
 }
 
-/// Circular icon button. Ghost by default (muted, transparent), or a filled
-/// muted chip when [filled] — the mock's persistent header action.
+/// Circular icon button. Transparent: the persistent header action.
 class TopBarCircleButton extends StatelessWidget {
   const TopBarCircleButton({
     super.key,
     required this.icon,
     required this.onTap,
     required this.semanticLabel,
-    this.filled = false,
     this.color,
   });
 
   final IconData icon;
   final VoidCallback onTap;
-  final bool filled;
 
   /// Overrides the icon tint (e.g. accent when a filter is active).
   final Color? color;
@@ -348,7 +345,7 @@ class TopBarCircleButton extends StatelessWidget {
       child: Tooltip(
         message: semanticLabel,
         child: Material(
-          color: filled ? colors.surfaceAlt : Colors.transparent,
+          color: Colors.transparent,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

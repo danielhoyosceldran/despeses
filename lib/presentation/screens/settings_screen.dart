@@ -44,7 +44,6 @@ class SettingsScreen extends ConsumerWidget {
                         ? t?.t(pendingCount == 1 ? 'recurring.pending_one' : 'recurring.pending_many').replaceAll('{{count}}', '$pendingCount')
                         : null,
                     onTap: () => context.push(path),
-                    showDivider: false,
                   ),
               ],
             ),

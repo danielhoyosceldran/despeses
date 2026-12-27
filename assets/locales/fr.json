@@ -4,15 +4,12 @@
     "expenses": "Transactions",
     "budgets": "Budgets",
     "analytics": "Analyses",
-    "settings": "Gestion",
-    "export": "Exporter"
+    "settings": "Gestion"
   },
   "analytics": {
-    "to": "Au",
     "spent": "Dépensé",
     "empty_category": "Pas de données par catégorie.",
     "empty_tag": "Pas de données par étiquette.",
-    "empty_event": "Pas de données par événement.",
     "section_category": "Catégories",
     "section_tags": "Étiquettes",
     "vs_more": "{{amount}} de plus que le mois précédent",
@@ -76,12 +73,10 @@
     "name": "Nom",
     "description": "Description",
     "color": "Couleur",
-    "icon": "Icône",
     "starts_at": "Date de début",
     "ends_at": "Date de fin",
     "error_load": "Échec du chargement des données.",
     "error_save": "Échec de l'enregistrement. Vos données sont toujours là : réessayez.",
-    "error_delete": "Échec de la suppression.",
     "retry": "Réessayer",
     "delete_named": "Supprimer « {{name}} » ?",
     "delete_with_budgets": "« {{name}} » a {{count}} budget(s) qui seront aussi supprimés. Continuer ?",
@@ -103,7 +98,6 @@
     "selected_one": "1 sélectionné"
   },
   "categories": {
-    "add": "Ajouter une catégorie",
     "add_sub": "Ajouter une sous-catégorie",
     "edit": "Modifier la catégorie",
     "empty": "Aucune catégorie pour l'instant.",
@@ -241,7 +235,6 @@
     "title": "Titre",
     "price": "Prix",
     "no_price": "Sans prix",
-    "link": "Lien",
     "link_hint": "Collez un lien",
     "paste": "Coller",
     "open_link": "Ouvrir le lien",
@@ -412,7 +405,6 @@
     "date_to": "Au",
     "clear_filters": "Effacer les filtres",
     "type_ahorro": "Épargne",
-    "tag": "Étiquette",
     "amount_min": "Minimum",
     "amount_max": "Maximum",
     "linked_expenses": "Dépenses liées",
