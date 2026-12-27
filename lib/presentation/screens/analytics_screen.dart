@@ -9,6 +9,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/providers/fab_side.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/repositories/analytics/analytics_history.dart';
+import '../../domain/repositories/wish_repository.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
 import '../widgets/category_color.dart';
@@ -18,6 +19,7 @@ import '../widgets/charts/split_bar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/error_retry.dart';
 import '../widgets/section_surface.dart';
+import '../widgets/wish_preview.dart';
 import 'analytics/analytics_data_providers.dart';
 import 'analytics/analytics_detail.dart';
 import 'analytics/analytics_sections.dart';
@@ -179,7 +181,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> with SingleTi
         onSelect: _selectSection,
         onPreview: _onPreview,
       ),
-      body: Stack(
+      // Always across from the section button, wherever that one is.
+      body: WithWishPreviewButton(
+        onLeft: !onLeft,
+        child: Stack(
         children: [
           Column(
             children: [
@@ -253,6 +258,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> with SingleTi
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -607,6 +613,8 @@ class _MonthSection extends ConsumerWidget {
     final byCategory = section == AnalyticsSection.category;
     final data = byCategory ? ref.watch(categorySectionProvider(categoryArgs)) : ref.watch(tagSectionProvider(args));
 
+    final wishes = ref.watch(wishPreviewProvider).inMonth(month);
+
     if (history.hasValue) view.onShown();
 
     final List<Widget> content;
@@ -629,8 +637,8 @@ class _MonthSection extends ConsumerWidget {
       ];
     } else {
       final rows = switch (data.value) {
-        final CategorySectionData d => _categoryRows(context, ref, d, history.value!),
-        final TagSectionData d => _tagRows(context, d),
+        final CategorySectionData d => _categoryRows(context, ref, d, history.value!, wishes),
+        final TagSectionData d => _tagRows(context, d, wishes, ref.watch(tagLabelsProvider).valueOrNull ?? const {}),
         _ => const <Widget>[],
       };
       content = [
@@ -655,7 +663,7 @@ class _MonthSection extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: view.onRefresh,
-      edgeOffset: SpendingHeader.heightOf(context),
+      edgeOffset: SpendingHeader.heightOf(context, withWishes: !wishes.isEmpty),
       color: context.appColors.accent,
       backgroundColor: context.appColors.surface,
       child: CustomScrollView(
@@ -663,6 +671,7 @@ class _MonthSection extends ConsumerWidget {
         slivers: [
           SpendingHeader(
             history: history.valueOrNull,
+            wishes: wishes,
             currency: currency,
             translations: t,
             growth: view.growth,
@@ -675,16 +684,23 @@ class _MonthSection extends ConsumerWidget {
   }
 
   /// What moved the most, then every category. What the categories leave out closes the list, so that it adds up
-  /// to the header's figure.
-  List<Widget> _categoryRows(BuildContext context, WidgetRef ref, CategorySectionData data, SpendingHistory history) {
+  /// to the header's figure. The [wishes] go beside it all, in gold.
+  List<Widget> _categoryRows(
+    BuildContext context,
+    WidgetRef ref,
+    CategorySectionData data,
+    SpendingHistory history,
+    WishPreview wishes,
+  ) {
     final t = data.translations;
     final colors = ref.watch(categoryColorsProvider);
     final uncategorized = history.uncategorized;
     final changes = history.changes(data.subtrees);
-    if (data.slices.isEmpty && uncategorized == 0 && changes.isEmpty) return const [];
+    if (data.slices.isEmpty && uncategorized == 0 && changes.isEmpty && wishes.isEmpty) return const [];
     final total = data.slices.fold<int>(0, (s, e) => s + e.amountCents) + uncategorized;
     double shareOf(int cents) => total == 0 ? 0 : cents / total;
     Color colorOf(String id) => colors[id]?.colorIn(context) ?? context.dataColors.rest;
+    final spentIn = {for (final slice in data.slices) slice.categoryId};
 
     return [
       if (changes.isNotEmpty) ...[
@@ -700,13 +716,14 @@ class _MonthSection extends ConsumerWidget {
                 .replaceAll('{{amount}}', formatAmount(change.abs(), currency)),
           ),
       ],
-      if (data.slices.isNotEmpty || uncategorized != 0) ...[
+      if (data.slices.isNotEmpty || uncategorized != 0 || !wishes.isEmpty) ...[
         DetailSectionHeader(t.t('analytics.section_category'), info: t.t('analytics_info.category_split')),
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, AppSpacing.smMd),
           child: SplitBar([
             for (final slice in data.slices) (slice.amountCents, colorOf(slice.categoryId)),
             if (uncategorized > 0) (uncategorized, context.dataColors.rest),
+            if (!wishes.isEmpty) (wishes.total, context.wishColors.fill),
           ]),
         ),
         for (final slice in data.slices)
@@ -715,18 +732,29 @@ class _MonthSection extends ConsumerWidget {
             label: data.labels[slice.categoryId] ?? '',
             amount: formatAmount(slice.amountCents, currency),
             share: shareOf(slice.amountCents),
+            preview: _added(wishes.inCategory(slice.categoryId)),
             onTap: () {
               final category = data.categoryById[slice.categoryId];
               if (category == null) return;
               CategoryDetailScreen.push(context, month: month, currency: currency, breadcrumb: [category]);
             },
           ),
-        if (uncategorized != 0)
+        // Without spending yet, but with a wish.
+        for (final MapEntry(key: id, value: label) in data.labels.entries)
+          if (!spentIn.contains(id) && wishes.inCategory(id) > 0)
+            BreakdownRow(
+              color: colorOf(id),
+              label: label,
+              amount: formatAmount(0, currency),
+              preview: _added(wishes.inCategory(id)),
+            ),
+        if (uncategorized != 0 || wishes.uncategorized > 0)
           BreakdownRow(
             color: context.dataColors.rest,
             label: t.t('analytics.no_category'),
             amount: formatAmount(uncategorized, currency),
             share: shareOf(uncategorized),
+            preview: _added(wishes.uncategorized),
           ),
       ],
       if (history.refunds != 0)
@@ -739,8 +767,17 @@ class _MonthSection extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _tagRows(BuildContext context, TagSectionData data) {
-    if (data.slices.isEmpty) return const [];
+  /// "+249,00 €", or null without wishes.
+  String? _added(int cents) => cents == 0 ? null : '+${formatAmount(cents, currency)}';
+
+  List<Widget> _tagRows(
+    BuildContext context,
+    TagSectionData data,
+    WishPreview wishes,
+    Map<String, String> tagLabels,
+  ) {
+    if (data.slices.isEmpty && wishes.tagIds.isEmpty) return const [];
+    final used = {for (final slice in data.slices) slice.tagId};
     final t = data.translations;
     final palette = context.dataColors;
     final own = palette.series.length;
@@ -753,6 +790,8 @@ class _MonthSection extends ConsumerWidget {
         child: SplitBar([
           for (final (i, slice) in data.slices.take(own).indexed) (slice.amountCents.abs(), palette.series[i]),
           if (rest > 0) (rest, palette.rest),
+          if (wishes.tagIds.isNotEmpty)
+            (wishes.tagIds.fold(0, (sum, id) => sum + wishes.withTag(id)), context.wishColors.fill),
         ]),
       ),
       for (final (i, slice) in data.slices.indexed)
@@ -761,6 +800,7 @@ class _MonthSection extends ConsumerWidget {
           label: data.labels[slice.tagId] ?? '',
           amount: formatAmount(slice.amountCents, currency),
           share: total == 0 ? 0 : slice.amountCents.abs() / total,
+          preview: _added(wishes.withTag(slice.tagId)),
           // Savings aren't spending: shown apart, outside the bar.
           meta: [
             transactionCountLabel(t, slice.count),
@@ -774,6 +814,13 @@ class _MonthSection extends ConsumerWidget {
             tagId: slice.tagId,
             label: data.labels[slice.tagId] ?? '',
           ),
+        ),
+      for (final id in wishes.tagIds.difference(used))
+        BreakdownRow(
+          color: palette.rest,
+          label: tagLabels[id] ?? '',
+          amount: formatAmount(0, currency),
+          preview: _added(wishes.withTag(id)),
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, 0),

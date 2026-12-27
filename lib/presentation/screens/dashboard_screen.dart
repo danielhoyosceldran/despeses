@@ -16,6 +16,7 @@ import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_math.dart';
 import '../../domain/repositories/budget_repository.dart' show BudgetMonthProgress, monthKeyOf;
 import '../../domain/repositories/expense_repository.dart';
+import '../../domain/repositories/wish_repository.dart';
 import '../widgets/amount_text.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/app_toast.dart';
@@ -30,6 +31,7 @@ import '../widgets/forest_surface.dart';
 import '../widgets/month_strip.dart';
 import '../widgets/scaled_from_top_left.dart';
 import '../widgets/thin_progress_bar.dart';
+import '../widgets/wish_preview.dart';
 import 'expense_entry/expense_entry_screen.dart';
 import 'settings/backup_screen.dart' show RestoreNotice;
 
@@ -198,12 +200,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         label: translations?.t('common.add') ?? 'Add',
         child: const Icon(LucideIcons.plus300, size: 24),
       ),
-      body: Column(
+      body: WithWishPreviewButton(
+        child: Column(
         children: [
           AnnotatedRegion<SystemUiOverlayStyle>(
             value: SystemUiOverlayStyle.light,
             child: ForestSurface(
-              lightHeight: metrics.top + metrics.max,
+              lightHeight: metrics.lightHeight,
               child: Theme(
                 data: AppTheme.onHero(Theme.of(context), AppColors.onForest),
                 child: AppTopBar(
@@ -244,6 +247,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -356,16 +360,18 @@ class _BalanceHeader extends StatelessWidget {
   }
 }
 
-/// What the figure is made of: the income it is left from, the month strip, and
-/// the spent and saved amounts.
+/// What the figure is made of: the income it is left from, what the previewed
+/// wishes would leave of it, the month strip, and the spent and saved amounts.
 class _HeroDetails extends StatelessWidget {
   const _HeroDetails({
     required this.totals,
+    required this.wishes,
     required this.currency,
     required this.translations,
   });
 
   final _Totals totals;
+  final WishPreview wishes;
   final String currency;
   final Translations? translations;
 
@@ -388,8 +394,22 @@ class _HeroDetails extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(_caption, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
         ),
+        if (!wishes.isEmpty)
+          WishPreviewLine(
+            amountCents: totals.balance - wishes.total,
+            count: wishes.count,
+            currency: currency,
+            translations: translations,
+            color: AppWishColors.onForest.text,
+            amountColor: totals.balance < wishes.total ? AppStripColors.over : null,
+          ),
         const SizedBox(height: AppSpacing.md),
-        MonthStrip(income: totals.income, spent: totals.spent, savings: totals.savings),
+        MonthStrip(
+          income: totals.income,
+          spent: totals.spent,
+          savings: totals.savings,
+          wishes: wishes.total,
+        ),
         const SizedBox(height: AppSpacing.smMd),
         Row(
           children: [
@@ -497,11 +517,13 @@ class _MonthPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final metrics = _HeroMetrics.of(context);
+    final wishes = ref.watch(wishPreviewProvider).inMonth(month);
+    final metrics = _HeroMetrics.of(context, withWishes: !wishes.isEmpty);
     Widget hero(_Totals? totals) => SliverPersistentHeader(
           pinned: true,
           delegate: _HeroHeaderDelegate(
             totals: totals,
+            wishes: wishes,
             currency: currency,
             translations: translations,
             metrics: metrics,
@@ -556,7 +578,7 @@ class _MonthPage extends ConsumerWidget {
               onLongPress: () => onToggleSelection(item),
             );
           }
-          if (item is DayGroup) return DayGroupHeader(group: item, currency: currency);
+          if (item is DayGroup) return DayGroupHeader(group: item, currency: currency, showTotal: false);
           // dayGroupGap: spacing after a day's last row.
           return const SizedBox(height: AppSpacing.smMd);
         }
@@ -643,6 +665,7 @@ class _MonthDerived {
 class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
   _HeroHeaderDelegate({
     required this.totals,
+    required this.wishes,
     required this.currency,
     required this.translations,
     required this.metrics,
@@ -652,6 +675,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   /// Null while the month loads: the green stays, without figures.
   final _Totals? totals;
+  final WishPreview wishes;
   final String currency;
   final Translations? translations;
   final _HeroMetrics metrics;
@@ -691,7 +715,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
       ),
     );
     _details = RepaintBoundary(
-      child: _HeroDetails(totals: totals, currency: currency, translations: translations),
+      child: _HeroDetails(totals: totals, wishes: wishes, currency: currency, translations: translations),
     );
   }
 
@@ -707,7 +731,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
     return RepaintBoundary(
       child: ForestSurface(
         top: metrics.top,
-        lightHeight: metrics.top + metrics.max,
+        lightHeight: metrics.lightHeight,
         bottomRadius: AppDimens.radiusHero,
         controller: controller,
         page: page,
@@ -724,6 +748,8 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.totals?.spent != totals?.spent ||
       old.totals?.savings != totals?.savings ||
       old.totals?.income != totals?.income ||
+      old.wishes.total != wishes.total ||
+      old.wishes.count != wishes.count ||
       old.currency != currency ||
       old.translations != translations ||
       old.metrics != metrics;
@@ -733,26 +759,35 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
 /// its extents do too.
 @immutable
 class _HeroMetrics {
-  const _HeroMetrics({required this.top, required this.textScale});
+  const _HeroMetrics({required this.top, required this.textScale, required this.withWishes});
 
-  factory _HeroMetrics.of(BuildContext context) => _HeroMetrics(
+  factory _HeroMetrics.of(BuildContext context, {bool withWishes = false}) => _HeroMetrics(
         // The top bar: status bar, its row and the padding around it.
         top: MediaQuery.paddingOf(context).top + AppTopBar.height + AppSpacing.sm * 2,
         textScale: MediaQuery.textScalerOf(context).scale(100) / 100,
+        withWishes: withWishes,
       );
 
   final double top;
   final double textScale;
 
+  /// Whether there is a line for the previewed wishes.
+  final bool withWishes;
+
   // Gaps and strip, then the text lines: figure, caption, label and amount.
-  double get max => 8 + 8 + 16 + MonthStrip.height + 12 + 24 + textScale * (48 + 21 + 21 + 22);
+  double get _plain => 8 + 8 + 16 + MonthStrip.height + 12 + 24 + textScale * (48 + 21 + 21 + 22);
+  double get max => _plain + (withWishes ? WishPreviewLine.heightFor(textScale) : 0);
+
+  /// The same for every month, so that the light doesn't jump between them.
+  double get lightHeight => top + _plain;
   double get min => 8 + 20 + textScale * _HeroHeaderDelegate.amountMinSize;
 
   @override
-  bool operator ==(Object other) => other is _HeroMetrics && other.top == top && other.textScale == textScale;
+  bool operator ==(Object other) =>
+      other is _HeroMetrics && other.top == top && other.textScale == textScale && other.withWishes == withWishes;
 
   @override
-  int get hashCode => Object.hash(top, textScale);
+  int get hashCode => Object.hash(top, textScale, withWishes);
 }
 
 /// The month's active budgets, or nothing when there
@@ -793,7 +828,11 @@ class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> {
         Semantics(
           container: true,
           label: widget.translations?.t('dashboard.active_budgets') ?? 'Active budgets',
-          child: _BudgetGrid(budgets: active.take(4).toList(), progress: progress.spent),
+          child: _BudgetGrid(
+            budgets: active.take(4).toList(),
+            progress: progress.spent,
+            wishes: ref.watch(wishPreviewProvider).inMonth(month),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
       ],
@@ -804,16 +843,21 @@ class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> {
 /// The dashboard's active-budgets preview: up to 4 budgets in two columns.
 /// Every one taps through to the Budgets tab.
 class _BudgetGrid extends StatelessWidget {
-  const _BudgetGrid({required this.budgets, required this.progress});
+  const _BudgetGrid({required this.budgets, required this.progress, required this.wishes});
 
   final List<Budget> budgets;
   final Map<String, int> progress;
+  final WishPreview wishes;
 
   @override
   Widget build(BuildContext context) {
     Widget cell(int i) => Expanded(
           child: i < budgets.length
-              ? _BudgetProgressTile(budget: budgets[i], spent: progress[budgets[i].id] ?? 0)
+              ? _BudgetProgressTile(
+                  budget: budgets[i],
+                  spent: progress[budgets[i].id] ?? 0,
+                  wished: wishes.forBudget(budgets[i]).cents,
+                )
               : const SizedBox.shrink(),
         );
     return Column(
@@ -831,10 +875,13 @@ class _BudgetGrid extends StatelessWidget {
 }
 
 class _BudgetProgressTile extends StatelessWidget {
-  const _BudgetProgressTile({required this.budget, required this.spent});
+  const _BudgetProgressTile({required this.budget, required this.spent, required this.wished});
 
   final Budget budget;
   final int spent;
+
+  /// What its previewed wishes would add.
+  final int wished;
 
   @override
   Widget build(BuildContext context) {
@@ -866,7 +913,11 @@ class _BudgetProgressTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            ThinProgressBar(value: ratio, fillColor: over ? semantic.over : colors.accent),
+            ThinProgressBar(
+              value: ratio,
+              fillColor: over ? semantic.over : colors.accent,
+              preview: budget.amount == 0 ? 0 : wished / budget.amount,
+            ),
           ],
         ),
       ),

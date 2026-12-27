@@ -51,6 +51,7 @@ class ExpenseSeed {
     this.projectId,
     this.tagIds = const [],
     this.occurrence,
+    this.wishId,
   });
 
   final String type;
@@ -67,6 +68,9 @@ class ExpenseSeed {
   /// The pending occurrence this seed came from. Saving then confirms it with
   /// the edited values in one transaction (see [RecurringRepository.confirm]).
   final RecurringOccurrence? occurrence;
+
+  /// The wish this purchase fulfils: saving also archives it.
+  final String? wishId;
 }
 
 class ExpenseEntryScreen extends ConsumerStatefulWidget {
@@ -174,6 +178,8 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
     } else if (widget.seed != null) {
       _hydrateFromSeed(widget.seed!);
       _initialSnapshot = _snapshot();
+      // A wish says nothing of how it is paid.
+      if (widget.seed!.wishId != null) _preselectFavoritePaymentMethod();
     } else {
       _initialSnapshot = _snapshot();
       _preselectFavoritePaymentMethod();
@@ -182,7 +188,8 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   }
 
   /// A blank new transaction starts with the favorite payment method (BL-024),
-  /// if one is marked. Edits and seeded entries keep their own method. The
+  /// if one is marked, and so does a bought wish. Edits and the other seeded
+  /// entries keep their own method. The
   /// preselection is folded into the initial snapshot, so on its own it never
   /// counts as an unsaved change.
   Future<void> _preselectFavoritePaymentMethod() async {
@@ -624,20 +631,25 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       return;
     }
     if (widget.expenseId == null) {
-      await repo.create(
-        amountCents: _amountCents,
-        currency: profile.currency,
-        type: _type,
-        date: _date!,
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-        notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
-        categoryId: _categoryId,
-        paymentMethodId: _paymentMethodId,
-        eventId: _eventId,
-        projectId: _projectId,
-        tagIds: _tagIds,
-        linkedExpenseIds: _linkedExpenseIds,
-      );
+      Future<String> create() => repo.create(
+            amountCents: _amountCents,
+            currency: profile.currency,
+            type: _type,
+            date: _date!,
+            description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+            notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+            categoryId: _categoryId,
+            paymentMethodId: _paymentMethodId,
+            eventId: _eventId,
+            projectId: _projectId,
+            tagIds: _tagIds,
+            linkedExpenseIds: _linkedExpenseIds,
+          );
+      if (widget.seed?.wishId case final wishId?) {
+        await ref.read(wishRepositoryProvider).buy(wishId, create);
+      } else {
+        await create();
+      }
     } else {
       await repo.update(
         widget.expenseId!,

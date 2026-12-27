@@ -76,6 +76,10 @@ void _insertCategoryNode(
   RecurringTags,
   RecurringOccurrences,
   SavingsGoals,
+  Wishes,
+  WishTags,
+  WishLinks,
+  WishPhotos,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor, DatabaseFiles? files])
@@ -102,7 +106,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Schema version this build creates/migrates to. Static so code without a
   /// live connection (e.g. backup validation) can check a file against it.
-  static const int currentSchemaVersion = 12;
+  static const int currentSchemaVersion = 13;
 
   /// Accounting-date columns (table → SQL column names), stored with
   /// [CivilDateTimeType] since schema v11 (BL-042). Before v11 they held
@@ -133,6 +137,7 @@ class AppDatabase extends _$AppDatabase {
   /// leaves them out and onUpgrade creates them.
   static const Map<int, Set<String>> tablesAddedInVersion = {
     12: {'expense_refund_links'}, // BL-071
+    13: {'wish_photos', 'wish_links', 'wish_tags', 'wishes'},
   };
 
   /// Every table's columns (SQL names) at schema [version], between
@@ -213,6 +218,14 @@ class AppDatabase extends _$AppDatabase {
           // v12 (BL-071): refund ↔ expense links. Existing refunds stay
           // unlinked. Its index is created by _createIndexes in beforeOpen.
           if (from < 12) await m.createTable(expenseRefundLinks);
+
+          // v13: the wishlist.
+          if (from < 13) {
+            await m.createTable(wishes);
+            await m.createTable(wishTags);
+            await m.createTable(wishLinks);
+            await m.createTable(wishPhotos);
+          }
           //
           // CRITICAL when adding a column to an EXISTING table (tables.dart):
           //   1. The column MUST declare withDefault(...)/clientDefault (or be

@@ -86,6 +86,8 @@ class TextFieldRow extends StatelessWidget {
     this.textInputAction,
     this.onSubmitted,
     this.inset = AppSpacing.sm,
+    this.maxLines = 1,
+    this.maxLength = 300,
   });
 
   final String label;
@@ -96,6 +98,10 @@ class TextFieldRow extends StatelessWidget {
   final TextInputAction? textInputAction;
   final VoidCallback? onSubmitted;
   final double inset;
+
+  /// Grows up to these as it fills; from then on it scrolls.
+  final int maxLines;
+  final int maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +122,9 @@ class TextFieldRow extends StatelessWidget {
               key: fieldKey,
               controller: controller,
               focusNode: focusNode,
-              maxLength: 300,
+              maxLength: maxLength,
+              minLines: 1,
+              maxLines: maxLines,
               textAlign: TextAlign.end,
               textInputAction: textInputAction,
               onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),

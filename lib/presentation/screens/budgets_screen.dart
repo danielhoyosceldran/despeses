@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format/money.dart';
+import '../../core/haptics/haptics.dart';
 import '../../core/navigation/bottom_up_route.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/database.dart';
 import '../../domain/repositories/analytics/analytics_budgets.dart';
 import '../../domain/repositories/budget_repository.dart' show monthKeyOf;
+import '../../domain/repositories/wish_repository.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/canut_art.dart';
 import '../widgets/confirm_dialog.dart';
@@ -18,16 +20,19 @@ import '../widgets/error_retry.dart';
 import '../widgets/search_field.dart';
 import '../widgets/section_surface.dart';
 import '../widgets/target_row.dart';
+import '../widgets/wish_preview.dart';
+import '../widgets/wish_row.dart';
 import 'budget_entry/budget_entry_screen.dart';
 import 'goal_entry/goal_entry_screen.dart';
+import 'wish_entry/wish_entry_screen.dart';
 
-/// Which of the two goal-like collections is showing.
-enum _Tab { budgets, goals }
+/// Which of the collections is showing.
+enum _Tab { budgets, goals, wishes }
 
-/// Budgets & goals: a `SegmentedButton` switches between the spend-limit budget
-/// list (progress bar filling toward a cap) and the savings-goal list (progress
-/// bar filling toward a target). Both live here because they are the same
-/// mental model — a target on a category — read in opposite directions.
+/// Budgets, goals and wishes: a `SegmentedButton` switches between the
+/// spend-limit budget list (progress bar filling toward a cap), the
+/// savings-goal list (progress bar filling toward a target) and the wishlist,
+/// whose previewed wishes show in gold on those caps.
 class BudgetsScreen extends ConsumerStatefulWidget {
   const BudgetsScreen({super.key});
 
@@ -43,8 +48,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
   final Set<String> _selectedIds = {};
 
-  // Both tabs live in a horizontal PageView (swipe budgets ↔ goals, mirroring
-  // the Dashboard's month swipe), kept in sync with the SegmentedButton.
+  // The tabs live in a horizontal PageView (swiped like the Dashboard's months), kept in sync with the SegmentedButton.
   late final PageController _pageController;
 
   bool get _selectionMode => _selectedIds.isNotEmpty;
@@ -98,28 +102,33 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   void _openGoalEntry(SavingsGoal goal) =>
       Navigator.of(context, rootNavigator: true).push<bool>(bottomUpRoute(GoalEntryScreen(goal: goal)));
 
+  void _openWishEntry(WishEntry entry) =>
+      Navigator.of(context, rootNavigator: true).push<bool>(bottomUpRoute(WishEntryScreen(entry: entry)));
+
   Future<void> _deleteSelected(String Function(String) tr) async {
     final count = _selectedIds.length;
     final confirmed = await showConfirmDialog(
       context,
-      title: _tab == _Tab.budgets ? tr('budgets.delete_title') : tr('goals.delete_title'),
-      message: (_tab == _Tab.budgets ? tr('budgets.delete_message') : tr('goals.delete_message'))
-          .replaceAll('{{count}}', '$count'),
+      title: tr('${_tab.name}.delete_title'),
+      message: tr('${_tab.name}.delete_message').replaceAll('{{count}}', '$count'),
       confirmLabel: tr('common.delete'),
       cancelLabel: tr('common.cancel'),
       destructive: true,
     );
     if (!confirmed) return;
-    if (_tab == _Tab.budgets) {
-      final repo = ref.read(budgetRepositoryProvider);
-      for (final id in _selectedIds) {
-        await repo.delete(id);
-      }
-    } else {
-      final repo = ref.read(savingsGoalRepositoryProvider);
-      for (final id in _selectedIds) {
-        await repo.delete(id);
-      }
+    switch (_tab) {
+      case _Tab.budgets:
+        final repo = ref.read(budgetRepositoryProvider);
+        for (final id in _selectedIds) {
+          await repo.delete(id);
+        }
+      case _Tab.goals:
+        final repo = ref.read(savingsGoalRepositoryProvider);
+        for (final id in _selectedIds) {
+          await repo.delete(id);
+        }
+      case _Tab.wishes:
+        await ref.read(wishRepositoryProvider).deleteMany(_selectedIds.toList());
     }
     if (!mounted) return;
     setState(() => _selectedIds.clear());
@@ -136,12 +145,15 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         // One per tab: a sheet built for one must not open for the other.
         key: ValueKey(_tab),
         label: tr('common.add'),
-        pageBuilder: (_, close) => _tab == _Tab.budgets
-            ? BudgetEntryScreen(onClose: close)
-            : GoalEntryScreen(onClose: close),
+        pageBuilder: (_, close) => switch (_tab) {
+          _Tab.budgets => BudgetEntryScreen(onClose: close),
+          _Tab.goals => GoalEntryScreen(onClose: close),
+          _Tab.wishes => WishEntryScreen(onClose: close),
+        },
         child: const Icon(LucideIcons.plus300, size: 24),
       ),
-      body: Column(
+      body: WithWishPreviewButton(
+        child: Column(
         children: [
           SectionSurface(
             color: honey.bg,
@@ -170,9 +182,21 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                         width: double.infinity,
                         child: SegmentedButton<_Tab>(
                           showSelectedIcon: false,
+                          // Three names share the width: little air at their
+                          // sides, and a large text shrinks before it wraps.
+                          style: const ButtonStyle(
+                            padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpacing.sm)),
+                          ),
                           segments: [
-                            ButtonSegment(value: _Tab.budgets, label: Text(tr('budgets.tab_budgets'))),
-                            ButtonSegment(value: _Tab.goals, label: Text(tr('budgets.tab_goals'))),
+                            for (final (tab, label) in [
+                              (_Tab.budgets, 'budgets.tab_budgets'),
+                              (_Tab.goals, 'budgets.tab_goals'),
+                              (_Tab.wishes, 'wishes.tab'),
+                            ])
+                              ButtonSegment(
+                                value: tab,
+                                label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label), maxLines: 1)),
+                              ),
                           ],
                           selected: {_tab},
                           onSelectionChanged: (s) => _switchTab(s.first),
@@ -193,10 +217,12 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               children: [
                 _buildBudgetList(tr),
                 _buildGoalList(tr),
+                _buildWishList(tr),
               ],
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -207,6 +233,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         (_Tab.budgets, false) => 'budgets.show_active',
         (_Tab.goals, true) => 'goals.show_completed',
         (_Tab.goals, false) => 'goals.show_in_progress',
+        (_Tab.wishes, true) => 'wishes.show_bought',
+        (_Tab.wishes, false) => 'wishes.show_pending',
       });
 
   bool _matches(String name) => name.toLowerCase().contains(_searchController.text.trim().toLowerCase());
@@ -236,7 +264,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
             sliver: SliverToBoxAdapter(
               child: SearchField(
                 controller: _searchController,
-                hint: tr(_tab == _Tab.budgets ? 'budgets.search' : 'goals.search'),
+                hint: tr('${_tab.name}.search'),
                 clearLabel: tr('a11y.clear_search'),
                 onChanged: (_) => setState(() {}),
               ),
@@ -291,6 +319,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         .toList();
     final visible = inTab.where((b) => _matches(b.name)).toList();
     final over = context.semanticColors.over;
+    // Bought now, a wish only counts in the budgets that are running.
+    final wishes = _showActiveOnly ? ref.watch(wishPreviewProvider) : WishPreview.none;
 
     return _page(
       tr,
@@ -314,6 +344,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         final projected = _showActiveOnly && spent > 0 && left >= 0
             ? BudgetPace(budget, spent, asOf: now).projectedEndCents ?? 0
             : 0;
+        final wished = wishes.forBudget(budget);
+        final leftAfter = left - wished.cents;
         return TargetRow(
           name: budget.name,
           detail: tr('budgets.spent_of')
@@ -330,6 +362,13 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               : tr(budget.budgetType == 'monthly' ? 'budgets.projected_month' : 'budgets.projected_end')
                   .replaceAll('{{amount}}', formatMoney(projected, budget.currency)),
           noteColor: over,
+          previewRatio: wished.cents / budget.amount,
+          previewNote: wished.count == 0
+              ? null
+              : tr('wishes.budget_${leftAfter < 0 ? 'over' : 'left'}_${wished.count == 1 ? 'one' : 'other'}')
+                  .replaceAll('{{amount}}', formatMoney(leftAfter.abs(), budget.currency))
+                  .replaceAll('{{count}}', '${wished.count}'),
+          previewNoteColor: leftAfter < 0 ? over : null,
           selectionMode: _selectionMode,
           selected: _selectedIds.contains(budget.id),
           onLongPress: () => _toggleSelection(budget.id),
@@ -392,6 +431,75 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           selected: _selectedIds.contains(goal.id),
           onLongPress: () => _toggleSelection(goal.id),
           onTap: () => _selectionMode ? _toggleSelection(goal.id) : _openGoalEntry(goal),
+        );
+      },
+    );
+  }
+
+  Widget _buildWishList(String Function(String) tr) {
+    final async = ref.watch(wishesProvider);
+    final wishes = async.valueOrNull;
+    if (wishes == null) {
+      return async.hasError
+          ? _bare(ErrorRetry(
+              onRetry: () => ref.invalidate(wishesProvider),
+              message: tr('wishes.error_load'),
+              retryLabel: tr('common.retry'),
+            ))
+          : _bare(const Center(child: CircularProgressIndicator()));
+    }
+    final currency = ref.watch(profileStreamProvider).valueOrNull?.currency ?? 'EUR';
+    final categoryLabels = ref.watch(categoryLabelsProvider);
+    final tagLabels = ref.watch(tagLabelsProvider).valueOrNull ?? const {};
+    // The archive holds the bought ones.
+    final inTab = wishes.where((w) => w.isBought != _showActiveOnly).toList();
+    final visible = inTab.where((w) => _matches(w.wish.title)).toList();
+
+    return _page(
+      tr,
+      total: inTab.length,
+      count: visible.length,
+      empty: tr(_showActiveOnly ? 'wishes.empty' : 'wishes.no_bought'),
+      emptyHint: _showActiveOnly ? tr('wishes.empty_hint') : null,
+      noMatch: tr('wishes.no_match'),
+      summary: () {
+        final count = inTab.length;
+        final previewed = inTab.where((w) => w.isPreviewed).length;
+        return (
+          figure: formatMoney(
+            inTab.fold(0, (sum, w) => w.wish.currency == currency ? sum + (w.wish.price ?? 0) : sum),
+            currency,
+          ),
+          caption: _showActiveOnly
+              ? [
+                  tr(count == 1 ? 'wishes.one' : 'wishes.other').replaceAll('{{count}}', '$count'),
+                  if (previewed > 0) tr('wishes.previewed').replaceAll('{{count}}', '$previewed'),
+                ].join(', ')
+              : '$count ${tr(count == 1 ? 'wishes.bought_one' : 'wishes.bought')}',
+        );
+      },
+      row: (index) {
+        final entry = visible[index];
+        final wish = entry.wish;
+        return WishRow(
+          key: ValueKey(wish.id),
+          entry: entry,
+          detail: [
+            ?categoryLabels[wish.categoryId],
+            for (final id in entry.tagIds) ?tagLabels[id],
+          ].join(' · '),
+          noPrice: tr('wishes.no_price'),
+          previewLabel: tr('wishes.preview_named').replaceAll('{{name}}', wish.title),
+          onPreview: entry.isBought
+              ? null
+              : (value) {
+                  ref.read(hapticsProvider).selection();
+                  ref.read(wishRepositoryProvider).setPreviewed([wish.id], value);
+                },
+          selectionMode: _selectionMode,
+          selected: _selectedIds.contains(wish.id),
+          onLongPress: () => _toggleSelection(wish.id),
+          onTap: () => _selectionMode ? _toggleSelection(wish.id) : _openWishEntry(entry),
         );
       },
     );

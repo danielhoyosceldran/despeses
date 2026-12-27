@@ -8021,6 +8021,1305 @@ class SavingsGoalsCompanion extends UpdateCompanion<SavingsGoal> {
   }
 }
 
+class $WishesTable extends Wishes with TableInfo<$WishesTable, Wish> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 300),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<int> price = GeneratedColumn<int>(
+    'price',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'CHECK (price > 0)',
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 1000),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'REFERENCES categories(id) ON DELETE SET NULL',
+  );
+  static const VerificationMeta _previewedMeta = const VerificationMeta(
+    'previewed',
+  );
+  @override
+  late final GeneratedColumn<bool> previewed = GeneratedColumn<bool>(
+    'previewed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("previewed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _boughtAtMeta = const VerificationMeta(
+    'boughtAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> boughtAt = GeneratedColumn<DateTime>(
+    'bought_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    price,
+    currency,
+    description,
+    categoryId,
+    previewed,
+    boughtAt,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wishes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Wish> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('previewed')) {
+      context.handle(
+        _previewedMeta,
+        previewed.isAcceptableOrUnknown(data['previewed']!, _previewedMeta),
+      );
+    }
+    if (data.containsKey('bought_at')) {
+      context.handle(
+        _boughtAtMeta,
+        boughtAt.isAcceptableOrUnknown(data['bought_at']!, _boughtAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Wish map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Wish(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price'],
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      previewed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}previewed'],
+      )!,
+      boughtAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}bought_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WishesTable createAlias(String alias) {
+    return $WishesTable(attachedDatabase, alias);
+  }
+}
+
+class Wish extends DataClass implements Insertable<Wish> {
+  final String id;
+  final String title;
+  final int? price;
+  final String currency;
+  final String? description;
+  final String? categoryId;
+  final bool previewed;
+  final DateTime? boughtAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const Wish({
+    required this.id,
+    required this.title,
+    this.price,
+    required this.currency,
+    this.description,
+    this.categoryId,
+    required this.previewed,
+    this.boughtAt,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || price != null) {
+      map['price'] = Variable<int>(price);
+    }
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    map['previewed'] = Variable<bool>(previewed);
+    if (!nullToAbsent || boughtAt != null) {
+      map['bought_at'] = Variable<DateTime>(boughtAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  WishesCompanion toCompanion(bool nullToAbsent) {
+    return WishesCompanion(
+      id: Value(id),
+      title: Value(title),
+      price: price == null && nullToAbsent
+          ? const Value.absent()
+          : Value(price),
+      currency: Value(currency),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      previewed: Value(previewed),
+      boughtAt: boughtAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(boughtAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Wish.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Wish(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      price: serializer.fromJson<int?>(json['price']),
+      currency: serializer.fromJson<String>(json['currency']),
+      description: serializer.fromJson<String?>(json['description']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      previewed: serializer.fromJson<bool>(json['previewed']),
+      boughtAt: serializer.fromJson<DateTime?>(json['boughtAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'price': serializer.toJson<int?>(price),
+      'currency': serializer.toJson<String>(currency),
+      'description': serializer.toJson<String?>(description),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'previewed': serializer.toJson<bool>(previewed),
+      'boughtAt': serializer.toJson<DateTime?>(boughtAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Wish copyWith({
+    String? id,
+    String? title,
+    Value<int?> price = const Value.absent(),
+    String? currency,
+    Value<String?> description = const Value.absent(),
+    Value<String?> categoryId = const Value.absent(),
+    bool? previewed,
+    Value<DateTime?> boughtAt = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => Wish(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    price: price.present ? price.value : this.price,
+    currency: currency ?? this.currency,
+    description: description.present ? description.value : this.description,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    previewed: previewed ?? this.previewed,
+    boughtAt: boughtAt.present ? boughtAt.value : this.boughtAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  Wish copyWithCompanion(WishesCompanion data) {
+    return Wish(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      price: data.price.present ? data.price.value : this.price,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      previewed: data.previewed.present ? data.previewed.value : this.previewed,
+      boughtAt: data.boughtAt.present ? data.boughtAt.value : this.boughtAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Wish(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('price: $price, ')
+          ..write('currency: $currency, ')
+          ..write('description: $description, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('previewed: $previewed, ')
+          ..write('boughtAt: $boughtAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    price,
+    currency,
+    description,
+    categoryId,
+    previewed,
+    boughtAt,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Wish &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.price == this.price &&
+          other.currency == this.currency &&
+          other.description == this.description &&
+          other.categoryId == this.categoryId &&
+          other.previewed == this.previewed &&
+          other.boughtAt == this.boughtAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class WishesCompanion extends UpdateCompanion<Wish> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<int?> price;
+  final Value<String> currency;
+  final Value<String?> description;
+  final Value<String?> categoryId;
+  final Value<bool> previewed;
+  final Value<DateTime?> boughtAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const WishesCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.price = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.description = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.previewed = const Value.absent(),
+    this.boughtAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishesCompanion.insert({
+    required String id,
+    required String title,
+    this.price = const Value.absent(),
+    required String currency,
+    this.description = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.previewed = const Value.absent(),
+    this.boughtAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       currency = Value(currency);
+  static Insertable<Wish> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<int>? price,
+    Expression<String>? currency,
+    Expression<String>? description,
+    Expression<String>? categoryId,
+    Expression<bool>? previewed,
+    Expression<DateTime>? boughtAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (price != null) 'price': price,
+      if (currency != null) 'currency': currency,
+      if (description != null) 'description': description,
+      if (categoryId != null) 'category_id': categoryId,
+      if (previewed != null) 'previewed': previewed,
+      if (boughtAt != null) 'bought_at': boughtAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<int?>? price,
+    Value<String>? currency,
+    Value<String?>? description,
+    Value<String?>? categoryId,
+    Value<bool>? previewed,
+    Value<DateTime?>? boughtAt,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return WishesCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      price: price ?? this.price,
+      currency: currency ?? this.currency,
+      description: description ?? this.description,
+      categoryId: categoryId ?? this.categoryId,
+      previewed: previewed ?? this.previewed,
+      boughtAt: boughtAt ?? this.boughtAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<int>(price.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (previewed.present) {
+      map['previewed'] = Variable<bool>(previewed.value);
+    }
+    if (boughtAt.present) {
+      map['bought_at'] = Variable<DateTime>(boughtAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishesCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('price: $price, ')
+          ..write('currency: $currency, ')
+          ..write('description: $description, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('previewed: $previewed, ')
+          ..write('boughtAt: $boughtAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishTagsTable extends WishTags with TableInfo<$WishTagsTable, WishTag> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishTagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES wishes(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _tagIdMeta = const VerificationMeta('tagId');
+  @override
+  late final GeneratedColumn<String> tagId = GeneratedColumn<String>(
+    'tag_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES tags(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [wishId, tagId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_tags';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishTag> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('tag_id')) {
+      context.handle(
+        _tagIdMeta,
+        tagId.isAcceptableOrUnknown(data['tag_id']!, _tagIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tagIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {wishId, tagId};
+  @override
+  WishTag map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishTag(
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      tagId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_id'],
+      )!,
+    );
+  }
+
+  @override
+  $WishTagsTable createAlias(String alias) {
+    return $WishTagsTable(attachedDatabase, alias);
+  }
+}
+
+class WishTag extends DataClass implements Insertable<WishTag> {
+  final String wishId;
+  final String tagId;
+  const WishTag({required this.wishId, required this.tagId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wish_id'] = Variable<String>(wishId);
+    map['tag_id'] = Variable<String>(tagId);
+    return map;
+  }
+
+  WishTagsCompanion toCompanion(bool nullToAbsent) {
+    return WishTagsCompanion(wishId: Value(wishId), tagId: Value(tagId));
+  }
+
+  factory WishTag.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishTag(
+      wishId: serializer.fromJson<String>(json['wishId']),
+      tagId: serializer.fromJson<String>(json['tagId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'wishId': serializer.toJson<String>(wishId),
+      'tagId': serializer.toJson<String>(tagId),
+    };
+  }
+
+  WishTag copyWith({String? wishId, String? tagId}) =>
+      WishTag(wishId: wishId ?? this.wishId, tagId: tagId ?? this.tagId);
+  WishTag copyWithCompanion(WishTagsCompanion data) {
+    return WishTag(
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      tagId: data.tagId.present ? data.tagId.value : this.tagId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishTag(')
+          ..write('wishId: $wishId, ')
+          ..write('tagId: $tagId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(wishId, tagId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishTag &&
+          other.wishId == this.wishId &&
+          other.tagId == this.tagId);
+}
+
+class WishTagsCompanion extends UpdateCompanion<WishTag> {
+  final Value<String> wishId;
+  final Value<String> tagId;
+  final Value<int> rowid;
+  const WishTagsCompanion({
+    this.wishId = const Value.absent(),
+    this.tagId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishTagsCompanion.insert({
+    required String wishId,
+    required String tagId,
+    this.rowid = const Value.absent(),
+  }) : wishId = Value(wishId),
+       tagId = Value(tagId);
+  static Insertable<WishTag> custom({
+    Expression<String>? wishId,
+    Expression<String>? tagId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (wishId != null) 'wish_id': wishId,
+      if (tagId != null) 'tag_id': tagId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishTagsCompanion copyWith({
+    Value<String>? wishId,
+    Value<String>? tagId,
+    Value<int>? rowid,
+  }) {
+    return WishTagsCompanion(
+      wishId: wishId ?? this.wishId,
+      tagId: tagId ?? this.tagId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (tagId.present) {
+      map['tag_id'] = Variable<String>(tagId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishTagsCompanion(')
+          ..write('wishId: $wishId, ')
+          ..write('tagId: $tagId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishLinksTable extends WishLinks
+    with TableInfo<$WishLinksTable, WishLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES wishes(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [wishId, position, url];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishLink> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_urlMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {wishId, position};
+  @override
+  WishLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishLink(
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      )!,
+    );
+  }
+
+  @override
+  $WishLinksTable createAlias(String alias) {
+    return $WishLinksTable(attachedDatabase, alias);
+  }
+}
+
+class WishLink extends DataClass implements Insertable<WishLink> {
+  final String wishId;
+  final int position;
+  final String url;
+  const WishLink({
+    required this.wishId,
+    required this.position,
+    required this.url,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wish_id'] = Variable<String>(wishId);
+    map['position'] = Variable<int>(position);
+    map['url'] = Variable<String>(url);
+    return map;
+  }
+
+  WishLinksCompanion toCompanion(bool nullToAbsent) {
+    return WishLinksCompanion(
+      wishId: Value(wishId),
+      position: Value(position),
+      url: Value(url),
+    );
+  }
+
+  factory WishLink.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishLink(
+      wishId: serializer.fromJson<String>(json['wishId']),
+      position: serializer.fromJson<int>(json['position']),
+      url: serializer.fromJson<String>(json['url']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'wishId': serializer.toJson<String>(wishId),
+      'position': serializer.toJson<int>(position),
+      'url': serializer.toJson<String>(url),
+    };
+  }
+
+  WishLink copyWith({String? wishId, int? position, String? url}) => WishLink(
+    wishId: wishId ?? this.wishId,
+    position: position ?? this.position,
+    url: url ?? this.url,
+  );
+  WishLink copyWithCompanion(WishLinksCompanion data) {
+    return WishLink(
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      position: data.position.present ? data.position.value : this.position,
+      url: data.url.present ? data.url.value : this.url,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishLink(')
+          ..write('wishId: $wishId, ')
+          ..write('position: $position, ')
+          ..write('url: $url')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(wishId, position, url);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishLink &&
+          other.wishId == this.wishId &&
+          other.position == this.position &&
+          other.url == this.url);
+}
+
+class WishLinksCompanion extends UpdateCompanion<WishLink> {
+  final Value<String> wishId;
+  final Value<int> position;
+  final Value<String> url;
+  final Value<int> rowid;
+  const WishLinksCompanion({
+    this.wishId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.url = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishLinksCompanion.insert({
+    required String wishId,
+    required int position,
+    required String url,
+    this.rowid = const Value.absent(),
+  }) : wishId = Value(wishId),
+       position = Value(position),
+       url = Value(url);
+  static Insertable<WishLink> custom({
+    Expression<String>? wishId,
+    Expression<int>? position,
+    Expression<String>? url,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (wishId != null) 'wish_id': wishId,
+      if (position != null) 'position': position,
+      if (url != null) 'url': url,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishLinksCompanion copyWith({
+    Value<String>? wishId,
+    Value<int>? position,
+    Value<String>? url,
+    Value<int>? rowid,
+  }) {
+    return WishLinksCompanion(
+      wishId: wishId ?? this.wishId,
+      position: position ?? this.position,
+      url: url ?? this.url,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishLinksCompanion(')
+          ..write('wishId: $wishId, ')
+          ..write('position: $position, ')
+          ..write('url: $url, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishPhotosTable extends WishPhotos
+    with TableInfo<$WishPhotosTable, WishPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES wishes(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [wishId, bytes];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishPhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {wishId};
+  @override
+  WishPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishPhoto(
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}bytes'],
+      )!,
+    );
+  }
+
+  @override
+  $WishPhotosTable createAlias(String alias) {
+    return $WishPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class WishPhoto extends DataClass implements Insertable<WishPhoto> {
+  final String wishId;
+  final Uint8List bytes;
+  const WishPhoto({required this.wishId, required this.bytes});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wish_id'] = Variable<String>(wishId);
+    map['bytes'] = Variable<Uint8List>(bytes);
+    return map;
+  }
+
+  WishPhotosCompanion toCompanion(bool nullToAbsent) {
+    return WishPhotosCompanion(wishId: Value(wishId), bytes: Value(bytes));
+  }
+
+  factory WishPhoto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishPhoto(
+      wishId: serializer.fromJson<String>(json['wishId']),
+      bytes: serializer.fromJson<Uint8List>(json['bytes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'wishId': serializer.toJson<String>(wishId),
+      'bytes': serializer.toJson<Uint8List>(bytes),
+    };
+  }
+
+  WishPhoto copyWith({String? wishId, Uint8List? bytes}) =>
+      WishPhoto(wishId: wishId ?? this.wishId, bytes: bytes ?? this.bytes);
+  WishPhoto copyWithCompanion(WishPhotosCompanion data) {
+    return WishPhoto(
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishPhoto(')
+          ..write('wishId: $wishId, ')
+          ..write('bytes: $bytes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(wishId, $driftBlobEquality.hash(bytes));
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishPhoto &&
+          other.wishId == this.wishId &&
+          $driftBlobEquality.equals(other.bytes, this.bytes));
+}
+
+class WishPhotosCompanion extends UpdateCompanion<WishPhoto> {
+  final Value<String> wishId;
+  final Value<Uint8List> bytes;
+  final Value<int> rowid;
+  const WishPhotosCompanion({
+    this.wishId = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishPhotosCompanion.insert({
+    required String wishId,
+    required Uint8List bytes,
+    this.rowid = const Value.absent(),
+  }) : wishId = Value(wishId),
+       bytes = Value(bytes);
+  static Insertable<WishPhoto> custom({
+    Expression<String>? wishId,
+    Expression<Uint8List>? bytes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (wishId != null) 'wish_id': wishId,
+      if (bytes != null) 'bytes': bytes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishPhotosCompanion copyWith({
+    Value<String>? wishId,
+    Value<Uint8List>? bytes,
+    Value<int>? rowid,
+  }) {
+    return WishPhotosCompanion(
+      wishId: wishId ?? this.wishId,
+      bytes: bytes ?? this.bytes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishPhotosCompanion(')
+          ..write('wishId: $wishId, ')
+          ..write('bytes: $bytes, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8041,6 +9340,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecurringOccurrencesTable recurringOccurrences =
       $RecurringOccurrencesTable(this);
   late final $SavingsGoalsTable savingsGoals = $SavingsGoalsTable(this);
+  late final $WishesTable wishes = $WishesTable(this);
+  late final $WishTagsTable wishTags = $WishTagsTable(this);
+  late final $WishLinksTable wishLinks = $WishLinksTable(this);
+  late final $WishPhotosTable wishPhotos = $WishPhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8061,6 +9364,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recurringTags,
     recurringOccurrences,
     savingsGoals,
+    wishes,
+    wishTags,
+    wishLinks,
+    wishPhotos,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -8210,6 +9517,41 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('savings_goals', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wishes', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_tags', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'tags',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_tags', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_photos', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -9558,6 +10900,25 @@ final class $$TagsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$WishTagsTable, List<WishTag>> _wishTagsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.wishTags,
+    aliasName: $_aliasNameGenerator(db.tags.id, db.wishTags.tagId),
+  );
+
+  $$WishTagsTableProcessedTableManager get wishTagsRefs {
+    final manager = $$WishTagsTableTableManager(
+      $_db,
+      $_db.wishTags,
+    ).filter((f) => f.tagId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishTagsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
@@ -9697,6 +11058,31 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
           }) => $$RecurringTagsTableFilterComposer(
             $db: $db,
             $table: $db.recurringTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishTagsRefs(
+    Expression<bool> Function($$WishTagsTableFilterComposer f) f,
+  ) {
+    final $$WishTagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishTags,
+      getReferencedColumn: (t) => t.tagId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishTagsTableFilterComposer(
+            $db: $db,
+            $table: $db.wishTags,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9909,6 +11295,31 @@ class $$TagsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> wishTagsRefs<T extends Object>(
+    Expression<T> Function($$WishTagsTableAnnotationComposer a) f,
+  ) {
+    final $$WishTagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishTags,
+      getReferencedColumn: (t) => t.tagId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishTagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TagsTableTableManager
@@ -9929,6 +11340,7 @@ class $$TagsTableTableManager
             bool expenseTagsRefs,
             bool budgetsRefs,
             bool recurringTagsRefs,
+            bool wishTagsRefs,
           })
         > {
   $$TagsTableTableManager(_$AppDatabase db, $TagsTable table)
@@ -10002,6 +11414,7 @@ class $$TagsTableTableManager
                 expenseTagsRefs = false,
                 budgetsRefs = false,
                 recurringTagsRefs = false,
+                wishTagsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -10009,6 +11422,7 @@ class $$TagsTableTableManager
                     if (expenseTagsRefs) db.expenseTags,
                     if (budgetsRefs) db.budgets,
                     if (recurringTagsRefs) db.recurringTags,
+                    if (wishTagsRefs) db.wishTags,
                   ],
                   addJoins:
                       <
@@ -10093,6 +11507,19 @@ class $$TagsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (wishTagsRefs)
+                        await $_getPrefetchedData<Tag, $TagsTable, WishTag>(
+                          currentTable: table,
+                          referencedTable: $$TagsTableReferences
+                              ._wishTagsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TagsTableReferences(db, table, p0).wishTagsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.tagId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10118,6 +11545,7 @@ typedef $$TagsTableProcessedTableManager =
         bool expenseTagsRefs,
         bool budgetsRefs,
         bool recurringTagsRefs,
+        bool wishTagsRefs,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder =
@@ -10225,6 +11653,25 @@ final class $$CategoriesTableReferences
     ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_savingsGoalsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WishesTable, List<Wish>> _wishesRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.wishes,
+    aliasName: $_aliasNameGenerator(db.categories.id, db.wishes.categoryId),
+  );
+
+  $$WishesTableProcessedTableManager get wishesRefs {
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -10381,6 +11828,31 @@ class $$CategoriesTableFilterComposer
           }) => $$SavingsGoalsTableFilterComposer(
             $db: $db,
             $table: $db.savingsGoals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishesRefs(
+    Expression<bool> Function($$WishesTableFilterComposer f) f,
+  ) {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10589,6 +12061,31 @@ class $$CategoriesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> wishesRefs<T extends Object>(
+    Expression<T> Function($$WishesTableAnnotationComposer a) f,
+  ) {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CategoriesTableTableManager
@@ -10609,6 +12106,7 @@ class $$CategoriesTableTableManager
             bool budgetsRefs,
             bool recurringsRefs,
             bool savingsGoalsRefs,
+            bool wishesRefs,
           })
         > {
   $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
@@ -10688,6 +12186,7 @@ class $$CategoriesTableTableManager
                 budgetsRefs = false,
                 recurringsRefs = false,
                 savingsGoalsRefs = false,
+                wishesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -10696,6 +12195,7 @@ class $$CategoriesTableTableManager
                     if (budgetsRefs) db.budgets,
                     if (recurringsRefs) db.recurrings,
                     if (savingsGoalsRefs) db.savingsGoals,
+                    if (wishesRefs) db.wishes,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -10784,6 +12284,27 @@ class $$CategoriesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (wishesRefs)
+                        await $_getPrefetchedData<
+                          Category,
+                          $CategoriesTable,
+                          Wish
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoriesTableReferences
+                              ._wishesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.categoryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10809,6 +12330,7 @@ typedef $$CategoriesTableProcessedTableManager =
         bool budgetsRefs,
         bool recurringsRefs,
         bool savingsGoalsRefs,
+        bool wishesRefs,
       })
     >;
 typedef $$EventsTableCreateCompanionBuilder =
@@ -16481,6 +18003,1586 @@ typedef $$SavingsGoalsTableProcessedTableManager =
       SavingsGoal,
       PrefetchHooks Function({bool categoryId})
     >;
+typedef $$WishesTableCreateCompanionBuilder =
+    WishesCompanion Function({
+      required String id,
+      required String title,
+      Value<int?> price,
+      required String currency,
+      Value<String?> description,
+      Value<String?> categoryId,
+      Value<bool> previewed,
+      Value<DateTime?> boughtAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$WishesTableUpdateCompanionBuilder =
+    WishesCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<int?> price,
+      Value<String> currency,
+      Value<String?> description,
+      Value<String?> categoryId,
+      Value<bool> previewed,
+      Value<DateTime?> boughtAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$WishesTableReferences
+    extends BaseReferences<_$AppDatabase, $WishesTable, Wish> {
+  $$WishesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CategoriesTable _categoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias(
+        $_aliasNameGenerator(db.wishes.categoryId, db.categories.id),
+      );
+
+  $$CategoriesTableProcessedTableManager? get categoryId {
+    final $_column = $_itemColumn<String>('category_id');
+    if ($_column == null) return null;
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$WishTagsTable, List<WishTag>> _wishTagsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.wishTags,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishTags.wishId),
+  );
+
+  $$WishTagsTableProcessedTableManager get wishTagsRefs {
+    final manager = $$WishTagsTableTableManager(
+      $_db,
+      $_db.wishTags,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishTagsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WishLinksTable, List<WishLink>>
+  _wishLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishLinks,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishLinks.wishId),
+  );
+
+  $$WishLinksTableProcessedTableManager get wishLinksRefs {
+    final manager = $$WishLinksTableTableManager(
+      $_db,
+      $_db.wishLinks,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishLinksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WishPhotosTable, List<WishPhoto>>
+  _wishPhotosRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishPhotos,
+    aliasName: $_aliasNameGenerator(db.wishes.id, db.wishPhotos.wishId),
+  );
+
+  $$WishPhotosTableProcessedTableManager get wishPhotosRefs {
+    final manager = $$WishPhotosTableTableManager(
+      $_db,
+      $_db.wishPhotos,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishPhotosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WishesTableFilterComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get previewed => $composableBuilder(
+    column: $table.previewed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get boughtAt => $composableBuilder(
+    column: $table.boughtAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CategoriesTableFilterComposer get categoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> wishTagsRefs(
+    Expression<bool> Function($$WishTagsTableFilterComposer f) f,
+  ) {
+    final $$WishTagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishTags,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishTagsTableFilterComposer(
+            $db: $db,
+            $table: $db.wishTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishLinksRefs(
+    Expression<bool> Function($$WishLinksTableFilterComposer f) f,
+  ) {
+    final $$WishLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishLinks,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.wishLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> wishPhotosRefs(
+    Expression<bool> Function($$WishPhotosTableFilterComposer f) f,
+  ) {
+    final $$WishPhotosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishPhotos,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishPhotosTableFilterComposer(
+            $db: $db,
+            $table: $db.wishPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get previewed => $composableBuilder(
+    column: $table.previewed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get boughtAt => $composableBuilder(
+    column: $table.boughtAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CategoriesTableOrderingComposer get categoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get previewed =>
+      $composableBuilder(column: $table.previewed, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get boughtAt =>
+      $composableBuilder(column: $table.boughtAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$CategoriesTableAnnotationComposer get categoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> wishTagsRefs<T extends Object>(
+    Expression<T> Function($$WishTagsTableAnnotationComposer a) f,
+  ) {
+    final $$WishTagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishTags,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishTagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> wishLinksRefs<T extends Object>(
+    Expression<T> Function($$WishLinksTableAnnotationComposer a) f,
+  ) {
+    final $$WishLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishLinks,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> wishPhotosRefs<T extends Object>(
+    Expression<T> Function($$WishPhotosTableAnnotationComposer a) f,
+  ) {
+    final $$WishPhotosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishPhotos,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishPhotosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishesTable,
+          Wish,
+          $$WishesTableFilterComposer,
+          $$WishesTableOrderingComposer,
+          $$WishesTableAnnotationComposer,
+          $$WishesTableCreateCompanionBuilder,
+          $$WishesTableUpdateCompanionBuilder,
+          (Wish, $$WishesTableReferences),
+          Wish,
+          PrefetchHooks Function({
+            bool categoryId,
+            bool wishTagsRefs,
+            bool wishLinksRefs,
+            bool wishPhotosRefs,
+          })
+        > {
+  $$WishesTableTableManager(_$AppDatabase db, $WishesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int?> price = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<bool> previewed = const Value.absent(),
+                Value<DateTime?> boughtAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion(
+                id: id,
+                title: title,
+                price: price,
+                currency: currency,
+                description: description,
+                categoryId: categoryId,
+                previewed: previewed,
+                boughtAt: boughtAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<int?> price = const Value.absent(),
+                required String currency,
+                Value<String?> description = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<bool> previewed = const Value.absent(),
+                Value<DateTime?> boughtAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion.insert(
+                id: id,
+                title: title,
+                price: price,
+                currency: currency,
+                description: description,
+                categoryId: categoryId,
+                previewed: previewed,
+                boughtAt: boughtAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$WishesTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                categoryId = false,
+                wishTagsRefs = false,
+                wishLinksRefs = false,
+                wishPhotosRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (wishTagsRefs) db.wishTags,
+                    if (wishLinksRefs) db.wishLinks,
+                    if (wishPhotosRefs) db.wishPhotos,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (categoryId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.categoryId,
+                                    referencedTable: $$WishesTableReferences
+                                        ._categoryIdTable(db),
+                                    referencedColumn: $$WishesTableReferences
+                                        ._categoryIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (wishTagsRefs)
+                        await $_getPrefetchedData<Wish, $WishesTable, WishTag>(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishTagsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishTagsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (wishLinksRefs)
+                        await $_getPrefetchedData<Wish, $WishesTable, WishLink>(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishLinksRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (wishPhotosRefs)
+                        await $_getPrefetchedData<
+                          Wish,
+                          $WishesTable,
+                          WishPhoto
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WishesTableReferences
+                              ._wishPhotosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WishesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).wishPhotosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.wishId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$WishesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishesTable,
+      Wish,
+      $$WishesTableFilterComposer,
+      $$WishesTableOrderingComposer,
+      $$WishesTableAnnotationComposer,
+      $$WishesTableCreateCompanionBuilder,
+      $$WishesTableUpdateCompanionBuilder,
+      (Wish, $$WishesTableReferences),
+      Wish,
+      PrefetchHooks Function({
+        bool categoryId,
+        bool wishTagsRefs,
+        bool wishLinksRefs,
+        bool wishPhotosRefs,
+      })
+    >;
+typedef $$WishTagsTableCreateCompanionBuilder =
+    WishTagsCompanion Function({
+      required String wishId,
+      required String tagId,
+      Value<int> rowid,
+    });
+typedef $$WishTagsTableUpdateCompanionBuilder =
+    WishTagsCompanion Function({
+      Value<String> wishId,
+      Value<String> tagId,
+      Value<int> rowid,
+    });
+
+final class $$WishTagsTableReferences
+    extends BaseReferences<_$AppDatabase, $WishTagsTable, WishTag> {
+  $$WishTagsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishTags.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TagsTable _tagIdTable(_$AppDatabase db) =>
+      db.tags.createAlias($_aliasNameGenerator(db.wishTags.tagId, db.tags.id));
+
+  $$TagsTableProcessedTableManager get tagId {
+    final $_column = $_itemColumn<String>('tag_id')!;
+
+    final manager = $$TagsTableTableManager(
+      $_db,
+      $_db.tags,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_tagIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishTagsTableFilterComposer
+    extends Composer<_$AppDatabase, $WishTagsTable> {
+  $$WishTagsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableFilterComposer get tagId {
+    final $$TagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.tagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableFilterComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishTagsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishTagsTable> {
+  $$WishTagsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableOrderingComposer get tagId {
+    final $$TagsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.tagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableOrderingComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishTagsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishTagsTable> {
+  $$WishTagsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableAnnotationComposer get tagId {
+    final $$TagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.tagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishTagsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishTagsTable,
+          WishTag,
+          $$WishTagsTableFilterComposer,
+          $$WishTagsTableOrderingComposer,
+          $$WishTagsTableAnnotationComposer,
+          $$WishTagsTableCreateCompanionBuilder,
+          $$WishTagsTableUpdateCompanionBuilder,
+          (WishTag, $$WishTagsTableReferences),
+          WishTag,
+          PrefetchHooks Function({bool wishId, bool tagId})
+        > {
+  $$WishTagsTableTableManager(_$AppDatabase db, $WishTagsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishTagsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishTagsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishTagsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> wishId = const Value.absent(),
+                Value<String> tagId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) =>
+                  WishTagsCompanion(wishId: wishId, tagId: tagId, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String wishId,
+                required String tagId,
+                Value<int> rowid = const Value.absent(),
+              }) => WishTagsCompanion.insert(
+                wishId: wishId,
+                tagId: tagId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishTagsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false, tagId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishTagsTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn: $$WishTagsTableReferences
+                                    ._wishIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+                    if (tagId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.tagId,
+                                referencedTable: $$WishTagsTableReferences
+                                    ._tagIdTable(db),
+                                referencedColumn: $$WishTagsTableReferences
+                                    ._tagIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishTagsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishTagsTable,
+      WishTag,
+      $$WishTagsTableFilterComposer,
+      $$WishTagsTableOrderingComposer,
+      $$WishTagsTableAnnotationComposer,
+      $$WishTagsTableCreateCompanionBuilder,
+      $$WishTagsTableUpdateCompanionBuilder,
+      (WishTag, $$WishTagsTableReferences),
+      WishTag,
+      PrefetchHooks Function({bool wishId, bool tagId})
+    >;
+typedef $$WishLinksTableCreateCompanionBuilder =
+    WishLinksCompanion Function({
+      required String wishId,
+      required int position,
+      required String url,
+      Value<int> rowid,
+    });
+typedef $$WishLinksTableUpdateCompanionBuilder =
+    WishLinksCompanion Function({
+      Value<String> wishId,
+      Value<int> position,
+      Value<String> url,
+      Value<int> rowid,
+    });
+
+final class $$WishLinksTableReferences
+    extends BaseReferences<_$AppDatabase, $WishLinksTable, WishLink> {
+  $$WishLinksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishLinks.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $WishLinksTable> {
+  $$WishLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishLinksTable> {
+  $$WishLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishLinksTable> {
+  $$WishLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishLinksTable,
+          WishLink,
+          $$WishLinksTableFilterComposer,
+          $$WishLinksTableOrderingComposer,
+          $$WishLinksTableAnnotationComposer,
+          $$WishLinksTableCreateCompanionBuilder,
+          $$WishLinksTableUpdateCompanionBuilder,
+          (WishLink, $$WishLinksTableReferences),
+          WishLink,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishLinksTableTableManager(_$AppDatabase db, $WishLinksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> wishId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> url = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishLinksCompanion(
+                wishId: wishId,
+                position: position,
+                url: url,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String wishId,
+                required int position,
+                required String url,
+                Value<int> rowid = const Value.absent(),
+              }) => WishLinksCompanion.insert(
+                wishId: wishId,
+                position: position,
+                url: url,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishLinksTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn: $$WishLinksTableReferences
+                                    ._wishIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishLinksTable,
+      WishLink,
+      $$WishLinksTableFilterComposer,
+      $$WishLinksTableOrderingComposer,
+      $$WishLinksTableAnnotationComposer,
+      $$WishLinksTableCreateCompanionBuilder,
+      $$WishLinksTableUpdateCompanionBuilder,
+      (WishLink, $$WishLinksTableReferences),
+      WishLink,
+      PrefetchHooks Function({bool wishId})
+    >;
+typedef $$WishPhotosTableCreateCompanionBuilder =
+    WishPhotosCompanion Function({
+      required String wishId,
+      required Uint8List bytes,
+      Value<int> rowid,
+    });
+typedef $$WishPhotosTableUpdateCompanionBuilder =
+    WishPhotosCompanion Function({
+      Value<String> wishId,
+      Value<Uint8List> bytes,
+      Value<int> rowid,
+    });
+
+final class $$WishPhotosTableReferences
+    extends BaseReferences<_$AppDatabase, $WishPhotosTable, WishPhoto> {
+  $$WishPhotosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AppDatabase db) => db.wishes.createAlias(
+    $_aliasNameGenerator(db.wishPhotos.wishId, db.wishes.id),
+  );
+
+  $$WishesTableProcessedTableManager get wishId {
+    final $_column = $_itemColumn<String>('wish_id')!;
+
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishPhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $WishPhotosTable> {
+  $$WishPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishPhotosTable> {
+  $$WishPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishPhotosTable> {
+  $$WishPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishPhotosTable,
+          WishPhoto,
+          $$WishPhotosTableFilterComposer,
+          $$WishPhotosTableOrderingComposer,
+          $$WishPhotosTableAnnotationComposer,
+          $$WishPhotosTableCreateCompanionBuilder,
+          $$WishPhotosTableUpdateCompanionBuilder,
+          (WishPhoto, $$WishPhotosTableReferences),
+          WishPhoto,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishPhotosTableTableManager(_$AppDatabase db, $WishPhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> wishId = const Value.absent(),
+                Value<Uint8List> bytes = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishPhotosCompanion(
+                wishId: wishId,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String wishId,
+                required Uint8List bytes,
+                Value<int> rowid = const Value.absent(),
+              }) => WishPhotosCompanion.insert(
+                wishId: wishId,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$WishPhotosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.wishId,
+                                referencedTable: $$WishPhotosTableReferences
+                                    ._wishIdTable(db),
+                                referencedColumn: $$WishPhotosTableReferences
+                                    ._wishIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishPhotosTable,
+      WishPhoto,
+      $$WishPhotosTableFilterComposer,
+      $$WishPhotosTableOrderingComposer,
+      $$WishPhotosTableAnnotationComposer,
+      $$WishPhotosTableCreateCompanionBuilder,
+      $$WishPhotosTableUpdateCompanionBuilder,
+      (WishPhoto, $$WishPhotosTableReferences),
+      WishPhoto,
+      PrefetchHooks Function({bool wishId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16514,4 +19616,12 @@ class $AppDatabaseManager {
       $$RecurringOccurrencesTableTableManager(_db, _db.recurringOccurrences);
   $$SavingsGoalsTableTableManager get savingsGoals =>
       $$SavingsGoalsTableTableManager(_db, _db.savingsGoals);
+  $$WishesTableTableManager get wishes =>
+      $$WishesTableTableManager(_db, _db.wishes);
+  $$WishTagsTableTableManager get wishTags =>
+      $$WishTagsTableTableManager(_db, _db.wishTags);
+  $$WishLinksTableTableManager get wishLinks =>
+      $$WishLinksTableTableManager(_db, _db.wishLinks);
+  $$WishPhotosTableTableManager get wishPhotos =>
+      $$WishPhotosTableTableManager(_db, _db.wishPhotos);
 }

@@ -91,12 +91,14 @@ List<Object> dayGroupedItems(
   return items;
 }
 
-/// Per-day header: day label (left) + signed day total (right).
+/// Per-day header: day label (left) and, with [showTotal], the signed day total
+/// (right). The Dashboard leaves the total out to keep its list quiet.
 class DayGroupHeader extends StatelessWidget {
-  const DayGroupHeader({super.key, required this.group, required this.currency});
+  const DayGroupHeader({super.key, required this.group, required this.currency, this.showTotal = true});
 
   final DayGroup group;
   final String currency;
+  final bool showTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -108,13 +110,14 @@ class DayGroupHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(group.label, style: appSectionStyle(colors)),
-          Text(
-            formatSigned(group.total, currency),
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                  fontSize: 14,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-          ),
+          if (showTotal)
+            Text(
+              formatSigned(group.total, currency),
+              style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                    fontSize: 14,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+            ),
         ],
       ),
     );

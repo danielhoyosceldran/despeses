@@ -60,7 +60,9 @@ class SavingsGoalRepository {
   /// categories change.
   Stream<List<(SavingsGoal, GoalProgress)>> watchProgress() {
     return _db
-        .customSelect('SELECT 1', readsFrom: {_db.savingsGoals, _db.expenses, _db.categories})
+        // Its own text: drift shares one stream, tables included, between
+        // queries with the same SQL.
+        .customSelect('SELECT 1 AS goals', readsFrom: {_db.savingsGoals, _db.expenses, _db.categories})
         .watch()
         .asyncMap((_) async => [
               for (final goal in await listAll()) (goal, await calculateProgress(goal)),

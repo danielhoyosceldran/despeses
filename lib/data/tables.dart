@@ -359,3 +359,57 @@ class SavingsGoals extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+/// Something the user would like to buy (schema v13). It is not a transaction:
+/// it never counts as spent. While [previewed], screens show next to the real
+/// figures what buying it this month would do. [boughtAt] archives it.
+@DataClassName('Wish')
+class Wishes extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text().withLength(max: 300)();
+  IntColumn get price => integer().nullable().customConstraint('CHECK (price > 0)')();
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+  TextColumn get description => text().withLength(max: 1000).nullable()();
+  // Always of the `expense` tree.
+  TextColumn get categoryId => text()
+      .nullable()
+      .customConstraint('REFERENCES categories(id) ON DELETE SET NULL')();
+  BoolColumn get previewed => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get boughtAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class WishTags extends Table {
+  TextColumn get wishId =>
+      text().customConstraint('NOT NULL REFERENCES wishes(id) ON DELETE CASCADE')();
+  TextColumn get tagId =>
+      text().customConstraint('NOT NULL REFERENCES tags(id) ON DELETE CASCADE')();
+
+  @override
+  Set<Column> get primaryKey => {wishId, tagId};
+}
+
+class WishLinks extends Table {
+  TextColumn get wishId =>
+      text().customConstraint('NOT NULL REFERENCES wishes(id) ON DELETE CASCADE')();
+  IntColumn get position => integer()();
+  TextColumn get url => text()();
+
+  @override
+  Set<Column> get primaryKey => {wishId, position};
+}
+
+/// The photo of a wish, shrunk (see `shrinkPhoto`). In the database so that it
+/// is seen offline and goes into the backups, which copy only this file; in a
+/// table of its own so that listing wishes doesn't read it.
+class WishPhotos extends Table {
+  TextColumn get wishId =>
+      text().customConstraint('NOT NULL REFERENCES wishes(id) ON DELETE CASCADE')();
+  BlobColumn get bytes => blob()();
+
+  @override
+  Set<Column> get primaryKey => {wishId};
+}

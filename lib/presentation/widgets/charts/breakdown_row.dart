@@ -16,6 +16,7 @@ class BreakdownRow extends StatelessWidget {
     required this.amount,
     this.share,
     this.meta,
+    this.preview,
     this.onTap,
   });
 
@@ -26,6 +27,9 @@ class BreakdownRow extends StatelessWidget {
   /// 0..1 of the breakdown total; null when it isn't a part of it.
   final double? share;
   final String? meta;
+
+  /// What the previewed wishes would add, in gold under the amount.
+  final String? preview;
   final VoidCallback? onTap;
 
   /// "12 %", "4,9 %": one decimal under 10.
@@ -62,7 +66,21 @@ class BreakdownRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.md),
-            Text(amount, style: text.labelLarge!.copyWith(fontFeatures: tabular)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(amount, style: text.labelLarge!.copyWith(fontFeatures: tabular)),
+                if (preview != null)
+                  Text(
+                    preview!,
+                    style: text.bodySmall!.copyWith(
+                      color: context.wishColors.text,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+              ],
+            ),
             if (onTap != null) ...[
               const SizedBox(width: AppSpacing.sm),
               Icon(LucideIcons.chevronRight300, size: 16, color: colors.textMuted),

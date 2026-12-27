@@ -107,8 +107,8 @@ class CategoryRepository {
   }
 
   /// Creates a subcategory under [parentId] while keeping the leaf-only rule:
-  /// if the parent is currently a leaf that transactions, recurring templates
-  /// or pending occurrences point at, those would be left on a non-leaf. So
+  /// if the parent is currently a leaf that transactions, recurring templates,
+  /// pending occurrences or wishes point at, those would be left on a non-leaf. So
   /// they are moved to a child named [othersName] (the translated "Others",
   /// stored as plain text) — the new child itself when it has that name,
   /// otherwise an extra "Others" child created alongside it. All in one
@@ -131,7 +131,9 @@ class CategoryRepository {
           await (_db.update(_db.recurrings)..where((r) => r.categoryId.equals(parentId)))
               .write(RecurringsCompanion(categoryId: Value(targetId), updatedAt: Value(DateTime.now()))) +
           await (_db.update(_db.recurringOccurrences)..where((o) => o.categoryId.equals(parentId)))
-              .write(RecurringOccurrencesCompanion(categoryId: Value(targetId)));
+              .write(RecurringOccurrencesCompanion(categoryId: Value(targetId))) +
+          await (_db.update(_db.wishes)..where((w) => w.categoryId.equals(parentId)))
+              .write(WishesCompanion(categoryId: Value(targetId), updatedAt: Value(DateTime.now())));
       return CreatedSubcategory(id, movedToId: targetId, movedCount: moved);
     });
   }
@@ -148,7 +150,8 @@ class CategoryRepository {
 
     return await any(_db.expenses, _db.expenses.categoryId) ||
         await any(_db.recurrings, _db.recurrings.categoryId) ||
-        await any(_db.recurringOccurrences, _db.recurringOccurrences.categoryId);
+        await any(_db.recurringOccurrences, _db.recurringOccurrences.categoryId) ||
+        await any(_db.wishes, _db.wishes.categoryId);
   }
 
   /// Renaming a default category detaches it from the i18n key (`is_default = false`).
@@ -270,7 +273,7 @@ class CategoryRepository {
 
 /// Result of [CategoryRepository.createSubcategory]: the new child's [id] and,
 /// when the parent's usages had to be moved off it, where to and how many rows
-/// (transactions + recurring templates + pending occurrences).
+/// (transactions + recurring templates + pending occurrences + wishes).
 class CreatedSubcategory {
   const CreatedSubcategory(this.id, {this.movedToId, this.movedCount = 0});
 

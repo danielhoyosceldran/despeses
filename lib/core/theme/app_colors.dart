@@ -281,6 +281,25 @@ abstract final class AppStripColors {
   static const empty = Color(0x1FFFFFFF);
 }
 
+/// Gold: what buying the previewed wishes would do. Only for that, and always
+/// beside the real figure. One set per ground it is read on.
+class AppWishColors {
+  const AppWishColors._({required this.text, required this.fill});
+
+  final Color text;
+
+  /// Stretch of a bar, switch and button, under [onFill].
+  final Color fill;
+
+  static const onFill = Color(0xFF2B1D00);
+
+  static const light = AppWishColors._(text: Color(0xFF805B00), fill: Color(0xFFDBA520));
+  static const dark = AppWishColors._(text: Color(0xFFF0C75E), fill: Color(0xFFE3B341));
+  static const onForest = AppWishColors._(text: Color(0xFFF7D272), fill: Color(0xFFF0C04A));
+  static const onSkyLight = AppWishColors._(text: Color(0xFF6B4700), fill: Color(0xFFDBA520));
+  static const onSkyDark = AppWishColors._(text: Color(0xFFF4CF70), fill: Color(0xFFE3B341));
+}
+
 /// Pill/chip treatment: semantic color at 15% opacity as background with the
 /// full color as foreground.
 Color pillBackground(Color semantic) => semantic.withValues(alpha: 0.15);
@@ -326,6 +345,9 @@ extension AppThemeContext on BuildContext {
 
   AppDataColors get dataColors =>
       Theme.of(this).brightness == Brightness.dark ? AppDataColors.dark : AppDataColors.light;
+
+  AppWishColors get wishColors =>
+      Theme.of(this).brightness == Brightness.dark ? AppWishColors.dark : AppWishColors.light;
 
   AppSemanticColors get semanticColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;

@@ -66,6 +66,12 @@ expense to another month, or changing a linked expense's type. Deleting either
 side just drops the link. The link is **informational only**: analytics and
 budgets ignore it (letting it carry the expense's category is backlog BL-072).
 
+**Wishes are hypotheses.** A wish (`wishes`, schema v13) is not a transaction
+and never counts as spent, in budgets or in analytics. While previewed, screens
+show **in gold, beside the real figures**, what buying it would do
+(`WishPreview`); the real figures never change, and only the current month
+shows it. "I bought it" records a real expense and archives the wish.
+
 **Single currency.** Multi-currency is permanently out of scope.
 
 ## Database schema baseline

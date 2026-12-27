@@ -19,6 +19,7 @@ class MonthBars extends StatelessWidget {
     required this.restColor,
     required this.onTap,
     this.growth = kAlwaysCompleteAnimation,
+    this.preview,
   });
 
   final List<(DateTime, int)> totals;
@@ -33,6 +34,9 @@ class MonthBars extends StatelessWidget {
   /// Raises the bars, one after another.
   final Animation<double> growth;
 
+  /// What the previewed wishes would add to a month, in gold on its bar.
+  final (DateTime, int, Color)? preview;
+
   /// Without the month names.
   static const barHeight = 64.0;
 
@@ -42,7 +46,8 @@ class MonthBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelSmall!;
     final colors = context.appColors;
-    final highest = totals.fold<int>(0, (max, t) => math.max(max, t.$2));
+    int extraOf(DateTime month) => preview?.$1 == month ? preview!.$2 : 0;
+    final highest = totals.fold<int>(0, (max, t) => math.max(max, math.max(0, t.$2) + extraOf(t.$1)));
     return RepaintBoundary(
       child: Row(
         children: [
@@ -65,6 +70,8 @@ class MonthBars extends StatelessWidget {
                         painter: _BarPainter(
                           share: highest == 0 ? 0 : math.max(0, cents) / highest,
                           color: month == selected ? color : restColor,
+                          extra: highest == 0 ? 0 : extraOf(month) / highest,
+                          extraColor: preview?.$3 ?? color,
                           growth: growth,
                           start: i * 0.08,
                         ),
@@ -91,11 +98,21 @@ class MonthBars extends StatelessWidget {
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter({required this.share, required this.color, required this.growth, required this.start})
-      : super(repaint: growth);
+  _BarPainter({
+    required this.share,
+    required this.color,
+    required this.extra,
+    required this.extraColor,
+    required this.growth,
+    required this.start,
+  }) : super(repaint: growth);
 
   final double share;
   final Color color;
+
+  /// Stacked on the bar.
+  final double extra;
+  final Color extraColor;
   final Animation<double> growth;
 
   /// Moment of [growth] this bar starts to rise.
@@ -111,16 +128,27 @@ class _BarPainter extends CustomPainter {
     final time = Interval(start, start + 0.6, curve: Curves.easeOutExpo).transform(growth.value);
     final width = math.min(_width, size.width - 4);
     final height = math.max(_least, share * size.height * time);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH((size.width - width) / 2, size.height - height, width, height),
-        Radius.circular(math.min(6, height / 2)),
-      ),
-      Paint()..color = color,
-    );
+    void bar(double bottom, double height, Color color) => canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH((size.width - width) / 2, bottom - height, width, height),
+            Radius.circular(math.min(6, height / 2)),
+          ),
+          Paint()..color = color,
+        );
+    if (extra <= 0) return bar(size.height, height, color);
+    const gap = 2.0;
+    final top = math.max(_least, extra * size.height * time);
+    // The gap comes out of the bar, so that both fit in the height.
+    final base = math.max(_least, math.min(height, size.height - top - gap));
+    bar(size.height, base, color);
+    bar(size.height - base - gap, top, extraColor);
   }
 
   @override
   bool shouldRepaint(_BarPainter old) =>
-      old.share != share || old.color != color || old.growth != growth || old.start != start;
+      old.share != share ||
+      old.color != color ||
+      old.extra != extra ||
+      old.extraColor != extraColor ||
+      old.growth != growth || old.start != start;
 }

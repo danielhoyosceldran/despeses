@@ -7,11 +7,13 @@ import '../../../core/format/date.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/repositories/analytics/analytics_history.dart';
+import '../../../domain/repositories/wish_repository.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/charts/analytics_widgets.dart';
 import '../../widgets/charts/month_bars.dart';
 import '../../widgets/scaled_from_top_left.dart';
 import '../../widgets/section_surface.dart';
+import '../../widgets/wish_preview.dart';
 
 AppColors skyOf(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? AppColors.onSkyDark : AppColors.onSkyLight;
@@ -23,6 +25,7 @@ class SpendingHeader extends StatelessWidget {
   const SpendingHeader({
     super.key,
     this.history,
+    this.wishes = WishPreview.none,
     required this.currency,
     required this.translations,
     required this.growth,
@@ -31,6 +34,9 @@ class SpendingHeader extends StatelessWidget {
 
   /// Null while it loads: the ground stays, without figures.
   final SpendingHistory? history;
+
+  /// Previewed in this month: what it would come to, in gold.
+  final WishPreview wishes;
   final String currency;
   final Translations? translations;
   final Animation<double> growth;
@@ -39,9 +45,16 @@ class SpendingHeader extends StatelessWidget {
   static double _scaleOf(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) / 100;
 
   /// Height of the open header, for the refresh indicator to start under it.
-  static double heightOf(BuildContext context) => _heightFor(_scaleOf(context));
+  static double heightOf(BuildContext context, {bool withWishes = false}) =>
+      _heightFor(_scaleOf(context), withWishes: withWishes);
 
-  static double _heightFor(double scale) => 4 + scale * (_figureSize * 1.2 + (_isLarge(scale) ? 63 : 42)) + 16 + MonthBars.heightFor(scale) + 16;
+  static double _heightFor(double scale, {required bool withWishes}) =>
+      4 +
+      scale * (_figureSize * 1.2 + (_isLarge(scale) ? 63 : 42)) +
+      (withWishes ? WishPreviewLine.heightFor(scale) : 0) +
+      16 +
+      MonthBars.heightFor(scale) +
+      16;
 
   /// A large text takes two lines for the comparison instead of shrinking.
   static bool _isLarge(double scale) => scale > 1.3;
@@ -52,13 +65,14 @@ class SpendingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scale = _scaleOf(context);
+    final height = _heightFor(scale, withWishes: !wishes.isEmpty);
     return SliverPersistentHeader(
       pinned: true,
       delegate: _HeaderDelegate(
         this,
         colors: skyOf(context),
         minExtent: 4 + scale * _foldedSize * 1.2 + 14,
-        maxExtent: _hasMonths ? _heightFor(scale) : _heightFor(scale) - MonthBars.heightFor(scale) - AppSpacing.md,
+        maxExtent: _hasMonths ? height : height - MonthBars.heightFor(scale) - AppSpacing.md,
       ),
     );
   }
@@ -66,7 +80,7 @@ class SpendingHeader extends StatelessWidget {
   /// Whether any of the six months has something to show.
   bool get _hasMonths {
     final history = this.history;
-    return history == null || history.months.any((m) => history.spentIn(m) != 0);
+    return history == null || !wishes.isEmpty || history.months.any((m) => history.spentIn(m) != 0);
   }
 
   String get _comparison {
@@ -110,6 +124,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     final history = header.history;
     if (history == null) return;
     final text = _theme.textTheme;
+    final wishes = header.wishes;
+    final gold = theme.brightness == Brightness.dark ? AppWishColors.onSkyDark : AppWishColors.onSkyLight;
     _amount = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.topLeft,
@@ -130,6 +146,14 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           line(header.translations?.t('analytics.spent_label') ?? 'Spent', text.bodySmall!),
+          if (!wishes.isEmpty)
+            WishPreviewLine(
+              amountCents: history.spentIn(history.month) + wishes.total,
+              count: wishes.count,
+              currency: header.currency,
+              translations: header.translations,
+              color: gold.text,
+            ),
           if (SpendingHeader._isLarge(SpendingHeader._scaleOf(context)))
             Text(
               header._comparison,
@@ -149,6 +173,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               restColor: colors.textDisabled,
               onTap: header.onMonth,
               growth: header.growth,
+              preview: wishes.isEmpty ? null : (history.month, wishes.total, gold.fill),
             ),
           ],
         ],
@@ -200,6 +225,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(_HeaderDelegate old) =>
       old.header.history != header.history ||
+      old.header.wishes.total != header.wishes.total ||
+      old.header.wishes.count != header.wishes.count ||
       old.header.currency != header.currency ||
       old.header.translations != header.translations ||
       old.colors != colors ||

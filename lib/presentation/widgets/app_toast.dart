@@ -7,8 +7,13 @@ import '../../core/theme/app_theme.dart';
 enum ToastVariant { info, success, error, warning }
 
 /// Floating rounded toast: neutral surface from the theme, semantic color
-/// only on the icon.
-void showAppToast(BuildContext context, String message, {ToastVariant variant = ToastVariant.info}) {
+/// only on the icon. [action] is a button at its end, such as "Undo".
+void showAppToast(
+  BuildContext context,
+  String message, {
+  ToastVariant variant = ToastVariant.info,
+  SnackBarAction? action,
+}) {
   final icon = switch (variant) {
     ToastVariant.info => LucideIcons.info300,
     ToastVariant.success => LucideIcons.checkCircle2300,
@@ -28,6 +33,9 @@ void showAppToast(BuildContext context, String message, {ToastVariant variant = 
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
+        action: action,
+        // One with an action stays until dismissed unless told otherwise.
+        persist: false,
         content: Row(
           children: [
             Icon(icon, size: 18, color: iconColor),

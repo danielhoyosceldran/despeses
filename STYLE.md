@@ -80,6 +80,22 @@ savings (`ahorro`) = slate, expense and refund = ink (`text`).
 `AppStripColors` holds the month strip's stretches on the hero: spent (white
 30%), savings (white 58%), left (`#D5F0E0`), over (`#FFB4A8`), empty (white 12%).
 
+### 1.3b Gold — `AppWishColors` (`context.wishColors`)
+
+What buying the previewed wishes would do. **Only** for that, and always added
+beside the real figure, which keeps its color. One set per ground:
+
+| Ground | Text | Fill |
+|---|---|---|
+| light | `#805B00` | `#DBA520` |
+| dark | `#F0C75E` | `#E3B341` |
+| `onForest` (Dashboard hero) | `#F7D272` | `#F0C04A` |
+| `onSkyLight` | `#6B4700` | `#DBA520` |
+| `onSkyDark` | `#F4CF70` | `#E3B341` |
+
+On any fill: `onFill` `#2B1D00`. A limit that would be passed is said in `over`
+(`AppStripColors.over` on the hero), not in gold.
+
 ### 1.4 Chart palette — `AppDataColors` (`context.dataColors`)
 
 | # | Light | Dark | |
@@ -232,6 +248,8 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`SearchField`** (`search_field.dart`) — the themed input fill, radius 16,
   min height 48, `search` icon 20 muted, `bodyMedium`, the themed focus ring;
   clear button: ghost `circleX` 18 muted.
+- **Budgets toggle** — `SegmentedButton` with `sm` side padding; names in one line,
+  shrunk to fit.
 - **Archive toggle** (Budgets) — ghost `archive` `TopBarCircleButton`, `accent`
   while the archived rows show; their title is `appSectionStyle`.
 - **Filter chips** (Transactions) — "This month" tonal green with a check when
@@ -244,7 +262,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
   height 56, 1px `divider` above, name `textMuted`, selection `labelLarge`
   (`textMuted` when "Any"), chevron 16 turning in `animFast`. Categories are
   compact `CheckboxListTile`s in `bodyMedium`, 24 per level.
-- **Entry field rows** (`FieldRow` and `TextFieldRow` inside `FieldRows`, the four
+- **Entry field rows** (`FieldRow` and `TextFieldRow` inside `FieldRows`, the five
   entry screens) — no card; min height 56, padding
   `sm`. Name in `bodyMedium` `textMuted`, value in `labelLarge` aligned to the
   end (2 lines, ellipsis), chevron 16 `textMuted`. Rows split by 1px `divider`
@@ -266,7 +284,18 @@ All use `colors.shadow` (pre-baked opacity per theme).
   target.
 - **`ThinProgressBar`** (`thin_progress_bar.dart`) — 6px tall, track
   `surfaceAlt`, solid `fillColor` (data color / `over` when over budget),
-  rounded-full.
+  rounded-full. The previewed wishes go on from the fill in the gold fill, 2px
+  apart, cut at the end of the track.
+- **Previewed wishes** — `WishPreviewLine`: amount 17 w700, the rest 14 w500, one
+  line shrunk to fit. Line under a `TargetRow` and "+X" in a `BreakdownRow`:
+  `bodySmall` w600. ✕ button: 56, the FAB's radius, flat gold fill, `x` 24.
+- **`WishRow`** — no box, padding `sm`, selected on `mutedFill(0.7)` radius 16.
+  Photo 72 radius 16, or a `gift` 24 `textMuted` on `surfaceAlt`. Title and price
+  `labelLarge` (price in gold while previewed), the rest `bodySmall`. `AppSwitch`
+  with the gold fill.
+- **Wish form** — photo 112 radius 24, price at 34; photo button on
+  `mutedFill(0.7)` in ink. Links: icon 18 `textMuted`, `labelLarge` address
+  without its scheme; the line under them `bodySmall`.
 - **Transaction row** (shared `ExpenseRow`, used by the dashboard, the
   transactions list and the analytics details) — no box; min height 60, padding
   `sm`, tint `mutedFill(0.7)` radius 16 when selected. Title `labelLarge`,
@@ -282,7 +311,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
   month is overspent. Caption `bodySmall`. Spent and Savings: 8px dot in their
   stretch's color, `bodySmall` label, `labelLarge` amount.
 - **`MonthStrip`** (`month_strip.dart`) — 8px tall, stretches radius 4, 3px
-  apart, flat `AppStripColors`.
+  apart, flat `AppStripColors`; the previewed wishes in the `onForest` gold.
 - **Budget preview** (Dashboard) — every bar in `accent`, or `over` when exceeded:
   no category colors there.
 - **`TargetRow`** (`target_row.dart`, Budgets and Goals) — no box, padding 8/12,
@@ -333,7 +362,7 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`PressableScale`** (`pressable_scale.dart`) — scale-on-press wrapper (0.95,
   120ms, easeOutCubic); wraps the FAB. Reacts to the raw touch, without waiting
   to know whether it is a tap.
-- **Day-group header** — `appSectionStyle` label + signed day total (14 tabular,
+- **Day-group header** — `appSectionStyle` label + optional signed day total (14 tabular,
   `textMuted`).
 
 ---
@@ -349,9 +378,9 @@ stay ink/neutral.
   More or less than before is never red or green: red is for exceeded limits.
 - **`MonthBars`** — flat bars, up to 64 high and 28 wide, radius 6. Month names in `labelSmall`, the selected one bold. No amount:
   3px high. In details, the category's color (`accent` for tags), the other
-  months 65 % faded into `bg`.
+  months 65 % faded into `bg`. Previewed wishes: a gold piece on top, 2px apart.
 - **`SplitBar`** — 8 high, outer radius 4, inner 2, 2px gaps, no part under 3px.
-  Categories in their own color, tags in `dataColors`.
+  Categories in their own color, tags in `dataColors`, previewed wishes in gold, last.
 - **Lines against the average** — `bodySmall` caption; name and amount in
   `labelLarge`.
 - **`BreakdownRow`** — padding 8; `labelLarge` name (1 line, ellipsis) over
@@ -451,6 +480,8 @@ tinted `accent`.
   `borderSoft`, `radiusPanel` 24, `AppShadows.card`.
 - **Month bars** (`MonthBars`) — rise once, the first time Analytics shows
   figures: 1000 ms, each bar 80 ms after the one before, easeOutExpo.
+- **Wishes' ✕** — scales (0.6→1) and fades in 200ms; changes side in 300ms
+  `easeOutCubic`. `light` haptic on tap. Instant with reduced motion.
 - **Motion tokens** (`AppDimens`): `animFast 200ms`, `animNormal 300ms`,
   `animCurve easeOutCubic`.
 

@@ -52,6 +52,17 @@ La fuente de verdad de las columnas es `lib/data/tables.dart`.
 | v10 | `profile.favorite_payment_method_id` (BL-024). Columna nueva, declarada en `columnsAddedInVersion`. |
 | v11 | Fechas contables como fecha/hora civil (BL-042). Sin columnas nuevas: paso de datos `_convertToCivilDates`. |
 | v12 | Tabla nueva `expense_refund_links` (BL-071): vínculo opcional reembolso ↔ gasto. Declarada en `tablesAddedInVersion`; los reembolsos existentes quedan sin asociar. |
+| v13 | Lista de deseos: tablas nuevas `wishes`, `wish_tags`, `wish_links` y `wish_photos`, declaradas en `tablesAddedInVersion`. |
+
+### Lista de deseos (v13)
+
+Un deseo no es un movimiento: ningún cálculo de gasto, presupuesto o análisis
+lee estas tablas. `wishes.previewed` guarda si se previsualiza y
+`wishes.bought_at` lo archiva. Borrar su categoría lo deja sin categoría;
+borrar el deseo se lleva sus etiquetas, enlaces y foto. La foto se guarda
+reducida (800 px como mucho, JPEG) dentro de la base, porque la copia de
+seguridad solo incluye este fichero, y en tabla propia para que las listas no
+la lean.
 
 ### Vínculos reembolso ↔ gasto (v12, BL-071)
 

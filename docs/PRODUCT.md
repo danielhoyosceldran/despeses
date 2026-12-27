@@ -26,9 +26,11 @@ Saber en qué se va el dinero cada mes sin tener que reconstruirlo. Ver [CUSTOME
 
 ## Capabilities and Constraints
 
-- **Áreas:** resumen del mes, movimientos con búsqueda y filtros, presupuestos y objetivos, análisis, recurrentes y catálogo (categorías, etiquetas, métodos de pago, eventos, proyectos).
+- **Áreas:** resumen del mes, movimientos con búsqueda y filtros, presupuestos, objetivos y lista de deseos, análisis, recurrentes y catálogo (categorías, etiquetas, métodos de pago, eventos, proyectos).
 - **No es un espejo del banco:** no muestra saldos reales ni patrimonio, y nada debe sugerirlo.
 - **El ahorro no es gasto:** se muestra siempre como cifra propia. Balance = ingresos − gastado − ahorro.
+- **Un deseo previsualizado es una hipótesis:** se ve en dorado junto a las cifras reales, que no cambian, y solo en el mes en curso.
+- **Sin conexión**, salvo al leer el enlace de un deseo o la foto de una web, y solo cuando el usuario lo pide.
 - **Moneda única**, de forma permanente.
 - **Cinco idiomas:** castellano, catalán, inglés, francés e italiano. Los textos deben caber en todos.
 - **Temas claro y oscuro**, según el sistema o elegidos en el perfil.
@@ -39,7 +41,7 @@ Saber en qué se va el dinero cada mes sin tener que reconstruirlo. Ver [CUSTOME
 
 - **Restricción visual pedida por Daniel:** simple, limpio, muy fluido y nada sobrecargado.
 - **Matices posteriores (2026-12-25):** acento verde bosque, y algún reflejo, degradado o brillo sobre esa base sencilla. Los **botones, planos**: la luz queda en la cabecera verde del mes.
-- **Color y carácter propio (decidido el 2026-12-25):** figuras abstractas nacidas del nombre (un «canut» es el tubito donde se guardaban monedas) y un color por sección. Aplicado a Mes, Presupuestos (miel) y pantallas vacías; previstos melocotón en Movimientos, azul en Análisis y lila en Gestión, cuando Daniel lo pida. Ni figuras en el alta ni en formularios, ni fotos.
+- **Color y carácter propio (decidido el 2026-12-25):** figuras abstractas nacidas del nombre (un «canut» es el tubito donde se guardaban monedas) y un color por sección. Aplicado a Mes, Presupuestos (miel) y pantallas vacías; previstos melocotón en Movimientos, azul en Análisis y lila en Gestión, cuando Daniel lo pida. Ni figuras en el alta ni en formularios, ni fotos, salvo las que el usuario pone a sus deseos (pedido el 2026-12-27).
 - **Descarga visual (pedida el 2026-12-26):** Mes y los gráficos de Análisis, sin figuras: ni tubo en la cabecera, ni pilas de monedas, ni marcas de categoría en sus listas. Aplicada también a Presupuestos: sin tubos ni marcas, una sola tinta por lista y previsión solo cuando avisa. Las figuras quedan solo en pantallas vacías.
 - **Referencias:** Trade Republic, Revolut y Airbnb. Inspiran; no se copian su marca, colores, logotipos ni pantallas.
 - **Rediseño completo (decidido el 2026-12-25):** se conservan funciones, contenido y reglas de la app. Hechos: tema común, Dashboard, alta de movimientos, Movimientos, Presupuestos, Análisis, Gestión y Ajustes ([STYLE.md](../STYLE.md)). El resto de pantallas hereda el tema y espera su propio rediseño.

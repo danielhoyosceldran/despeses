@@ -9,13 +9,16 @@ import '../../core/theme/app_theme.dart';
 /// Animates on the shared [AppDimens.animFast]/[AppDimens.animCurve] tokens and
 /// routes its tick through [HapticsService].
 class AppSwitch extends ConsumerWidget {
-  const AppSwitch({super.key, required this.value, required this.onChanged, this.semanticLabel});
+  const AppSwitch({super.key, required this.value, required this.onChanged, this.semanticLabel, this.onColor});
 
   final bool value;
   final ValueChanged<bool>? onChanged;
 
   /// Localized accessible name announced along with the on/off state.
   final String? semanticLabel;
+
+  /// Fill when on, instead of the accent.
+  final Color? onColor;
 
   static const double _width = 46;
   static const double _height = 28;
@@ -36,7 +39,7 @@ class AppSwitch extends ConsumerWidget {
 
     // Off is a solid gray, so the switch is still seen on a plain background.
     final trackColor =
-        value ? colors.accentFill : colors.textDisabled;
+        value ? onColor ?? colors.accentFill : colors.textDisabled;
     final thumbColor = value ? colors.onAccent : colors.surface;
 
     return Semantics(

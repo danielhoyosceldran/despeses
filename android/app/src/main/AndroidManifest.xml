@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only to read the page a wish links to, and its photo. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="canut"
         android:name="${applicationName}"

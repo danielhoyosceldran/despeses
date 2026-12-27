@@ -20,6 +20,9 @@ class TargetRow extends StatelessWidget {
     this.figureColor,
     this.note,
     this.noteColor,
+    this.previewRatio = 0,
+    this.previewNote,
+    this.previewNoteColor,
     this.selectionMode = false,
     this.selected = false,
   });
@@ -41,6 +44,12 @@ class TargetRow extends StatelessWidget {
   /// Optional line under the bar.
   final String? note;
   final Color? noteColor;
+
+  /// What the previewed wishes would add to the bar, and a line saying what
+  /// would be left then; gold unless [previewNoteColor] warns.
+  final double previewRatio;
+  final String? previewNote;
+  final Color? previewNoteColor;
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -73,10 +82,21 @@ class TargetRow extends StatelessWidget {
                   children: [
                     _texts(textTheme),
                     const SizedBox(height: AppSpacing.sm),
-                    ThinProgressBar(value: ratio, fillColor: barColor),
+                    ThinProgressBar(value: ratio, fillColor: barColor, preview: previewRatio),
                     if (note != null) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(note!, style: textTheme.bodySmall!.copyWith(color: noteColor, fontFeatures: tabular)),
+                    ],
+                    if (previewNote != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        previewNote!,
+                        style: textTheme.bodySmall!.copyWith(
+                          color: previewNoteColor ?? context.wishColors.text,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabular,
+                        ),
+                      ),
                     ],
                   ],
                 ),

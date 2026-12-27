@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
@@ -18,6 +20,8 @@ import '../../domain/repositories/recurring_repository.dart';
 import '../../domain/repositories/reference_data_cache.dart';
 import '../../domain/repositories/savings_goal_repository.dart';
 import '../../domain/repositories/tag_repository.dart';
+import '../../domain/links/link_reader.dart';
+import '../../domain/repositories/wish_repository.dart';
 import '../i18n/display_name.dart';
 import '../format/date.dart';
 import '../i18n/translations.dart';
@@ -75,6 +79,33 @@ final savingsGoalRepositoryProvider = Provider<SavingsGoalRepository>(
     ref.watch(categoryRepositoryProvider),
   ),
 );
+
+final wishRepositoryProvider = Provider<WishRepository>(
+  (ref) => WishRepository(ref.watch(databaseProvider)),
+);
+
+/// Every wish, the bought ones included, newest first.
+final wishesProvider = StreamProvider<List<WishEntry>>(
+  (ref) => ref.watch(wishRepositoryProvider).watchAll(),
+);
+
+/// The only thing in the app that goes online (see [LinkReader]).
+final linkReaderProvider = Provider<LinkReader>((ref) => LinkReader());
+
+final wishPhotoProvider = StreamProvider.autoDispose.family<Uint8List?, String>(
+  (ref, wishId) => ref.watch(wishRepositoryProvider).watchPhoto(wishId),
+);
+
+/// The wishes whose purchase is being previewed, or [WishPreview.none].
+final wishPreviewProvider = Provider<WishPreview>((ref) {
+  final wishes = ref.watch(wishesProvider).valueOrNull ?? const [];
+  if (!wishes.any((w) => w.isPreviewed)) return WishPreview.none;
+  return WishPreview.of(
+    wishes,
+    categories: ref.watch(categoriesListProvider).valueOrNull ?? const [],
+    currency: ref.watch(profileStreamProvider).valueOrNull?.currency ?? 'EUR',
+  );
+});
 
 /// Live count of pending recurring occurrences — drives the Dashboard banner
 /// and the Recurring screen badge, and refreshes as they're confirmed/skipped.
@@ -172,6 +203,13 @@ final categoriesListProvider = StreamProvider<List<Category>>(
 /// Category id → translated display name, rebuilt only when the category list
 /// or the language changes. List rows look labels up here in O(1) instead of
 /// scanning the category list and translating per row on every build (BL-060).
+final tagLabelsProvider = StreamProvider<Map<String, String>>((ref) async* {
+  final translations = await ref.watch(translationsProvider.future);
+  yield* ref.watch(tagRepositoryProvider).watchAll().map((tags) => {
+        for (final t in tags) t.id: displayNameFor(translations, name: t.name, isDefault: t.isDefault),
+      });
+});
+
 final categoryLabelsProvider = Provider<Map<String, String>>((ref) {
   final categories = ref.watch(categoriesListProvider).valueOrNull;
   final translations = ref.watch(translationsProvider).valueOrNull;

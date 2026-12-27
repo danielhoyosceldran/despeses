@@ -188,6 +188,21 @@ void main() {
     expect(stored.read<int>('date'), DateTime.utc(2026, 7, 1, 0, 30).millisecondsSinceEpoch ~/ 1000);
   });
 
+  test('v12 → v13 creates the wishlist, empty and usable', () async {
+    await writeDatabaseAt(12);
+
+    final db = AppDatabase(NativeDatabase(File(dbPath())), service);
+    addTearDown(db.close);
+    expect(await db.select(db.wishes).get(), isEmpty);
+    expect((await db.select(db.expenses).get()).single.id, 'e1');
+    await db.into(db.wishes).insert(WishesCompanion.insert(id: 'w', title: 'Lamp', currency: 'EUR'));
+    await db.into(db.wishPhotos).insert(WishPhotosCompanion.insert(wishId: 'w', bytes: Uint8List(3)));
+    await db.into(db.wishLinks).insert(WishLinksCompanion.insert(wishId: 'w', position: 0, url: 'https://a.example'));
+    await (db.delete(db.wishes)).go();
+    expect(await db.select(db.wishPhotos).get(), isEmpty);
+    expect(await db.select(db.wishLinks).get(), isEmpty);
+  });
+
   test('v11 → v12 creates expense_refund_links; existing refunds stay unlinked (BL-071)', () async {
     await writeDatabaseAt(11);
     final raw = sqlite3.open(dbPath());
