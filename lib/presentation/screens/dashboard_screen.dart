@@ -813,11 +813,17 @@ class _ActiveBudgets extends ConsumerStatefulWidget {
   ConsumerState<_ActiveBudgets> createState() => _ActiveBudgetsState();
 }
 
-class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> {
+class _ActiveBudgetsState extends ConsumerState<_ActiveBudgets> with AutomaticKeepAliveClientMixin {
   BudgetMonthProgress? _last;
+
+  /// Scrolled away, they are still there when scrolling back up, instead of
+  /// loading again and pushing the list down.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final month = DateTime(widget.month.year, widget.month.month);
     if (widget.active) {
       _last = ref.watch(budgetProgressProvider(month)).valueOrNull ?? _last;

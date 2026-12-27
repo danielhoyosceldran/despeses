@@ -193,7 +193,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   /// preselection is folded into the initial snapshot, so on its own it never
   /// counts as an unsaved change.
   Future<void> _preselectFavoritePaymentMethod() async {
-    final favoriteId = (await ref.read(profileRepositoryProvider).get()).favoritePaymentMethodId;
+    // Already loaded while the app runs: the form opens with it in place.
+    final profile = ref.read(profileStreamProvider).valueOrNull ?? await ref.read(profileRepositoryProvider).get();
+    final favoriteId = profile.favoritePaymentMethodId;
     if (favoriteId == null || !mounted || _paymentMethodId != null) return;
     final untouched = !_isDirty;
     setState(() => _paymentMethodId = favoriteId);
