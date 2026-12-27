@@ -242,9 +242,7 @@ class AppDatabase extends _$AppDatabase {
           //      earlier step.
         },
         beforeOpen: (details) async {
-          // One script, so opening costs a single round trip to the database
-          // isolate: every query of the first screen waits for it.
-          //
+          await customStatement('PRAGMA foreign_keys = ON');
           // Performance (BL-064). Per-connection settings, so no schema bump.
           // WAL: commits append to the -wal file instead of rewriting pages,
           // and reads (the watch streams) don't block writes. synchronous =
@@ -252,15 +250,12 @@ class AppDatabase extends _$AppDatabase {
           // the last commits can be lost on a power cut. Backups already
           // checkpoint the WAL before copying (BackupService.createBackup), and
           // auto-backups/restore carry the -wal/-shm sidecars.
-          //
+          await customStatement('PRAGMA journal_mode = WAL');
+          await customStatement('PRAGMA synchronous = NORMAL');
+          await customStatement('PRAGMA temp_store = MEMORY');
           // Indexes added after an install was created (IF NOT EXISTS: no-op
           // otherwise).
-          await customStatement('''
-PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
-PRAGMA temp_store = MEMORY;
-$_indexes''');
+          await _createIndexes(this);
         },
       );
 }
@@ -331,30 +326,30 @@ Future<void> _convertToCivilDates(AppDatabase db) async {
 /// the same statements serve onCreate, the dev rebuild and beforeOpen. All
 /// use IF NOT EXISTS, so adding one needs no schemaVersion bump: beforeOpen
 /// creates it on existing installs.
-const _indexes = '''
-CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);
-CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category_id);
-
--- Matches ExpenseRepository's total order (date, created_at, id), so the
--- paginated list reads it in index order with no temp B-tree sort and the
--- keyset cursor seeks straight to the next page (BL-065).
-CREATE INDEX IF NOT EXISTS idx_expenses_order ON expenses(date DESC, created_at DESC, id DESC);
-
--- Reverse lookup of refund links (an expense's refunds, BL-071); the primary
--- key already serves lookups by refund_id.
-CREATE INDEX IF NOT EXISTS idx_refund_links_expense ON expense_refund_links(expense_id);
-
--- The expense_tags primary key leads with expense_id, so lookups by tag
--- (tag filter, tag budgets/analytics) need their own index.
-CREATE INDEX IF NOT EXISTS idx_expense_tags_tag ON expense_tags(tag_id);
-
--- Filters and analytics by payment method, event and project.
-CREATE INDEX IF NOT EXISTS idx_expenses_payment ON expenses(payment_method_id);
-CREATE INDEX IF NOT EXISTS idx_expenses_event ON expenses(event_id);
-CREATE INDEX IF NOT EXISTS idx_expenses_project ON expenses(project_id);
-''';
-
-Future<void> _createIndexes(AppDatabase db) => db.customStatement(_indexes);
+Future<void> _createIndexes(AppDatabase db) async {
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date)');
+  await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category_id)');
+  // Matches ExpenseRepository's total order (date, created_at, id), so the
+  // paginated list reads it in index order with no temp B-tree sort and the
+  // keyset cursor seeks straight to the next page (BL-065).
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expenses_order '
+      'ON expenses(date DESC, created_at DESC, id DESC)');
+  // Reverse lookup of refund links (an expense's refunds, BL-071); the
+  // primary key already serves lookups by refund_id.
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_refund_links_expense '
+      'ON expense_refund_links(expense_id)');
+  // The expense_tags primary key leads with expense_id, so lookups by tag
+  // (tag filter, tag budgets/analytics) need their own index.
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expense_tags_tag '
+      'ON expense_tags(tag_id)');
+  // Filters and analytics by payment method, event and project.
+  await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_expenses_payment ON expenses(payment_method_id)');
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expenses_event ON expenses(event_id)');
+  await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_expenses_project ON expenses(project_id)');
+}
 
 /// Indexes on the recurring feature's hot paths (feature 3.13): the
 /// materializer scans active templates by `next_date`, and the pending inbox
