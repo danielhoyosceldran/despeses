@@ -96,12 +96,8 @@ Patrones ya aplicados; respétalos al tocar estas zonas.
 - **Fundidos sin capa offscreen.** Si el valor cambia en cada frame, usa el alfa
   del color (o `FadeTransition`) en vez de `Opacity`; las barras de progreso
   mueven pintura (`FractionalTranslation`), no relayout.
-- **Índices nuevos** en el script `_indexes` con `IF NOT EXISTS`: se ejecuta
-  también en `beforeOpen`, así que no hace falta subir `schemaVersion`.
-- **Abrir la base es un solo viaje.** Los ajustes y los índices van en un único
-  script (`beforeOpen`): todas las consultas de la primera pantalla lo esperan.
-- **El arranque es para el Dashboard.** Presupuestos y categorías se piden a la
-  vez que los movimientos, y la copia diaria espera 2 s.
+- **Índices nuevos** en `_createIndexes` con `IF NOT EXISTS`: se crean también
+  en `beforeOpen`, así que no hace falta subir `schemaVersion`.
 - **SQLite en WAL** con `synchronous = NORMAL` (`beforeOpen`). Cualquier copia
   del fichero de BD debe hacer antes `PRAGMA wal_checkpoint(TRUNCATE)` o copiar
   también los sidecars `-wal`/`-shm` (ver `BackupService`).
@@ -285,17 +281,18 @@ a 19 / 24 ms: con listas cortas no hay mejora demostrada.
 
 ### Arranque y pestañas ocultas (2026-12-27)
 
-Antes, en el S24 (10 arranques en frío, 9.507 movimientos): `am start -W` p50
-394 ms (379-449); de `main()` al primer frame, ya con los movimientos, p50
-131 ms (125-172). Unos 260 ms son de Android y del motor, fuera del código Dart.
+S24, 9.507 movimientos, versiones alternadas. «Interfaz» es la suma del tiempo de
+construcción de todos los frames de 10 guardados (`uiTotal`); dos pasadas.
 
-El «después» en el móvil está **pendiente**: se bloqueó durante la medición.
+| Change | Before | After | Verdict |
+|---|---|---|---|
+| Presupuestos y Movimientos ocultos no siguen las escrituras | Guardar con todas las pestañas visitadas: interfaz 172 / 166 ms, frame p50 5,9 / 6,8 ms | 62 / 63 ms, p50 1,8 / 1,8 ms: lo mismo que sin visitarlas | keep; lo vigila `budgets_screen_test.dart` (Presupuestos) |
+| Abrir la base con un solo script y soltar antes el primer frame (juntos) | 12 arranques: `am start -W` p50 443 ms; movimientos y presupuestos a los 165 ms de `main()` | 438 ms; movimientos a los 150 ms, presupuestos a los 175 ms | revert: el total no baja y los presupuestos entran después |
+| Pedir los presupuestos a la vez que los movimientos | Presupuestos a los 170 ms | 889 ms; causa sin investigar | revert |
+| Conservar los presupuestos del Dashboard al desplazar | 10 guardados con la lista desplazada: interfaz 59 / 60 ms, 20 frames | 304 / 321 ms, unos 250 frames: se animan barras que no se ven | revert |
+| Alta con el método favorito ya puesto | Interfaz al abrirla 8 veces: 1.254 / 1.259 ms | 1.226 / 1.293 ms | revert |
+| Retrasar la copia diaria al arrancar | — | Sin medir: la copia de pruebas no la tiene activada | revert |
 
-| Change | Evidencia | Estado |
-|---|---|---|
-| Abrir la base en un solo viaje | PC, JIT: 12 sentencias, p50 1,49 ms una a una y 0,15 ms juntas | keep; sin medir en el móvil |
-| Primer frame en cuanto hay textos, y temas creados una vez | Solo lectura del código | sin medir |
-| Pedir presupuestos y categorías con los movimientos | Solo lectura del código | sin medir |
-| Presupuestos y Movimientos ocultos no siguen las escrituras | `budgets_screen_test.dart` falla sin el cambio (solo Presupuestos) | keep; coste por guardado sin medir |
-| La copia diaria espera 2 s al arrancar | `auto_backup_card_test.dart` | keep; coste sin medir |
-| Conservar los presupuestos del Dashboard al desplazar | Solo lectura del código | sin medir |
+El arranque deja poco margen: de unos 440 ms, solo unos 165 son de código Dart, y
+el primer frame ya sale con los movimientos. Compara siempre versiones alternadas:
+las cifras absolutas cambian entre tandas con la frecuencia de la CPU.
