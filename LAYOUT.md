@@ -36,7 +36,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `SimplePickerContent` | Single-select, embedded. Title + ListView of ListTiles; tap selects. Optional: check on the current selection, leading clear row, message when there is nothing to pick. |
 | `TagPickerContent` | Grouped multi-select, embedded. Group label + Wrap of FilterChips per group. Confirmed via external "Next". |
 | `EntityListTile` | Catalog row: `EntityAvatar` (emoji or initial), name, optional line below, star or chevron; checkbox, edit pencil and drag handle while selecting. |
-| `HairlineListTile` | Settings row: leading icon, title, optional text below, trailing chevron (or a custom widget); optional divider. |
+| `HairlineListTile` | Settings row: leading icon, title, optional text below, trailing chevron (or a custom widget). |
 | `showEntityFormSheet` | `FormSheet` with Name, optional Icon (with a live avatar preview), optional "Favorite" switch and optional color swatches. |
 | `showEventProjectFormSheet` | `FormSheet` with Name, multiline Description, and Start and End date `FieldRow`s. |
 | `MonthPickerContent` | Month picker, embedded. Year stepper Row + 3-col grid of 12 months. |

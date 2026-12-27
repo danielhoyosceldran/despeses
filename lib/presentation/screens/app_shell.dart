@@ -29,8 +29,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 
   /// The copy keeps the database busy, so at launch it waits for the first
   /// screen to have its data.
-  static const _launchBackupDelay = Duration(seconds: 5);
-  Timer? _launchBackup;
+  static const _launchBackupDelay = Duration(seconds: 2);
+  late final Timer _launchBackup;
 
   @override
   void initState() {
@@ -46,7 +46,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    _launchBackup?.cancel();
+    _launchBackup.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -60,7 +60,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // 3.13).
     if (state == AppLifecycleState.resumed) {
       _materializeDue();
-      _autoBackup();
+      if (!_launchBackup.isActive) _autoBackup();
     }
   }
 
