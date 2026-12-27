@@ -517,12 +517,6 @@ class _MonthPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (active) {
-      // Asked for along with the transactions, not once they are listed: the
-      // budgets push the list down and the categories name its rows.
-      ref.listen(budgetProgressProvider(DateTime(month.year, month.month)), (_, _) {});
-      ref.listen(categoriesListProvider, (_, _) {});
-    }
     final wishes = ref.watch(wishPreviewProvider).inMonth(month);
     final metrics = _HeroMetrics.of(context, withWishes: !wishes.isEmpty);
     Widget hero(_Totals? totals) => SliverPersistentHeader(
