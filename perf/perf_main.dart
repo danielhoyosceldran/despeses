@@ -59,7 +59,8 @@ Future<void> main() async {
 }
 
 /// From `main()` to the first frame on screen, and to the first one that shows
-/// the Dashboard's transactions, and its budgets above them. Only means something once the data is seeded.
+/// the Dashboard's transactions, and its budgets above them. Only means
+/// something once the data is seeded.
 void _measureStartup(Stopwatch launch) {
   final binding = WidgetsBinding.instance;
   int? firstFrame;
