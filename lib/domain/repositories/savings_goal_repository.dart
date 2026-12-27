@@ -155,19 +155,33 @@ class SavingsGoalRepository {
   /// Cumulative `ahorro` saved under the goal's category (+ descendants), in the
   /// goal's currency, from the day the goal was created: savings recorded
   /// before it existed don't count toward it (a new goal starts empty).
-  Future<int> calculateSaved(SavingsGoal goal) async {
+  Future<int> calculateSaved(SavingsGoal goal) async => sumOfType(await movementsOf(goal), 'ahorro');
+
+  /// The transactions [calculateSaved] adds up, newest first.
+  Future<List<Expense>> movementsOf(SavingsGoal goal) async {
     final ids = {goal.categoryId, ...await _categories.descendantIds(goal.categoryId)};
     final created = goal.createdAt;
     final from = DateTime(created.year, created.month, created.day);
-    final rows = await (_db.select(_db.expenses)
+    return (_db.select(_db.expenses)
           ..where((e) => e.currency.equals(goal.currency))
           ..where((e) => e.date.isBiggerOrEqualValue(from))
           // Scheduled (future-dated) rows don't count until their day.
           ..where((e) => e.date.isSmallerThanValue(scheduledFrom()))
           ..where((e) => e.type.equals('ahorro'))
-          ..where((e) => e.categoryId.isIn(ids)))
+          ..where((e) => e.categoryId.isIn(ids))
+          ..orderBy([(e) => OrderingTerm.desc(e.date), (e) => OrderingTerm.desc(e.createdAt)]))
         .get();
-    return sumOfType(rows, 'ahorro');
+  }
+
+  /// A goal with the transactions it tracks, live. Null once it is gone.
+  Stream<(SavingsGoal, List<Expense>)?> watchMovements(String id) {
+    return _db
+        .customSelect('SELECT 1 AS goal_movements', readsFrom: {_db.savingsGoals, _db.expenses, _db.categories})
+        .watch()
+        .asyncMap((_) async {
+      final goal = await byId(id);
+      return goal == null ? null : (goal, await movementsOf(goal));
+    });
   }
 
   /// Full progress for a goal, including deadline pace when set. [now] is

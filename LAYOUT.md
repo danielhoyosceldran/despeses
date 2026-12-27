@@ -42,7 +42,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `MonthPickerContent` | Month picker, embedded. Year stepper Row + 3-col grid of 12 months. |
 | `AppCard` | Rounded surface container, configurable padding/margin. |
 | `SearchField` | Search text field: leading search icon, hint, trailing clear button when non-empty. Used by Transactions and Budgets. |
-| `TargetRow` | Amount moving toward a target. Line 1: name + leading figure; line 2: detail + what the figure is; then `ThinProgressBar`, an optional note and an optional line with what the previewed wishes would leave. Leading Checkbox in selection mode. Used for budgets and goals. |
+| `TargetRow` | Amount moving toward a target. Line 1: name + leading figure; line 2: detail + what the figure is; then `ThinProgressBar`, an optional note and an optional line with what the previewed wishes would leave. A pencil at the end, beside the name, opens the editor; the rest of the row opens what is behind the figure. In selection mode, a leading Checkbox and no pencil. Used for budgets and goals. |
 | `ThinProgressBar` | Thin horizontal progress bar (track + fill, and optionally what the previewed wishes would add after it, up to the end of the track). Budget progress. |
 | `WishRow` | A wish: photo (or a gift in its place), title (up to 2 lines), category and tags, price or "No price", and the switch that previews it (disabled without a price; none on bought wishes). Leading Checkbox instead of the switch in selection mode. |
 | `WishPreviewLine` | "X with N wishes": what a figure would become with the previewed wishes. |
@@ -83,7 +83,8 @@ Three collections behind a `SegmentedButton` toggle (Budgets | Goals | Wishes).
   3. The rows: `TargetRow`s, text and bar only, for budgets and goals; `WishRow`s for wishes, newest first:
   - **Budgets**: figure = what is left ("left"), what was exceeded ("over") or, once expired, what was not used ("unspent"); detail = "spent of limit"; note = projected spend at the end of the month or period, only as a warning: an active budget still within its limit that will pass it at this pace; while a previewed wish counts in an active budget (by its category, one above it, or a tag), its share of the bar and a line saying what would be left, or by how much it would be exceeded.
   - **Goals**: figure = what is missing ("to go") or, once reached, the amount saved ("reached"); detail = "saved of target"; note = "save X/month" when a deadline is set.
-  - All: `EmptyState`, a different one when the search matches nothing; `ErrorRetry` when loading fails; tap = edit/toggle; long-press = select.
+  - Tapping a budget or a goal opens the transactions it tracks (budget and goal details, under Analytics), over this tab: back returns to the list. Its pencil opens the editor. Tapping a wish edits it.
+  - All: `EmptyState`, a different one when the search matches nothing; `ErrorRetry` when loading fails; long-press = select, and then tap = toggle.
 
 ### Analytics (`analytics_screen.dart` + `analytics/analytics_sections.dart`)
 Sectioned screen navigated by a section FAB.
@@ -101,6 +102,8 @@ Sectioned screen navigated by a section FAB.
   - **Category detail** (`CategoryDetailScreen`, any depth): the path from the root above the summary when it is a subcategory; breakdown = "Subcategories" as `BreakdownRow`s, only when it has subcategories with spend; tapping one pushes another category detail. Transactions = the whole subtree's expenses of the month.
   - **Tag detail** (`TagDetailScreen`): breakdown = "By category" as `BreakdownRow`s (expense-type spend per category, uncategorized grouped apart; not tappable). Transactions = every transaction carrying the tag that month.
   - **Event detail** (`EventDetailScreen`, in `analytics_sections.dart`): `DetailSummary` (total cost without savings, cost per day, savings if any) + out-of-range notice when needed + "Spend timeline" (`SpendTimeline`) + "Transactions" with `TransactionsByDay` of all the event's transactions.
+  - **Budget detail** (`BudgetDetailScreen`, in `tracked_detail.dart`; opened from the Budgets tab): pencil to the editor in the top bar. `DetailSummary` (spent, "Spent · month" or the months of a range, "Limit of X, Y left/over/unspent") + `ThinProgressBar` + "Month by month" (monthly budgets only) + "By category" (only with several; not tappable) + "Transactions": exactly those the budget's figure adds up, refunds included when they count. In months before a monthly budget existed there is no limit nor bar. Live.
+  - **Goal detail** (`GoalDetailScreen`, same file and origin): pencil to the editor in the top bar. `DetailSummary` (saved, "Saved since date", "Target of X, Y to go/reached") + `ThinProgressBar` + "By category" (only with several) + "Transactions": the savings that count, since the goal was created. Live.
 - **Shared chart widgets** live in `widgets/charts/` (`month_bars.dart`: `MonthBars`, one bar per month; `split_bar.dart`: `SplitBar`, a whole cut into its parts, without touch; `breakdown_row.dart`: `BreakdownRow`; `spend_timeline.dart`: `SpendTimeline`, running total by date with the first and last dates below and a readout on touch; `analytics_widgets.dart`: `StatInfoButton`).
 - **Info button** (`StatInfoButton`): small "i" beside a section's title or an event's total. Tap opens a bottom sheet (`showStatInfoSheet`, drag handle, `isScrollControlled`) with a plain-language explanation and an optional example widget.
 

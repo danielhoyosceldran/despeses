@@ -188,6 +188,9 @@
     "pending_many": "{{count}} pendents de confirmar"
   },
   "goals": {
+    "detail_left": "Meta de {{total}}, falten {{amount}}",
+    "detail_reached": "Meta de {{total}}, aconseguida",
+    "saved_since": "Estalviat des del {{date}}",
     "new": "Nou objectiu",
     "edit": "Edita objectiu",
     "target": "Meta",
@@ -273,6 +276,9 @@
     "undo": "Desfés"
   },
   "budgets": {
+    "detail_left": "Límit de {{total}}, queden {{amount}}",
+    "detail_over": "Límit de {{total}}, {{amount}} de més",
+    "detail_unspent": "Límit de {{total}}, {{amount}} sense gastar",
     "new": "Nou pressupost",
     "edit": "Editar pressupost",
     "tab_budgets": "Pressupostos",
@@ -525,6 +531,8 @@
     "toast": "Torna a prémer enrere per sortir"
   },
   "a11y": {
+    "edit_named": "Edita {{name}}",
+    "view_transactions": "Mostra els moviments",
     "filter": "Filtre",
     "settings": "Ajustos",
     "clear_selection": "Desselecciona",

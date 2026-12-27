@@ -34,7 +34,7 @@ String transactionCountLabel(Translations? t, int count) {
 }
 
 /// Localized "month year" label, first letter capitalized.
-String _monthTitle(DateTime month) {
+String monthTitle(DateTime month) {
   final s = cachedDateFormat(DateFormat.YEAR_MONTH, locale: dateLocale).format(month);
   return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
@@ -77,7 +77,7 @@ class DetailSummary extends StatelessWidget {
     final colors = context.appColors;
     final muted = Theme.of(context).textTheme.bodySmall!;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, 0, AppSpacing.sm),
+      padding: EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, info == null ? AppSpacing.sm : 0, AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -121,7 +121,7 @@ String _countAndAverage(Translations? t, int count, int? averageCents, String cu
     ].join(' · ');
 
 String _spentInMonth(Translations? t, DateTime month) =>
-    '${t?.t('analytics.spent_label') ?? 'Spent'} · ${_monthTitle(month)}';
+    '${t?.t('analytics.spent_label') ?? 'Spent'} · ${monthTitle(month)}';
 
 /// Title of a stretch of an analytics page, with an optional [trailing] figure
 /// or an info button explaining what follows.
@@ -152,8 +152,9 @@ class DetailSectionHeader extends StatelessWidget {
 }
 
 /// The months around the one of a detail, in [color], with their [average].
-class _MonthByMonth extends StatelessWidget {
-  const _MonthByMonth({
+class MonthByMonth extends StatelessWidget {
+  const MonthByMonth({
+    super.key,
     required this.totals,
     required this.average,
     required this.month,
@@ -233,12 +234,17 @@ class TransactionsByDay extends ConsumerWidget {
   }
 }
 
-Widget detailScaffold({required String title, required Widget body}) => Scaffold(
+Widget detailScaffold({required String title, required Widget body, List<Widget> actions = const []}) => Scaffold(
       body: Column(
         children: [
           Builder(
             builder: (context) =>
-                AppTopBar(title: title, onBack: () => Navigator.of(context).maybePop(), showSettings: false),
+                AppTopBar(
+              title: title,
+              onBack: () => Navigator.of(context).maybePop(),
+              actions: actions,
+              showSettings: false,
+            ),
           ),
           Expanded(child: body),
         ],
@@ -328,7 +334,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
               _countAndAverage(t, expenses.length, expenses.isEmpty ? null : (total / expenses.length).round(), currency),
             ],
           ),
-          _MonthByMonth(
+          MonthByMonth(
             totals: [for (final m in history.months) (m, history.categoriesIn(m, ids))],
             average: history.monthlyAverageOf(ids),
             month: month,
@@ -430,7 +436,7 @@ class _TagDetailScreenState extends ConsumerState<TagDetailScreen> {
                   translations: t,
                 ),
                 if (totals != null)
-                  _MonthByMonth(
+                  MonthByMonth(
                     totals: totals,
                     average: history?.monthlyAverage(totals),
                     month: month,

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/database.dart';
+import 'analytics/analytics_history.dart' show monthBlock;
 import 'analytics/analytics_math.dart';
 import 'analytics/analytics_query.dart';
 import 'category_repository.dart';
@@ -24,6 +25,36 @@ class BudgetMonthProgress {
 
   final List<Budget> budgets;
   final Map<String, int> spent;
+}
+
+/// The transactions behind a budget's spent figure (see
+/// [BudgetRepository.watchMovements]).
+class BudgetMovements {
+  const BudgetMovements({
+    required this.budget,
+    required this.period,
+    required this.active,
+    required this.expenses,
+    required this.monthTotals,
+  });
+
+  final Budget budget;
+
+  /// Half-open `[start, end)`.
+  final (DateTime, DateTime) period;
+
+  /// Whether the budget covers the month asked for: a monthly one didn't exist
+  /// before the month it was created in.
+  final bool active;
+
+  /// Those of [period], newest first.
+  final List<Expense> expenses;
+
+  /// Spent in each month around the one asked for; empty for `range` budgets,
+  /// which are a single period.
+  final List<(DateTime, int)> monthTotals;
+
+  int get spent => expenseOutflow(expenses);
 }
 
 class BudgetRepository {
@@ -269,6 +300,68 @@ class BudgetRepository {
         }
       }, onError: controller.addError, onDone: controller.close);
       controller.onCancel = sub.cancel;
+    });
+  }
+
+  /// The transactions [progressFor] adds up for [budget], dated in
+  /// `[from, before)`, newest first.
+  Future<List<Expense>> movementsOf(Budget budget, {required DateTime from, required DateTime before}) async {
+    final query = _db.select(_db.expenses)
+      ..where((e) => e.currency.equals(budget.currency))
+      ..where((e) => e.date.isBiggerOrEqualValue(from))
+      ..where((e) => e.date.isSmallerThanValue(before))
+      // Scheduled (future-dated) rows don't count until their day.
+      ..where((e) => e.date.isSmallerThanValue(scheduledFrom()))
+      ..where((e) => e.type.isIn(spendTypes))
+      ..orderBy([(e) => OrderingTerm.desc(e.date), (e) => OrderingTerm.desc(e.createdAt)]);
+    if (budget.categoryId case final categoryId?) {
+      final ids = {categoryId, ...await _categories.descendantIds(categoryId)};
+      query.where((e) => e.categoryId.isIn(ids));
+    } else if (budget.projectId case final projectId?) {
+      query.where((e) => e.projectId.equals(projectId));
+    } else if (budget.eventId case final eventId?) {
+      query.where((e) => e.eventId.equals(eventId));
+    } else {
+      final tagged = _db.selectOnly(_db.expenseTags)
+        ..addColumns([_db.expenseTags.expenseId])
+        ..where(_db.expenseTags.tagId.equals(budget.tagId!));
+      query.where((e) => e.id.isInQuery(tagged));
+    }
+    return query.get();
+  }
+
+  /// A budget with the transactions it tracks, live. [month] picks the period
+  /// of a `monthly` budget. Null once the budget is gone.
+  Stream<BudgetMovements?> watchMovements(String id, DateTime month) {
+    return _db
+        // Its own text: drift shares one stream, tables included, between
+        // queries with the same SQL.
+        .customSelect(
+          'SELECT 1 AS budget_movements',
+          readsFrom: {_db.budgets, _db.expenses, _db.expenseTags, _db.categories},
+        )
+        .watch()
+        .asyncMap((_) async {
+      final budget = await (_db.select(_db.budgets)..where((b) => b.id.equals(id))).getSingleOrNull();
+      if (budget == null) return null;
+      final (start, end) = _periodBounds(budget, month);
+      final months = budget.budgetType == 'monthly' ? monthBlock(start) : const <DateTime>[];
+      final loaded = await movementsOf(
+        budget,
+        from: months.isEmpty ? start : months.first,
+        before: months.isEmpty ? end : DateTime(months.last.year, months.last.month + 1),
+      );
+      List<Expense> within(DateTime from, DateTime before) =>
+          [for (final e in loaded) if (!e.date.isBefore(from) && e.date.isBefore(before)) e];
+      return BudgetMovements(
+        budget: budget,
+        period: (start, end),
+        active: budget.budgetType == 'range' || isActiveForMonth(budget, monthKeyOf(start)),
+        expenses: within(start, end),
+        monthTotals: [
+          for (final m in months) (m, expenseOutflow(within(m, DateTime(m.year, m.month + 1)))),
+        ],
+      );
     });
   }
 

@@ -179,6 +179,17 @@ final goalProgressProvider =
   return ref.watch(savingsGoalRepositoryProvider).watchProgress();
 });
 
+/// A budget and the transactions it tracks in a month, live.
+final budgetMovementsProvider =
+    StreamProvider.autoDispose.family<BudgetMovements?, ({String id, DateTime month})>(
+  (ref, a) => ref.watch(budgetRepositoryProvider).watchMovements(a.id, a.month),
+);
+
+/// A goal and the savings it tracks, live.
+final goalMovementsProvider = StreamProvider.autoDispose.family<(SavingsGoal, List<Expense>)?, String>(
+  (ref, id) => ref.watch(savingsGoalRepositoryProvider).watchMovements(id),
+);
+
 final referenceDataCacheProvider = Provider<ReferenceDataCache>((ref) {
   final cache = ReferenceDataCache(
     categories: ref.watch(categoryRepositoryProvider),

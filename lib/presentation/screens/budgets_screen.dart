@@ -23,6 +23,7 @@ import '../widgets/section_surface.dart';
 import '../widgets/target_row.dart';
 import '../widgets/wish_preview.dart';
 import '../widgets/wish_row.dart';
+import 'analytics/tracked_detail.dart';
 import 'budget_entry/budget_entry_screen.dart';
 import 'goal_entry/goal_entry_screen.dart';
 import 'wish_entry/wish_entry_screen.dart';
@@ -389,7 +390,10 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           selectionMode: _selectionMode,
           selected: _selectedIds.contains(budget.id),
           onLongPress: () => _toggleSelection(budget.id),
-          onTap: () => _selectionMode ? _toggleSelection(budget.id) : _openBudgetEntry(budget),
+          onTap: () => _selectionMode ? _toggleSelection(budget.id) : BudgetDetailScreen.push(context, budget),
+          tapHint: tr('a11y.view_transactions'),
+          onEdit: () => _openBudgetEntry(budget),
+          editLabel: tr('a11y.edit_named').replaceAll('{{name}}', budget.name),
         );
       },
     );
@@ -447,7 +451,10 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           selectionMode: _selectionMode,
           selected: _selectedIds.contains(goal.id),
           onLongPress: () => _toggleSelection(goal.id),
-          onTap: () => _selectionMode ? _toggleSelection(goal.id) : _openGoalEntry(goal),
+          onTap: () => _selectionMode ? _toggleSelection(goal.id) : GoalDetailScreen.push(context, goal),
+          tapHint: tr('a11y.view_transactions'),
+          onEdit: () => _openGoalEntry(goal),
+          editLabel: tr('a11y.edit_named').replaceAll('{{name}}', goal.name),
         );
       },
     );

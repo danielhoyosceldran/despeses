@@ -318,7 +318,9 @@ All use `colors.shadow` (pre-baked opacity per theme).
   detail, caption and note `bodySmall`, all money tabular. One bar color
   per list, no category colors: `accent` for budgets, `savings` for goals. Bar,
   figure and caption turn `over` when a budget is exceeded; its projection note is
-  always `over`. Figure and caption turn `savings` once a goal is reached.
+  always `over`. Figure and caption turn `savings` once a goal is reached. Pencil:
+  `IconButton`, `pencil` 20 in a 48 target, level with the name; no right padding
+  then.
 - **`SectionSurface`** — flat section color, bottom corners `radiusHero` 28 at
   its end. Budgets summary on it: `appDisplay` 34, caption `bodySmall`.
 - **Canut figures** (`canut_art.dart`, images in `assets/figures/`) — 3D renders
@@ -389,7 +391,9 @@ stay ink/neutral.
   hairline `border` baseline, `labelSmall` dates. Touch readout on `surfaceAlt`:
   `labelLarge` amount, `bodySmall` date.
 - **`DetailSummary`** — `appDisplay` 34 total over an `appHeaderStyle` label and
-  `bodySmall` lines; savings line in the `savings` color.
+  `bodySmall` lines; savings line in the `savings` color. Budget and goal details
+  add a `ThinProgressBar` under it, colored as in their `TargetRow`; their
+  `MonthBars` in `accent`.
 - **`DetailSectionHeader`** — `titleLarge`, min height 48, trailing count in
   `appHeaderStyle`.
 - **Section menu** — rows 56 high, icon 20; current one in ink `labelLarge` with
@@ -431,7 +435,7 @@ tinted `accent`.
   64px) for a light preview of the pull.
 - **Edit entry route** (`bottomUpRoute`) — full vertical slide (y 1→0), in
   320ms `easeOutCubic` / out 260ms `easeInCubic`; dismisses back down. Used when
-  editing an existing expense/budget (tapping a list row).
+  editing an existing item (tapping its row, or its pencil on budgets and goals).
 - **Interactive add sheet** (`DragUpAction`, shown via an `OverlayEntry` — not a
   pushed route, because pushing mid-drag cancels the gesture) — the add FAB is
   the motor. FAB and sheet derive from **one value**, the open fraction, and

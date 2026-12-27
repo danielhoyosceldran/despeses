@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/app_theme.dart';
 import 'thin_progress_bar.dart';
 
 /// Row of an amount moving toward a target (a budget's limit, a goal's sum),
 /// without a box: name and the figure that matters now, what it stands for
-/// under each, then the progress bar.
+/// under each, then the progress bar. The row opens what is behind the figure;
+/// a pencil at its end, the editor.
 class TargetRow extends StatelessWidget {
   const TargetRow({
     super.key,
@@ -16,6 +19,9 @@ class TargetRow extends StatelessWidget {
     required this.ratio,
     required this.barColor,
     this.onTap,
+    this.tapHint,
+    this.onEdit,
+    this.editLabel,
     this.onLongPress,
     this.figureColor,
     this.note,
@@ -52,6 +58,13 @@ class TargetRow extends StatelessWidget {
   final Color? previewNoteColor;
 
   final VoidCallback? onTap;
+
+  /// What [onTap] does, for screen readers.
+  final String? tapHint;
+
+  /// Adds the pencil, named [editLabel]. Hidden in selection mode.
+  final VoidCallback? onEdit;
+  final String? editLabel;
   final VoidCallback? onLongPress;
   final bool selectionMode;
   final bool selected;
@@ -61,16 +74,27 @@ class TargetRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     const tabular = [FontFeature.tabularFigures()];
     final radius = BorderRadius.circular(AppDimens.radiusCard);
+    final editable = onEdit != null && !selectionMode;
     return Material(
       color: selected ? context.appColors.mutedFill(0.7) : Colors.transparent,
       borderRadius: radius,
-      child: InkWell(
+      child: Semantics(
+        onTapHint: selectionMode ? null : tapHint,
+        child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         borderRadius: radius,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.smMd),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.smMd,
+            // The button brings its own air.
+            editable ? 0 : AppSpacing.sm,
+            AppSpacing.smMd,
+          ),
           child: Row(
+            // The pencil stays by the name, however many lines go below.
+            crossAxisAlignment: editable ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               if (selectionMode) ...[
                 Checkbox(value: selected, onChanged: (_) => onTap?.call()),
@@ -101,9 +125,16 @@ class TargetRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (editable)
+                IconButton(
+                  onPressed: onEdit,
+                  tooltip: editLabel,
+                  icon: const Icon(LucideIcons.pencil300, size: 20),
+                ),
             ],
           ),
         ),
+      ),
       ),
     );
   }

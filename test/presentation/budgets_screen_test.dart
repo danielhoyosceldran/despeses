@@ -7,7 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:despeses/core/providers/app_providers.dart';
 import 'package:despeses/data/database.dart';
 import 'package:despeses/main.dart';
+import 'package:despeses/presentation/screens/analytics/tracked_detail.dart';
+import 'package:despeses/presentation/screens/budget_entry/budget_entry_screen.dart';
 import 'package:despeses/presentation/screens/budgets_screen.dart';
+import 'package:despeses/presentation/screens/goal_entry/goal_entry_screen.dart';
+import 'package:despeses/presentation/widgets/expense_row.dart';
 
 void main() {
   late AppDatabase db;
@@ -161,5 +165,74 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a row opens the transactions it tracks, and its pencil the editor', (tester) async {
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        id: 'b', name: 'Groceries', categoryId: Value(food), amount: 10000, currency: 'EUR', budgetType: 'monthly'));
+    await db.into(db.savingsGoals).insert(SavingsGoalsCompanion.insert(
+        id: 'g', name: 'Japan', categoryId: savings, targetAmount: 100000, currency: 'EUR'));
+    await add('e1', 'expense', 4000, food);
+    await add('s1', 'ahorro', 25000, savings);
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db)],
+      child: const DespesesApp(),
+    ));
+    await settle(tester);
+    await tester.tap(find.text('Budgets').last);
+    await settle(tester);
+    Finder inside(Type screen, Finder what) => find.descendant(of: find.byType(screen), matching: what);
+
+    await tester.tap(find.byTooltip('Edit Groceries'));
+    await settle(tester);
+    expect(find.byType(BudgetEntryScreen), findsOneWidget);
+    expect(find.byType(BudgetDetailScreen), findsNothing);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    await tester.tap(find.text('Groceries'));
+    await settle(tester);
+    expect(inside(BudgetDetailScreen, find.byType(ExpenseRow)), findsOneWidget);
+    expect(inside(BudgetDetailScreen, find.text('Limit of €100.00, €60.00 left')), findsOneWidget);
+
+    // It follows what is written, and leads to the editor too.
+    await add('e2', 'expense', 8000, food);
+    await settle(tester);
+    expect(inside(BudgetDetailScreen, find.text('Limit of €100.00, €20.00 over')), findsOneWidget);
+    await tester.tap(inside(BudgetDetailScreen, find.byTooltip('Edit Groceries')));
+    await settle(tester);
+    expect(find.byType(BudgetEntryScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(BudgetDetailScreen), findsNothing);
+
+    await tester.tap(inside(BudgetsScreen, find.text('Goals')));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Edit Japan'));
+    await settle(tester);
+    expect(find.byType(GoalEntryScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.tap(find.text('Japan'));
+    await settle(tester);
+    expect(inside(GoalDetailScreen, find.byType(ExpenseRow)), findsOneWidget);
+    expect(inside(GoalDetailScreen, find.text('Target of €1,000.00, €750.00 to go')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    // Selecting, a tap only selects.
+    await tester.longPress(find.text('Japan'));
+    await settle(tester);
+    expect(find.byTooltip('Edit Japan'), findsNothing);
+    await tester.tap(find.text('Japan'));
+    await settle(tester);
+    expect(find.byType(GoalDetailScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 11));
   });
 }

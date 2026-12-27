@@ -184,4 +184,63 @@ void main() {
     expect(budgets.isActiveForMonth(budget, '2026-03'), isTrue);
     expect(budgets.isActiveForMonth(budget, '2026-04'), isFalse);
   });
+
+  test('the movements of a budget add up to its spent figure, whatever it tracks', () async {
+    final root = (await categories.listAll()).firstWhere((c) => c.type == 'expense');
+    final child = await categories.create(name: 'sub', parentId: root.id);
+    await db.into(db.tagGroups).insert(TagGroupsCompanion.insert(id: 'tg', name: 'Group'));
+    await db.into(db.tags).insert(TagsCompanion.insert(id: 't', name: 'Tag', tagGroupId: 'tg'));
+    await db.into(db.events).insert(EventsCompanion.insert(id: 'ev', name: 'Trip'));
+    await db.into(db.projects).insert(ProjectsCompanion.insert(id: 'pr', name: 'House'));
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month);
+    final before = DateTime(now.year, now.month - 1, 10);
+
+    Future<void> addAll(int amount, String type, DateTime date, {bool tracked = true}) async {
+      final id = await addExpense(amount: amount, type: type, date: date, categoryId: tracked ? child : null);
+      if (!tracked) return;
+      await (db.update(db.expenses)..where((e) => e.id.equals(id)))
+          .write(const ExpensesCompanion(eventId: Value('ev'), projectId: Value('pr')));
+      await db.into(db.expenseTags).insert(ExpenseTagsCompanion.insert(expenseId: id, tagId: 't'));
+    }
+
+    await addAll(1000, 'expense', month);
+    await addAll(300, 'refund', month);
+    await addAll(5000, 'income', month);
+    await addAll(400, 'ahorro', month);
+    await addAll(70, 'expense', before);
+    await addAll(9999, 'expense', DateTime(now.year, now.month, now.day + 1));
+    await addAll(8888, 'expense', month, tracked: false);
+
+    for (final type in ['monthly', 'range']) {
+      for (final (category, tag, project, event) in [
+        (root.id, null, null, null),
+        (null, 't', null, null),
+        (null, null, 'pr', null),
+        (null, null, null, 'ev'),
+      ]) {
+        final id = await budgets.create(
+          name: type,
+          categoryId: category,
+          tagId: tag,
+          projectId: project,
+          eventId: event,
+          amountCents: 5000,
+          currency: 'EUR',
+          budgetType: type,
+          startsMonth: monthKeyOf(before),
+          endsMonth: monthKeyOf(now),
+        );
+        final data = (await budgets.watchMovements(id, month).first)!;
+        final spent = await budgets.progressFor([data.budget], inMonth: month);
+        expect(data.spent, spent[id]);
+        expect(data.spent, type == 'monthly' ? 700 : 770);
+        expect(data.expenses, hasLength(type == 'monthly' ? 2 : 3));
+        expect(data.monthTotals.length, type == 'monthly' ? 6 : 0);
+        if (type == 'monthly') expect(data.monthTotals.last, (month, 700));
+        if (type == 'monthly') expect(data.monthTotals[4].$2, 70);
+      }
+    }
+    expect(await budgets.watchMovements('gone', month).first, isNull);
+  });
 }

@@ -188,6 +188,9 @@
     "pending_many": "{{count}} à confirmer"
   },
   "goals": {
+    "detail_left": "Objectif de {{total}}, il manque {{amount}}",
+    "detail_reached": "Objectif de {{total}}, atteint",
+    "saved_since": "Épargné depuis le {{date}}",
     "new": "Nouvel objectif",
     "edit": "Modifier l'objectif",
     "target": "Objectif",
@@ -273,6 +276,9 @@
     "undo": "Annuler"
   },
   "budgets": {
+    "detail_left": "Limite de {{total}}, il reste {{amount}}",
+    "detail_over": "Limite de {{total}}, {{amount}} en trop",
+    "detail_unspent": "Limite de {{total}}, {{amount}} non dépensés",
     "new": "Nouveau budget",
     "edit": "Modifier le budget",
     "tab_budgets": "Budgets",
@@ -525,6 +531,8 @@
     "toast": "Appuyez à nouveau pour quitter"
   },
   "a11y": {
+    "edit_named": "Modifier {{name}}",
+    "view_transactions": "Voir les transactions",
     "filter": "Filtrer",
     "settings": "Paramètres",
     "clear_selection": "Effacer la sélection",

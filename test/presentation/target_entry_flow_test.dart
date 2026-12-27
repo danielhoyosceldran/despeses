@@ -112,7 +112,7 @@ void main() {
     await db.into(db.budgets).insert(BudgetsCompanion.insert(
         id: 'b', name: 'Comida', categoryId: Value(food), amount: 10000, currency: 'EUR', budgetType: 'monthly'));
     await openTab(tester);
-    await tap(tester, find.text('Comida'));
+    await tap(tester, find.byTooltip('Editar Comida'));
     for (final label in ['Seguimiento', 'Categoría', 'Período']) {
       expect(tester.widget<FieldRow>(row(label).first).onTap, isNull);
     }
