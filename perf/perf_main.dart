@@ -32,14 +32,16 @@ import 'package:despeses/presentation/widgets/expense_row.dart';
 const _eventId = 'perf-event';
 const _eventRows = 300;
 
-/// `--dart-define=PERF_ONLY=transactions` runs a single part (see
-/// [_Harness.run]) for quick iterations; everything by default.
+/// `--dart-define=PERF_ONLY=transactions` runs a single part, or several split
+/// by commas (see [_Harness.run]), for quick iterations; everything by default.
 const _only = String.fromEnvironment('PERF_ONLY');
 
-bool _runs(String part) => _only.isEmpty || _only == part;
+bool _runs(String part) => _only.isEmpty || _only.split(',').contains(part);
 
 Future<void> main() async {
+  final launch = Stopwatch()..start();
   app.main();
+  _measureStartup(launch);
   // Leaves cold starts alone: the launch is over before anything is driven.
   await Future<void>.delayed(const Duration(seconds: 5));
   try {
@@ -53,6 +55,36 @@ Future<void> main() async {
   } catch (error, stack) {
     _emit('error', {'error': '$error', 'stack': '$stack'.split('\n').take(6).join(' | ')});
   }
+}
+
+/// From `main()` to the first frame on screen, and to the first one that shows
+/// the Dashboard's transactions. Only means something once the data is seeded.
+void _measureStartup(Stopwatch launch) {
+  final binding = WidgetsBinding.instance;
+  int? firstFrame;
+  int? rows;
+  void report() {
+    if (firstFrame == null || rows == null) return;
+    // Rows built while the first frame is held back are seen when it is let go.
+    _emit('startup', {'firstFrame': _ms(firstFrame!), 'data': _ms(rows! > firstFrame! ? rows! : firstFrame!)});
+  }
+
+  binding.waitUntilFirstFrameRasterized.then((_) {
+    firstFrame = launch.elapsedMicroseconds;
+    report();
+  });
+  final row = find.descendant(of: find.byType(DashboardScreen), matching: find.byType(ExpenseRow));
+  void check(Duration _) {
+    if (rows != null) return;
+    if (row.evaluate().isEmpty) {
+      binding.addPostFrameCallback(check);
+      return;
+    }
+    rows = launch.elapsedMicroseconds;
+    report();
+  }
+
+  binding.addPostFrameCallback(check);
 }
 
 void _emit(String scenario, Map<String, Object?> data) =>
@@ -83,6 +115,7 @@ class _Harness {
     if (_runs('fab')) await _addSheet();
     if (_runs('transactions')) await _transactions();
     if (_runs('analytics')) await _analytics();
+    if (_runs('save')) await _saves();
   }
 
   Future<int> _count([String where = '1']) async =>
@@ -171,6 +204,7 @@ class _Harness {
       ...?extra,
       'ui': _stats(ui),
       'raster': _stats(raster),
+      'uiTotal': _ms(ui.fold(0, (sum, micros) => sum + micros)),
       'over8ms': over(8333),
       'over16ms': over(16667),
     });
@@ -207,6 +241,32 @@ class _Harness {
       }
       return null;
     });
+  }
+
+  /// What the interface spends on each saved transaction with the Dashboard on
+  /// screen: alone, and with the other tabs already visited and kept behind it.
+  Future<void> _saves() async {
+    Future<void> save(String name) => _frames(name, () async {
+          for (var i = 0; i < 10; i++) {
+            await _repo.create(amountCents: 100, currency: 'EUR', type: 'expense', date: DateTime.now());
+            await Future<void>.delayed(const Duration(milliseconds: 400));
+          }
+          return null;
+        });
+    await save('frames.save.dashboardOnly');
+    for (final icon in [
+      LucideIcons.receipt300,
+      LucideIcons.pieChart300,
+      LucideIcons.barChart2300,
+      LucideIcons.layers300,
+      LucideIcons.house300,
+    ]) {
+      await _tester.tap(find.byIcon(icon).last);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+    }
+    await save('frames.save.allTabsVisited');
+    await _db.customStatement('DELETE FROM expenses WHERE amount = 100 AND description IS NULL');
+    _db.markTablesUpdated([_db.expenses]);
   }
 
   /// Pulls the add button up with a steady finger, one move per frame, and lets
