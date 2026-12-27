@@ -96,14 +96,18 @@ Patrones ya aplicados; respétalos al tocar estas zonas.
 - **Fundidos sin capa offscreen.** Si el valor cambia en cada frame, usa el alfa
   del color (o `FadeTransition`) en vez de `Opacity`; las barras de progreso
   mueven pintura (`FractionalTranslation`), no relayout.
-- **Índices nuevos** en `_createIndexes` con `IF NOT EXISTS`: se crean también
-  en `beforeOpen`, así que no hace falta subir `schemaVersion`.
+- **Índices nuevos** en el script `_indexes` con `IF NOT EXISTS`: se ejecuta
+  también en `beforeOpen`, así que no hace falta subir `schemaVersion`.
+- **Abrir la base es un solo viaje.** Los ajustes y los índices van en un único
+  script (`beforeOpen`): todas las consultas de la primera pantalla lo esperan.
+- **El arranque es para el Dashboard.** Presupuestos y categorías se piden a la
+  vez que los movimientos, y la copia diaria espera 2 s.
 - **SQLite en WAL** con `synchronous = NORMAL` (`beforeOpen`). Cualquier copia
   del fichero de BD debe hacer antes `PRAGMA wal_checkpoint(TRUNCATE)` o copiar
   también los sidecars `-wal`/`-shm` (ver `BackupService`).
 - **Tabs ocultos.** El shell mantiene montados los tabs visitados; un tab con
   streams en vivo debe pausarlos cuando no es visible (ver `active` en el
-  dashboard) y Analytics solo se invalida si hubo escrituras
+  dashboard y en Movimientos, y `_shown` en Presupuestos) y Analytics solo se invalida si hubo escrituras
   (`analyticsStalenessProvider`).
 
 ## 5. Build de release para Android (BL-067)
@@ -165,7 +169,11 @@ adb shell am start -W -n com.dceldran.despeses.perf/com.dceldran.despeses.MainAc
 ```
 
 Con `--dart-define=PERF_ONLY=transactions` (o `queries`, `dashboard`, `fab`,
-`analytics`) se ejecuta solo esa parte.
+`analytics`, `save`) se ejecuta solo esa parte; admite varias separadas por comas.
+
+Cada arranque escribe además `startup`: ms desde `main()` hasta el primer frame,
+hasta ver los movimientos y hasta ver los presupuestos. Mantén la pantalla
+desbloqueada: con el móvil bloqueado no se dibuja nada y las cifras no valen.
 
 Leer los resultados cuando aparezca el escenario `done`:
 
@@ -274,3 +282,20 @@ Nota sobre TD-02: en la versión nueva muchas páginas llegan dentro del mismo
 frame y el arnés no las cuenta (29 esperas medidas de unas 73-75 cargas), así que
 su p50 real es menor. En la página 2 las esperas medidas fueron 36 / 42 ms frente
 a 19 / 24 ms: con listas cortas no hay mejora demostrada.
+
+### Arranque y pestañas ocultas (2026-12-27)
+
+Antes, en el S24 (10 arranques en frío, 9.507 movimientos): `am start -W` p50
+394 ms (379-449); de `main()` al primer frame, ya con los movimientos, p50
+131 ms (125-172). Unos 260 ms son de Android y del motor, fuera del código Dart.
+
+El «después» en el móvil está **pendiente**: se bloqueó durante la medición.
+
+| Change | Evidencia | Estado |
+|---|---|---|
+| Abrir la base en un solo viaje | PC, JIT: 12 sentencias, p50 1,49 ms una a una y 0,15 ms juntas | keep; sin medir en el móvil |
+| Primer frame en cuanto hay textos, y temas creados una vez | Solo lectura del código | sin medir |
+| Pedir presupuestos y categorías con los movimientos | Solo lectura del código | sin medir |
+| Presupuestos y Movimientos ocultos no siguen las escrituras | `budgets_screen_test.dart` falla sin el cambio (solo Presupuestos) | keep; coste por guardado sin medir |
+| La copia diaria espera 2 s al arrancar | `auto_backup_card_test.dart` | keep; coste sin medir |
+| Conservar los presupuestos del Dashboard al desplazar | Solo lectura del código | sin medir |
