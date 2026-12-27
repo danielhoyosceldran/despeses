@@ -129,8 +129,9 @@ class DespesesApp extends ConsumerWidget {
     final profileAsync = ref.watch(profileStreamProvider);
     final locale = profileAsync.asData?.value.language;
     final translations = ref.watch(translationsProvider);
-    // Before this frame is painted, so that it is the one shown.
-    if (!translations.isLoading) _FirstFrame.release();
+    if (!translations.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _FirstFrame.release());
+    }
     // Keep money/date formatting in sync with the profile language (C1, R16).
     // Dates switch with the loaded translations, whose provider has already
     // loaded that locale's date symbols.
