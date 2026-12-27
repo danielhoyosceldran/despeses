@@ -45,8 +45,12 @@ TextStyle appDisplay(
 /// Calm and flat: plain background, bold figures, space instead of boxes, one
 /// forest green for actions. The only light in the app is on the hero.
 class AppTheme {
-  static ThemeData light() => _build(AppColors.light, AppSemanticColors.light, Brightness.light);
-  static ThemeData dark() => _build(AppColors.dark, AppSemanticColors.dark, Brightness.dark);
+  // Built once: the app asks for both every time the profile changes.
+  static final _light = _build(AppColors.light, AppSemanticColors.light, Brightness.light);
+  static final _dark = _build(AppColors.dark, AppSemanticColors.dark, Brightness.dark);
+
+  static ThemeData light() => _light;
+  static ThemeData dark() => _dark;
 
   /// [theme] for content on a colored header, in the roles of [colors].
   static ThemeData onHero(ThemeData theme, AppColors colors) => theme.copyWith(
