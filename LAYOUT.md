@@ -8,6 +8,8 @@ Structural reference for every screen: layout and UI elements only — **no visu
 
 `AppShell` — `NavigationBar` (bottom) with 5 tabs: **Dashboard · Transactions · Budgets · Analytics · Settings**. The Dashboard tab is labelled "Month". The Settings tab holds the data catalog (categories, tags, …). Horizontal drag on the nav bar switches tabs. Tab change is instant (the shell's IndexedStack); no body transition — animating the shell itself duplicates its GlobalKey. Root route intercepts system back: requires a second back press within 2s to exit (toast on first press).
 
+The header's investments button (`AppTopBar`, left of the gear) opens **Investments**, also pushed over the shell.
+
 The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Export · Backup) pushed over the shell — distinct from the Settings tab.
 
 ---
@@ -18,7 +20,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | --- | --- |
 | `CatalogScaffold` | Shell of the Settings catalogs: header with back button or selection actions, optional fixed header, list or its loading/empty state, "+ Add" FAB. |
 | `FormSheet` | Bottom-sheet form: title, name field, other fields, full-width "Save". |
-| `EntryScaffold` | Frame of the five entry screens: Material AppBar (down-chevron, optional title and actions), scrolling fields, a line naming what stops the save, "Save" always in the same place ("Next" beside it on the steps that can be passed over), `BottomActionPanel` below. Keeps the row of the open panel in view. |
+| `EntryScaffold` | Frame of the entry screens: Material AppBar (down-chevron, optional title and actions), scrolling fields, a line naming what stops the save, "Save" always in the same place ("Next" beside it on the steps that can be passed over), `BottomActionPanel` below. Keeps the row of the open panel in view. |
 | `FieldRow` | Field name left, value (or placeholder) right, chevron or clear button. Read-only: no chevron. |
 | `TextFieldRow` | A `FieldRow` whose value is typed in place, in one line or growing up to a few. |
 | `MoreFieldsRow` | One row standing for several optional fields; a tap swaps it for them. |
@@ -27,7 +29,7 @@ The header gear (`AppTopBar`) opens a separate **Account** hub (Profile · Expor
 | `LabelledAmount` | Name of the amount above its `AmountInputField` (budget limit, goal target, wish price). |
 | `showChoiceSheet` | Bottom sheet as tall as its options; the current one is checked, a tap picks and closes. |
 | `TypeTabs` | Transaction types as a row of text tabs; wraps when they don't fit. |
-| `AppTopBar` | Shared in-body top header (no Material AppBar). Left: month name (with the year only when it isn't the current one), its two chevrons (month ±1) at the right end, **or** a display title. When given the page's `PageController`, the month label tracks the swipe continuously (sliding filmstrip revealing the incoming month) instead of flipping on settle. Trailing: optional actions (`TopBarCircleButton`s) then a settings gear that pushes the Account hub. In selection mode swaps to: leading X (clear) · "N selected" · trailing trash (delete). Settings gear hideable. |
+| `AppTopBar` | Shared in-body top header (no Material AppBar). Left: month name (with the year only when it isn't the current one), its two chevrons (month ±1) at the right end, **or** a display title. When given the page's `PageController`, the month label tracks the swipe continuously (sliding filmstrip revealing the incoming month) instead of flipping on settle. Trailing: optional actions (`TopBarCircleButton`s) then the investments button and a settings gear that pushes the Account hub. In selection mode swaps to: leading X (clear) · "N selected" · trailing trash (delete). Investments button and gear hideable, together. |
 | `TopBarCircleButton` | Circular header action; used for chevrons, gear, and per-screen actions (filter, active/expired eye). |
 | `BottomActionPanel` | In-screen animated bottom panel (not modal). Height 0→content, rounded top. Hosts pickers. Swaps its content in place while open. |
 | `AmountInputField` | Amount hero as an editable text field using the device's numeric keyboard, with the currency symbol after it. Keyboard action key = "Next". Used as the amount hero on the expense/budget/goal/recurring entry screens. |
@@ -119,14 +121,31 @@ Settings hub, pushed over the shell from the header gear.
 - **Header**: `AppTopBar` "Settings" with a back button, no gear (same header on its three pages, with their own title).
 - **Body**: `ListView` of `HairlineListTile` rows without a card: Profile (line below: what it holds), Export (formats), Backup (date of the last automatic copy, or a warning when the last attempt failed; nothing while they are off).
 
+### Investments (`investments/investments_screen.dart`)
+Pushed over the shell from the header of any tab.
+- **Header**: `AppTopBar` title with a back button, no gear.
+- **Body**: `DetailSummary` (total value, put in, gain), then one row per investment: name and value; put in and gain; interest not paid yet, when any. `EmptyState` with a hint when there are none.
+- **FAB**: "+ Add" → Investment entry. A row opens its detail.
+
+### Investment detail (`investments/investment_detail_screen.dart`)
+- **Header**: name, back button, pencil (→ Investment entry, which also deletes).
+- **Body**: `DetailSummary` (value and where it comes from) → `SpendTimeline` of the value, from two points on → read-only `FieldRow`s: put in, gain, and interest earned and not paid yet when any → **Automatic calculation**: title with its switch, one row per interest rate (rate and kind, dates, periods, switch; a tap edits it), "+ Add interest rate". Turning it on without rates opens the rate form → **Notes**: contributions, noted values and the savings sent here, newest first; a tap edits the note or the transaction.
+- **FAB**: "+ Add" → Investment note.
+
+### Investment forms (`investments/investment_entry_screen.dart`, `investment_note_screen.dart`, `investment_rate_screen.dart`)
+`EntryScaffold`, with a trash action when editing.
+- **Entry**: put in so far (amount), name, since; only the name when editing.
+- **Note**: Contribution/Value segments, amount, date, a line on what it does to the value.
+- **Rate**: yearly rate (amount field with "%"), Starts, Ends (clearable), Worked out, Paid, Interest (simple/compound), a line explaining the choice.
+
 ### Expense entry (`expense_entry/expense_entry_screen.dart`)
 Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
 - **AppBar**: leading down-chevron (dismiss); trailing date `TextButton` ("Today, 25 Dec"; opens the calendar panel).
 - **Body** Column:
-  1. Expanded fields ListView, left-aligned: type selector (Expense · Income · Refund · Savings as tappable text; picking one swaps in the category picked under that type, if any; leaving Refund also clears the linked expenses) · big amount (`AmountInputField`, system numeric keyboard) · rows split by hairlines, without a card (field name left, value right, chevron): Description (typed in place, "Optional" hint) · Category · Payment method · Tags (names of the picked tags) · **Linked expenses (count)** — refunds only, hidden when confirming a recurring occurrence · one collapsed row **"Event, project and notes"** · **expenses with linked refunds (editing)**: read-only `AppCard` "Refunded: amount (count)" header + one row per refund (title, date, amount).
+  1. Expanded fields ListView, left-aligned: type selector (Expense · Income · Refund · Savings as tappable text; picking one swaps in the category picked under that type, if any; leaving Refund also clears the linked expenses) · big amount (`AmountInputField`, system numeric keyboard) · rows split by hairlines, without a card (field name left, value right, chevron): Description (typed in place, "Optional" hint) · Category · Payment method · Tags (names of the picked tags) · **Destination** (the investment the money goes to, optional) — savings only, once there is an investment · **Linked expenses (count)** — refunds only, hidden when confirming a recurring occurrence · one collapsed row **"Event, project and notes"** · **expenses with linked refunds (editing)**: read-only `AppCard` "Refunded: amount (count)" header + one row per refund (title, date, amount).
      - The collapsed row opens in place into Event · Project · multiline Notes field, and stays open. It starts open when any of them has a value, and opens by itself when "Next" reaches them.
   2. Missing-fields line (only after a save attempt, while required fields are empty): lists them by name, above the Save button.
-  3. Action Row, always present, right above the panel (or the bottom inset when closed): "Save", plus "Next" beside it in the tags, event, project and linked-expenses steps.
+  3. Action Row, always present, right above the panel (or the bottom inset when closed): "Save", plus "Next" beside it in the tags, destination, event, project and linked-expenses steps.
   4. `BottomActionPanel`: `CalendarPanel` (shared month nav + 7-col day grid), `CategoryPickerContent`, `SimplePickerContent`, `TagPickerContent`, or `ExpenseLinkPickerContent` (title + multi-select checkbox list of the expenses of the refund's month — title, date, amount — plus any already-linked expense from another month so it can be unchecked; empty-month message).
 - Refund links (BL-071): a refund can link to several expenses, all from its own month. A save that breaks the same-month rule, or changes the type of an expense with linked refunds, is blocked with a warning toast.
 - "Save" is always enabled; with required fields (amount, category, payment method) empty it opens the first one instead of saving.
@@ -134,7 +153,7 @@ Full-screen entry; opens by sliding up from the bottom, dismisses sliding down.
 - Event and Project are optional: once picked, their picker starts with a "None" row that clears them.
 - A picker with nothing to list says which Manage section creates its items.
 - A blank new transaction starts with the favorite payment method preselected (not when editing or when seeded from a recurring).
-- Tapping a field row opens its panel; the row stays marked and is scrolled into view while the panel is open. Moving on to the next step swaps the panel's content without closing it. Saving closes the screen with a toast naming the amount and the category. "Next" auto-advances through amount → description → category → payment method (skipped when one is already picked) → tags (blank new entries only, while none is picked), then waits. From the tags on, the "Next" button leads through event → project → linked expenses (refunds) → notes, whether or not something was picked or was already filled; picking an event on a blank new entry also moves on to an empty project, and picking a project closes the panel. Skips fields with nothing to pick. Pops `true` on save.
+- Tapping a field row opens its panel; the row stays marked and is scrolled into view while the panel is open. Moving on to the next step swaps the panel's content without closing it. Saving closes the screen with a toast naming the amount and the category. "Next" auto-advances through amount → description → category → payment method (skipped when one is already picked) → tags (blank new entries only, while none is picked), then waits. From the tags on, the "Next" button leads through destination (savings) → event → project → linked expenses (refunds) → notes, whether or not something was picked or was already filled; picking an event on a blank new entry also moves on to an empty project, and picking a project closes the panel. Skips fields with nothing to pick. Pops `true` on save.
 - Can be opened pre-filled from a `ExpenseSeed` (recurring "edit & confirm" flow, or a wish that was bought): all fields hydrated, amount field is not auto-focused. From a wish it also starts with the favorite payment method, and saving archives the wish.
 
 ### Budget entry (`budget_entry/budget_entry_screen.dart`)

@@ -8,6 +8,7 @@ import '../presentation/screens/app_shell.dart';
 import '../presentation/screens/budgets_screen.dart';
 import '../presentation/screens/dashboard_screen.dart';
 import '../presentation/screens/expenses_screen.dart';
+import '../presentation/screens/investments/investments_screen.dart';
 import '../presentation/screens/settings/backup_screen.dart';
 import '../presentation/screens/settings/categories_screen.dart';
 import '../presentation/screens/settings/export_screen.dart';
@@ -118,6 +119,14 @@ final appRouter = GoRouter(
           ],
         ),
       ],
+    ),
+    // Reached from the header of any tab, like the Account hub beside it.
+    GoRoute(
+      path: '/investments',
+      pageBuilder: (context, state) => topDownPage(
+        state: state,
+        child: const InvestmentsScreen(),
+      ),
     ),
     // Account hub — reached from the header gear on any tab. Pushed over the
     // shell (root navigator), so it is full-screen with a back button.

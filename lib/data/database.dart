@@ -80,6 +80,9 @@ void _insertCategoryNode(
   WishTags,
   WishLinks,
   WishPhotos,
+  Investments,
+  InvestmentEntries,
+  InvestmentRates,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor, DatabaseFiles? files])
@@ -106,7 +109,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Schema version this build creates/migrates to. Static so code without a
   /// live connection (e.g. backup validation) can check a file against it.
-  static const int currentSchemaVersion = 14;
+  static const int currentSchemaVersion = 15;
 
   /// Accounting-date columns (table → SQL column names), stored with
   /// [CivilDateTimeType] since schema v11 (BL-042). Before v11 they held
@@ -118,6 +121,8 @@ class AppDatabase extends _$AppDatabase {
     'events': ['starts_at', 'ends_at'],
     'projects': ['starts_at', 'ends_at'],
     'savings_goals': ['deadline'],
+    'investment_entries': ['date'],
+    'investment_rates': ['starts_on', 'ends_on'],
   };
 
   @override
@@ -131,6 +136,7 @@ class AppDatabase extends _$AppDatabase {
   static const Map<int, Map<String, Set<String>>> columnsAddedInVersion = {
     10: {'profile': {'favorite_payment_method_id'}}, // BL-024
     14: {'profile': {'category_icons_enabled'}},
+    15: {'expenses': {'investment_id'}},
   };
 
   /// Tables each schema bump after the baseline created: version → SQL table
@@ -139,6 +145,7 @@ class AppDatabase extends _$AppDatabase {
   static const Map<int, Set<String>> tablesAddedInVersion = {
     12: {'expense_refund_links'}, // BL-071
     13: {'wish_photos', 'wish_links', 'wish_tags', 'wishes'},
+    15: {'investment_entries', 'investment_rates', 'investments'},
   };
 
   /// Every table's columns (SQL names) at schema [version], between
@@ -201,7 +208,7 @@ class AppDatabase extends _$AppDatabase {
 
           // Columns added to existing tables, driven by columnsAddedInVersion
           // (v10, BL-024: profile.favorite_payment_method_id; v14:
-          // profile.category_icons_enabled). Other kinds of step (new tables, data fixes) go in their own `if (from < N)`
+          // profile.category_icons_enabled; v15: expenses.investment_id). Other kinds of step (new tables, data fixes) go in their own `if (from < N)`
           // block.
           for (final step in columnsAddedInVersion.entries) {
             if (from >= step.key) continue;
@@ -226,6 +233,13 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(wishTags);
             await m.createTable(wishLinks);
             await m.createTable(wishPhotos);
+          }
+
+          // v15: investments.
+          if (from < 15) {
+            await m.createTable(investments);
+            await m.createTable(investmentEntries);
+            await m.createTable(investmentRates);
           }
           //
           // CRITICAL when adding a column to an EXISTING table (tables.dart):
@@ -293,8 +307,15 @@ Future<void> _rebuildFromScratch(AppDatabase db, Migrator m) async {
 /// latest down (and backward ones from the earliest up): a value never lands
 /// on one still waiting to move, which keeps
 /// `recurring_occurrences(recurring_id, due_date)` unique throughout.
+///
+/// Tables created by later versions never held instants, and don't exist yet.
 Future<void> _convertToCivilDates(AppDatabase db) async {
+  final later = {
+    for (final step in AppDatabase.tablesAddedInVersion.entries)
+      if (step.key > 11) ...step.value,
+  };
   for (final entry in AppDatabase.civilDateColumns.entries) {
+    if (later.contains(entry.key)) continue;
     for (final column in entry.value) {
       final rows = await db
           .customSelect('SELECT rowid AS rid, "$column" AS v FROM "${entry.key}" WHERE "$column" IS NOT NULL')
@@ -350,6 +371,9 @@ Future<void> _createIndexes(AppDatabase db) async {
   await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expenses_event ON expenses(event_id)');
   await db.customStatement(
       'CREATE INDEX IF NOT EXISTS idx_expenses_project ON expenses(project_id)');
+  // Few savings go to an investment.
+  await db.customStatement('CREATE INDEX IF NOT EXISTS idx_expenses_investment '
+      'ON expenses(investment_id) WHERE investment_id IS NOT NULL');
 }
 
 /// Indexes on the recurring feature's hot paths (feature 3.13): the

@@ -15,6 +15,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/database.dart';
 import '../../../domain/repositories/expense_repository.dart';
+import '../../../domain/repositories/investment_repository.dart';
 import '../../../domain/repositories/recurring_repository.dart';
 import '../../widgets/amount_input_field.dart';
 import '../../widgets/app_card.dart';
@@ -103,6 +104,7 @@ const _fieldStepOrder = [
   'category',
   'paymentMethod',
   'tags',
+  'investment',
   'event',
   'project',
   'refundLinks',
@@ -122,6 +124,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
   String? _eventId;
   String? _projectId;
   List<String> _tagIds = [];
+
+  /// Savings only: the investment the money goes to.
+  String? _investmentId;
 
   /// Refunds only: the expenses this refund is linked to (BL-071).
   List<String> _linkedExpenseIds = [];
@@ -210,6 +215,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         _eventId,
         _projectId,
         ([..._tagIds]..sort()).join(','),
+        _investmentId,
         ([..._linkedExpenseIds]..sort()).join(','),
         _descriptionController.text.trim(),
         _notesController.text.trim(),
@@ -285,6 +291,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       _eventId = expense.eventId;
       _projectId = expense.projectId;
       _tagIds = tagIds;
+      _investmentId = expense.investmentId;
       _linkedExpenseIds = linkedExpenseIds;
       _linkedRefunds = linkedRefunds;
       _descriptionController.text = expense.description ?? '';
@@ -375,6 +382,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       'category' => (await cache.categories()).isNotEmpty,
       'paymentMethod' => _paymentMethodId == null && (await cache.paymentMethods()).isNotEmpty,
       'tags' => isBlankEntry && _tagIds.isEmpty && (await cache.tags()).isNotEmpty,
+      'investment' => requested && _type == 'ahorro' && (await _investments()).isNotEmpty,
       'event' => requested && (await cache.events()).isNotEmpty,
       'project' => (requested || (afterStep == 'event' && isBlankEntry && _projectId == null)) &&
           (await cache.projects()).isNotEmpty,
@@ -482,6 +490,33 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             },
           );
         });
+      case 'investment':
+        final investments = await _investments();
+        if (!mounted) return;
+        setState(() {
+          _openPanel = 'investment';
+          _panelContent = SimplePickerContent<Investment>(
+            title: translations.t('expenses.investment'),
+            items: investments,
+            labelOf: (i) => i.name,
+            isSelected: (i) => i.id == _investmentId,
+            clearLabel: translations.t('expenses.none'),
+            onCleared: _investmentId == null
+                ? null
+                : () {
+                    ref.read(hapticsProvider).selection();
+                    setState(() => _investmentId = null);
+                    _refreshLabels();
+                    _closePanel();
+                  },
+            onSelected: (selected) {
+              ref.read(hapticsProvider).selection();
+              setState(() => _investmentId = selected.id);
+              _refreshLabels();
+              _openNextStep('investment');
+            },
+          );
+        });
       case 'refundLinks':
         final candidates = await _refundLinkCandidates();
         if (!mounted) return;
@@ -529,6 +564,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         });
     }
   }
+
+  Future<List<Investment>> _investments() async =>
+      [for (final d in await ref.read(investmentRepositoryProvider).listAll()) d.investment];
 
   /// Recurring confirmations can't carry links (BL-071).
   bool get _canLinkExpenses => _type == 'refund' && widget.seed?.occurrence == null;
@@ -621,6 +659,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
               eventId: _eventId,
               projectId: _projectId,
               tagIds: _tagIds,
+              investmentId: _investmentId,
             ),
           );
       if (!mounted) return;
@@ -644,6 +683,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
             projectId: _projectId,
             tagIds: _tagIds,
             linkedExpenseIds: _linkedExpenseIds,
+            investmentId: _investmentId,
           );
       if (widget.seed?.wishId case final wishId?) {
         await ref.read(wishRepositoryProvider).buy(wishId, create);
@@ -664,6 +704,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         projectId: _projectId,
         tagIds: _tagIds,
         linkedExpenseIds: _type == 'refund' ? _linkedExpenseIds : null,
+        investmentId: _investmentId,
       );
     }
     if (!mounted) return;
@@ -730,7 +771,7 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
 
   /// Steps that picking an item doesn't always lead out of: the multi-select
   /// ones, and the optional ones that can be passed over.
-  static const _stepsWithNextButton = {'tags', 'event', 'project', 'refundLinks'};
+  static const _stepsWithNextButton = {'tags', 'investment', 'event', 'project', 'refundLinks'};
 
   String _requiredFieldLabel(Translations? translations, String field) => switch (field) {
         'amount' => translations?.t('expenses.amount') ?? 'Amount',
@@ -771,6 +812,9 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
         _fieldRow('category', translations?.t('expenses.category') ?? 'Category', labels.category),
         _fieldRow('paymentMethod', translations?.t('expenses.payment_method') ?? 'Payment method', labels.paymentMethod),
         _fieldRow('tags', translations?.t('expenses.tags') ?? 'Tags', labels.tags),
+        // Nothing to choose from until there is an investment.
+        if (_type == 'ahorro' && (ref.watch(investmentsProvider).valueOrNull ?? const <InvestmentDetail>[]).isNotEmpty)
+          _fieldRow('investment', translations?.t('expenses.investment') ?? 'Goes to', labels.investment),
         if (_canLinkExpenses)
           _fieldRow(
             'refundLinks',
@@ -875,11 +919,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       _categoryId = _categoryByType[newType];
       // Only refunds carry links to expenses (BL-071).
       if (newType != 'refund') _linkedExpenseIds = [];
+      if (newType != 'ahorro') _investmentId = null;
     });
     // An open picker still lists what belonged to the previous type.
     if (_openPanel == 'category') {
       _openStep('category');
-    } else if (_openPanel == 'refundLinks') {
+    } else if (_openPanel == 'refundLinks' || _openPanel == 'investment') {
       _closePanel();
     }
     _refreshLabels();
@@ -929,6 +974,12 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       if (match.isNotEmpty) projectLabel = match.first.name;
     }
 
+    String? investmentLabel;
+    if (_investmentId != null) {
+      final match = (await _investments()).where((i) => i.id == _investmentId);
+      if (match.isNotEmpty) investmentLabel = match.first.name;
+    }
+
     String? tagsLabel;
     if (_tagIds.isNotEmpty) {
       final selected = _tagIds.toSet();
@@ -945,12 +996,21 @@ class _ExpenseEntryScreenState extends ConsumerState<ExpenseEntryScreen> {
       event: eventLabel,
       project: projectLabel,
       tags: tagsLabel,
+      investment: investmentLabel,
     );
   }
 }
 
 class _FieldLabels {
-  const _FieldLabels({this.category, this.categoryName, this.paymentMethod, this.event, this.project, this.tags});
+  const _FieldLabels({
+    this.category,
+    this.categoryName,
+    this.paymentMethod,
+    this.event,
+    this.project,
+    this.tags,
+    this.investment,
+  });
 
   /// Full path ("Food > Groceries").
   final String? category;
@@ -961,4 +1021,5 @@ class _FieldLabels {
   final String? event;
   final String? project;
   final String? tags;
+  final String? investment;
 }

@@ -42,7 +42,8 @@ available* this month — it subtracts from what's left, but it is **not** a
 gasto. Don't count it as spent/consumption and don't model it as a fund
 balance: there are no savings withdrawals and no running savings balance.
 Tracking real patrimony (balances, withdrawals) may come in the future
-(backlog BL-037), but is **out of scope for now** — don't design for it.
+(backlog BL-037), but is **out of scope for now** — don't design for it. The
+only exception is Investments, below.
 
 The definition lives in `lib/domain/repositories/analytics/analytics_math.dart`:
 **Spent** ("Gastado") = `expenseOutflow` (expense − refund) everywhere;
@@ -71,6 +72,17 @@ and never counts as spent, in budgets or in analytics. While previewed, screens
 show **in gold, beside the real figures**, what buying it would do
 (`WishPreview`); the real figures never change, and only the current month
 shows it. "I bought it" records a real expense and archives the wish.
+
+**Investments are a ledger of their own** (schema v15, header button beside the
+gear). Each has contributions, values noted down on a day and, optionally,
+interest rates (TIN) that estimate its value. Nothing there counts as spent or
+changes the balance, budgets or analytics. The only bridge: a saving (`ahorro`)
+may have a destination investment (`expenses.investment_id`), where it counts as
+a contribution; it stays an ordinary saving everywhere else. **Money never
+leaves an investment** (no withdrawals): all paid interest stays in its value,
+and under simple interest it just earns nothing more. A noted value always wins
+over the estimate. The rules live in `lib/domain/investments/interest.dart`.
+Projecting into the future is backlog BL-073.
 
 **Single currency.** Multi-currency is permanently out of scope.
 

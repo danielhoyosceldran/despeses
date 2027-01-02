@@ -190,6 +190,10 @@ class Expenses extends Table {
   TextColumn get projectId => text()
       .nullable()
       .customConstraint('REFERENCES projects(id) ON DELETE SET NULL')();
+  // `ahorro` only: the investment this money went to (schema v15).
+  TextColumn get investmentId => text()
+      .nullable()
+      .customConstraint('REFERENCES investments(id) ON DELETE SET NULL')();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
@@ -414,4 +418,67 @@ class WishPhotos extends Table {
 
   @override
   Set<Column> get primaryKey => {wishId};
+}
+
+/// Something the user has money invested in (schema v15). A ledger of its own:
+/// no spending, balance, budget or analytics figure reads these tables.
+@DataClassName('Investment')
+class Investments extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text().withLength(max: 150)();
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+  // Whether its interest rates are applied to estimate today's value.
+  BoolColumn get autoInterest => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// What the user notes down about an investment on a day: money put in, or what
+/// it was worth (`valuation`, at the end of that day). Savings sent to it
+/// ([Expenses.investmentId]) also count as money put in.
+@DataClassName('InvestmentEntry')
+class InvestmentEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get investmentId =>
+      text().customConstraint('NOT NULL REFERENCES investments(id) ON DELETE CASCADE')();
+  TextColumn get kind => text().customConstraint(
+      "NOT NULL CHECK (kind IN ('contribution', 'valuation'))")();
+  Column<DateTime> get date => customType(civilDateTimeType)();
+  // Positive cents; only a valuation may be 0.
+  IntColumn get amount => integer()
+      .customConstraint("NOT NULL CHECK (amount > 0 OR (amount = 0 AND kind = 'valuation'))")();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// An interest rate of an investment between two days, both included. The
+/// enabled ones of an investment never overlap (see InvestmentRepository).
+@DataClassName('InvestmentRate')
+class InvestmentRates extends Table {
+  TextColumn get id => text()();
+  TextColumn get investmentId =>
+      text().customConstraint('NOT NULL REFERENCES investments(id) ON DELETE CASCADE')();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  Column<DateTime> get startsOn => customType(civilDateTimeType)();
+  // Null: still in force.
+  Column<DateTime> get endsOn => customType(civilDateTimeType).nullable()();
+  // Nominal yearly rate (TIN), in hundredths of a percent: 2.50 % is 250.
+  IntColumn get rateBps =>
+      integer().customConstraint('NOT NULL CHECK (rate_bps > 0 AND rate_bps <= 10000)')();
+  // Whether paid interest earns interest too. It stays in either way.
+  BoolColumn get compound => boolean().withDefault(const Constant(true))();
+  TextColumn get calculation => text().customConstraint(
+      "NOT NULL CHECK (calculation IN ('daily', 'weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly'))")();
+  // `at_end` needs an end date.
+  TextColumn get payment => text().customConstraint(
+      "NOT NULL CHECK (payment IN ('daily', 'weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly', 'at_end'))")();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }

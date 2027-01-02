@@ -17,6 +17,7 @@ class AmountInputField extends StatefulWidget {
     required this.focusNode,
     this.onSubmitted,
     this.currency,
+    this.unit,
     this.fontSize,
   });
 
@@ -27,6 +28,9 @@ class AmountInputField extends StatefulWidget {
   /// Fired by the keyboard's action key (`Next`).
   final VoidCallback? onSubmitted;
   final String? currency;
+
+  /// Shown after the figure instead of a currency ("%").
+  final String? unit;
 
   /// Defaults to the theme's small display size.
   final double? fontSize;
@@ -122,10 +126,10 @@ class _AmountInputFieldState extends State<AmountInputField> {
           ),
         ),
         ),
-        if (widget.currency != null) ...[
+        if (widget.unit != null || widget.currency != null) ...[
           const SizedBox(width: 6),
           Text(
-            currencySymbolFor(widget.currency!),
+            widget.unit ?? currencySymbolFor(widget.currency!),
             style: base.copyWith(color: colors.textMuted, fontSize: (base.fontSize ?? 32) * 0.55),
           ),
         ],

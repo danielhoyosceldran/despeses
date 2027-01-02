@@ -14,6 +14,7 @@ import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/category_repository.dart';
 import '../../domain/repositories/event_project_repository.dart';
 import '../../domain/repositories/expense_repository.dart';
+import '../../domain/repositories/investment_repository.dart';
 import '../../domain/repositories/payment_method_repository.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../../domain/repositories/recurring_repository.dart';
@@ -82,6 +83,15 @@ final savingsGoalRepositoryProvider = Provider<SavingsGoalRepository>(
 
 final wishRepositoryProvider = Provider<WishRepository>(
   (ref) => WishRepository(ref.watch(databaseProvider)),
+);
+
+final investmentRepositoryProvider = Provider<InvestmentRepository>(
+  (ref) => InvestmentRepository(ref.watch(databaseProvider)),
+);
+
+/// Every investment with its entries, savings and rates, oldest first.
+final investmentsProvider = StreamProvider.autoDispose<List<InvestmentDetail>>(
+  (ref) => ref.watch(investmentRepositoryProvider).watchAll(),
 );
 
 /// Every wish, the bought ones included, newest first.

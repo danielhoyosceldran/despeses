@@ -48,6 +48,24 @@ void main() {
     await db.customStatement('DROP TABLE profile_v10');
   }
 
+  /// Rebuilds `expenses` without the v15 column, which holds a foreign key.
+  Future<void> stripExpensesToV14(AppDatabase db) async {
+    final createSql = (await db
+            .customSelect("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'expenses'")
+            .getSingle())
+        .read<String>('sql');
+    final v14Sql =
+        createSql.replaceFirst(RegExp(r',\s*"investment_id" TEXT REFERENCES investments\(id\) ON DELETE SET NULL'), '');
+    expect(v14Sql, isNot(contains('investment_id')));
+    final columns = AppDatabase.schemaColumnsAt(14)['expenses']!.join(', ');
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db.customStatement('CREATE TEMP TABLE old_expenses AS SELECT $columns FROM expenses');
+    await db.customStatement('DROP TABLE expenses');
+    await db.customStatement(v14Sql);
+    await db.customStatement('INSERT INTO expenses ($columns) SELECT $columns FROM old_expenses');
+    await db.customStatement('DROP TABLE old_expenses');
+  }
+
   final expenseDate = DateTime(2026, 7, 1, 0, 30);
 
   /// Creates a current-schema database with one expense, then stamps it with
@@ -69,6 +87,7 @@ void main() {
       await db.customStatement(
           'UPDATE expenses SET date = ?', [expenseDate.millisecondsSinceEpoch ~/ 1000]);
     }
+    if (version < 15) await stripExpensesToV14(db);
     if (version < 14) await db.customStatement('ALTER TABLE profile DROP COLUMN category_icons_enabled');
     if (version < 10) await stripProfileToV9(db);
     // Tables created by later versions don't exist yet.
@@ -187,6 +206,23 @@ void main() {
     // Stored as the wall-clock components encoded as UTC.
     final stored = await db.customSelect('SELECT date FROM expenses').getSingle();
     expect(stored.read<int>('date'), DateTime.utc(2026, 7, 1, 0, 30).millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('v14 → v15 adds investments and the destination of a saving', () async {
+    await writeDatabaseAt(14);
+
+    final db = AppDatabase(NativeDatabase(File(dbPath())), service);
+    addTearDown(db.close);
+
+    expect((await db.select(db.expenses).getSingle()).investmentId, isNull);
+    await db.into(db.investments).insert(InvestmentsCompanion.insert(id: 'i', name: 'Fund', currency: 'EUR'));
+    await db.into(db.investmentEntries).insert(InvestmentEntriesCompanion.insert(
+        id: 'n', investmentId: 'i', kind: 'contribution', date: DateTime(2026), amount: 100));
+    await db.update(db.expenses).write(const ExpensesCompanion(investmentId: Value('i')));
+
+    await db.delete(db.investments).go();
+    expect(await db.select(db.investmentEntries).get(), isEmpty);
+    expect((await db.select(db.expenses).getSingle()).investmentId, isNull, reason: 'the saving stays');
   });
 
   test('v13 → v14 adds profile.category_icons_enabled, on', () async {

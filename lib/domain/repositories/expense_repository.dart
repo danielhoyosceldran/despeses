@@ -543,6 +543,9 @@ class ExpenseRepository {
   /// [linkedExpenseIds] only applies to refunds (ignored otherwise): the
   /// expenses this refund refunds, all from [date]'s month (BL-071), else a
   /// [RefundLinkException] is thrown and nothing is saved.
+  ///
+  /// [investmentId] only applies to savings (ignored otherwise): the
+  /// investment the money went to, where it counts as a contribution.
   Future<String> create({
     required int amountCents,
     required String currency,
@@ -556,6 +559,7 @@ class ExpenseRepository {
     String? projectId,
     List<String> tagIds = const [],
     List<String> linkedExpenseIds = const [],
+    String? investmentId,
   }) async {
     final id = _uuid.v4();
     final links = type == 'refund' ? linkedExpenseIds.toSet() : <String>{};
@@ -574,6 +578,7 @@ class ExpenseRepository {
               paymentMethodId: Value(paymentMethodId),
               eventId: Value(eventId),
               projectId: Value(projectId),
+              investmentId: Value(type == 'ahorro' ? investmentId : null),
             ),
           );
       // Dedup: `expense_tags` PK is {expenseId, tagId}, so a repeated tagId
@@ -608,6 +613,7 @@ class ExpenseRepository {
     String? projectId,
     List<String>? tagIds,
     List<String>? linkedExpenseIds,
+    String? investmentId,
   }) async {
     await _db.transaction(() async {
       final current = await byId(id);
@@ -627,6 +633,7 @@ class ExpenseRepository {
           paymentMethodId: Value(paymentMethodId),
           eventId: Value(eventId),
           projectId: Value(projectId),
+          investmentId: Value(newType == 'ahorro' ? investmentId : null),
           updatedAt: Value(DateTime.now()),
         ),
       );

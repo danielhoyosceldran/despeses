@@ -54,6 +54,16 @@ La fuente de verdad de las columnas es `lib/data/tables.dart`.
 | v12 | Tabla nueva `expense_refund_links` (BL-071): vínculo opcional reembolso ↔ gasto. Declarada en `tablesAddedInVersion`; los reembolsos existentes quedan sin asociar. |
 | v13 | Lista de deseos: tablas nuevas `wishes`, `wish_tags`, `wish_links` y `wish_photos`, declaradas en `tablesAddedInVersion`. |
 | v14 | `profile.category_icons_enabled`: mostrar u ocultar el icono de la categoría en los movimientos. Columna nueva (activada por defecto), declarada en `columnsAddedInVersion`. |
+| v15 | Inversiones: tablas nuevas `investments`, `investment_entries` e `investment_rates`, y columna nueva `expenses.investment_id`, declaradas en `tablesAddedInVersion` y `columnsAddedInVersion`. |
+
+### Inversiones (v15)
+
+Ningún cálculo de gasto, balance, presupuesto o análisis lee estas tablas.
+`investment_entries` guarda aportaciones y valores anotados;
+`investment_rates`, tramos de TIN con fechas incluidas. Que los tramos activos
+no se solapen lo aplica `InvestmentRepository`, no SQL. `expenses.investment_id`
+es la cuenta destino de un ahorro (solo `ahorro`, lo aplica
+`ExpenseRepository`): borrar la inversión la deja vacía y conserva el ahorro.
 
 ### Lista de deseos (v13)
 

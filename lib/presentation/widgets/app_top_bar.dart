@@ -12,8 +12,8 @@ import '../../core/theme/app_theme.dart';
 
 /// Shared top header (mock: `px-6` row, `justify-between`). Left side is either
 /// a month pager (month name + chevrons) or a display title; the right
-/// side is a settings gear that jumps to the Settings tab. Extra [actions] sit
-/// just before the gear. In selection mode it swaps to a count + clear/delete
+/// side is the investments button and a settings gear. Extra [actions] sit
+/// just before them. In selection mode it swaps to a count + clear/delete
 /// row.
 ///
 /// Style-only replacement for the old `MonthHeaderBar` — no Material `AppBar`
@@ -50,7 +50,7 @@ class AppTopBar extends ConsumerWidget {
   /// When set, a back button leads the title (pushed detail screens).
   final VoidCallback? onBack;
 
-  /// Extra trailing actions rendered before the settings gear.
+  /// Extra trailing actions rendered before investments and the gear.
   final List<Widget> actions;
 
   /// > 0 puts the bar in multi-select mode (count + clear + delete).
@@ -58,6 +58,7 @@ class AppTopBar extends ConsumerWidget {
   final VoidCallback? onClearSelection;
   final VoidCallback? onDeleteSelection;
 
+  /// Whether it leads to the investments and the settings.
   final bool showSettings;
 
   /// Height of its row, and of its buttons.
@@ -97,7 +98,15 @@ class AppTopBar extends ConsumerWidget {
           action,
           const SizedBox(width: AppSpacing.xs),
         ],
-        if (showSettings) const _SettingsGearButton(),
+        if (showSettings) ...[
+          TopBarCircleButton(
+            icon: LucideIcons.trendingUp300,
+            onTap: () => context.push('/investments'),
+            semanticLabel: t?.t('investments.title') ?? 'Investments',
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          const _SettingsGearButton(),
+        ],
       ],
     );
   }

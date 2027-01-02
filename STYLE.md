@@ -248,6 +248,10 @@ All use `colors.shadow` (pre-baked opacity per theme).
 - **`SearchField`** (`search_field.dart`) — the themed input fill, radius 16,
   min height 48, `search` icon 20 muted, `bodyMedium`, the themed focus ring;
   clear button: ghost `circleX` 18 muted.
+- **Investments** — value rows as `TargetRow` without the bar: `labelLarge` over
+  `bodySmall`, tabular. Gain in `income` when positive, ink when negative (red is
+  for warnings), `textMuted` at zero. A rate that counts for nothing has its title
+  in `textMuted`. "%" after the rate figure is dressed as a currency symbol.
 - **Budgets toggle** — `SegmentedButton` with `sm` side padding; names in one line,
   shrunk to fit.
 - **Archive toggle** (Budgets) — ghost `archive` `TopBarCircleButton`, `accent`

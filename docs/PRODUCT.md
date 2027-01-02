@@ -26,8 +26,8 @@ Saber en qué se va el dinero cada mes sin tener que reconstruirlo. Ver [CUSTOME
 
 ## Capabilities and Constraints
 
-- **Áreas:** resumen del mes, movimientos con búsqueda y filtros, presupuestos, objetivos y lista de deseos, análisis, recurrentes y catálogo (categorías, etiquetas, métodos de pago, eventos, proyectos).
-- **No es un espejo del banco:** no muestra saldos reales ni patrimonio, y nada debe sugerirlo.
+- **Áreas:** resumen del mes, movimientos con búsqueda y filtros, presupuestos, objetivos y lista de deseos, análisis, recurrentes, inversiones y catálogo (categorías, etiquetas, métodos de pago, eventos, proyectos).
+- **No es un espejo del banco:** no muestra saldos reales ni patrimonio, y nada debe sugerirlo. Única excepción (pedida el 2027-01-02): Inversiones, un registro aparte que no cambia ninguna otra cifra.
 - **El ahorro no es gasto:** se muestra siempre como cifra propia. Balance = ingresos − gastado − ahorro.
 - **Un deseo previsualizado es una hipótesis:** se ve en dorado junto a las cifras reales, que no cambian, y solo en el mes en curso.
 - **Sin conexión**, salvo al leer el enlace de un deseo o la foto de una web, y solo cuando el usuario lo pide.

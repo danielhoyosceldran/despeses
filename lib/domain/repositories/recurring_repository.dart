@@ -22,6 +22,7 @@ class OccurrenceEdits {
     this.eventId,
     this.projectId,
     this.tagIds = const [],
+    this.investmentId,
   });
 
   final int amountCents;
@@ -34,6 +35,9 @@ class OccurrenceEdits {
   final String? eventId;
   final String? projectId;
   final List<String> tagIds;
+
+  /// Savings only: the investment the money goes to.
+  final String? investmentId;
 }
 
 /// Recurring transactions (feature 3.13).
@@ -343,6 +347,7 @@ class RecurringRepository {
             paymentMethodId: Value(paymentMethodId),
             eventId: Value(eventId),
             projectId: Value(projectId),
+            investmentId: Value(edits?.type == 'ahorro' ? edits?.investmentId : null),
           ),
         );
     for (final tagId in tagIds) {
